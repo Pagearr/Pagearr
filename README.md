@@ -1,3 +1,5 @@
+<p align="center"><img src="Logo/128.png" alt="Pagearr logo" width="128" height="128"></p>
+
 # Pagearr
 
 Self-hosted manager and automation for **books, audiobooks and podcasts**, in one application.

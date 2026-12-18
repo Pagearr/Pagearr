@@ -194,3 +194,16 @@ again. Database migrations run automatically at start. Take a backup first.
 **Authentication Required: Disabled for Local Addresses** skips the login for requests from
 your own network (127.0.0.1, 10.x, 172.16-31.x, 192.168.x). Requests that come through a reverse
 proxy always need a login. Other apps use the API key in either case.
+
+Security notes:
+
+- With **OIDC**, everyone your identity provider lets sign in to the Pagearr application becomes
+  an administrator. Limit access in the provider (for example an Authentik group binding).
+- With **External**, anyone who can reach port 8585 directly is an administrator. Do not publish
+  the port; only the reverse proxy should reach Pagearr.
+- **Disabled for Local Addresses** only applies when Pagearr is opened by IP address, `localhost`
+  or the host name in **Application URL**. On Docker Desktop, rootless Docker or with Docker's
+  userland proxy, every connection can look like it comes from the local Docker network
+  (172.17.x.x); do not use this option there if the port is reachable from outside.
+- Changes through the API from other web sites are blocked. Scripts and apps use the API key
+  (`X-Api-Key` header).

@@ -29,7 +29,7 @@ internal sealed class PagearrAuthenticationHandler(
         }
 
         var auth = settings.Get();
-        if (auth.Required == AuthenticationRequired.DisabledForLocalAddresses && AuthSettingsService.IsLocalRequest(Context))
+        if (auth.Required == AuthenticationRequired.DisabledForLocalAddresses && AuthSettingsService.IsLocalRequest(Context, auth.ApplicationUrl))
         {
             return Success("Local");
         }
@@ -57,6 +57,9 @@ internal sealed class PagearrAuthenticationHandler(
         return Task.CompletedTask;
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string User, DateTime Until)> BasicCache = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Count, DateTime Window)> BasicFailures = new();
+
     private AuthenticateResult Basic()
     {
         if (!AuthenticationHeaderValue.TryParse(Request.Headers.Authorization, out var header)
@@ -75,9 +78,35 @@ internal sealed class PagearrAuthenticationHandler(
             return AuthenticateResult.Fail("Malformed Basic header");
         }
 
+        // PBKDF2 on every request is slow on purpose: remember a good header briefly (keyed by its hash) and rate-limit failures per IP.
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(header.Parameter)));
+        var now = DateTime.UtcNow;
+        if (BasicCache.TryGetValue(key, out var cached) && cached.Until > now)
+        {
+            return Success(cached.User);
+        }
+
+        var ip = Context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (BasicFailures.TryGetValue(ip, out var failures) && failures.Window > now && failures.Count >= 10)
+        {
+            return AuthenticateResult.Fail("Too many failed logins, try again in a minute");
+        }
+
         var colon = decoded.IndexOf(':', StringComparison.Ordinal);
         var user = colon > 0 ? users.Authenticate(decoded[..colon], decoded[(colon + 1)..]) : null;
-        return user is null ? AuthenticateResult.Fail("Wrong username or password") : Success(user.Username);
+        if (user is null)
+        {
+            BasicFailures.AddOrUpdate(ip, _ => (1, now.AddMinutes(1)), (_, f) => f.Window > now ? (f.Count + 1, f.Window) : (1, now.AddMinutes(1)));
+            return AuthenticateResult.Fail("Wrong username or password");
+        }
+
+        if (BasicCache.Count > 1000)
+        {
+            BasicCache.Clear();
+        }
+
+        BasicCache[key] = (user.Username, now.AddMinutes(5));
+        return Success(user.Username);
     }
 
     private AuthenticateResult Success(string name) =>

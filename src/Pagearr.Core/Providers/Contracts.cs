@@ -46,7 +46,12 @@ public sealed record ReleaseInfo
     /// <summary>http(s) URL of the .torrent/.nzb, or a magnet: link.</summary>
     public required string DownloadUrl { get; init; }
 
-    public string? InfoUrl { get; init; }
+    /// <summary>Only http(s): the UI links to it, and indexers are untrusted.</summary>
+    public string? InfoUrl
+    {
+        get;
+        init => field = Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? value : null;
+    }
 
     public long Size { get; init; }
 

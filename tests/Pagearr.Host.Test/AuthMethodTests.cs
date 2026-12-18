@@ -94,6 +94,7 @@ public class AuthMethodTests
         {
             var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
             context.Connection.RemoteIpAddress = IPAddress.Parse(ip);
+            context.Request.Host = new Microsoft.AspNetCore.Http.HostString("localhost:8585");
             if (proxied)
             {
                 context.Request.Headers["X-Forwarded-For"] = "203.0.113.5";

@@ -114,8 +114,33 @@ public sealed class BackupService(AppFolders folders, DbConnectionFactory db, IL
                 return "This is not a Pagearr backup (no pagearr.db inside).";
             }
 
+            // Zip bomb guard: the declared size can lie, so the copy is counted too.
+            const long MaxDatabase = 4L * 1024 * 1024 * 1024;
+            if (entry.Length > MaxDatabase)
+            {
+                return "The database in this backup is larger than 4 GB.";
+            }
+
             var staged = RestorePath(folders);
-            entry.ExtractToFile(staged + ".partial", overwrite: true);
+            using (var source = entry.Open())
+            using (var target = File.Create(staged + ".partial"))
+            {
+                var buffer = new byte[81920];
+                long total = 0;
+                int read;
+                while ((read = source.Read(buffer)) > 0)
+                {
+                    total += read;
+                    if (total > MaxDatabase)
+                    {
+                        target.Close();
+                        File.Delete(staged + ".partial");
+                        return "The database in this backup is larger than 4 GB.";
+                    }
+
+                    target.Write(buffer, 0, read);
+                }
+            }
             using (var check = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={staged}.partial;Mode=ReadOnly;Pooling=False"))
             {
                 check.Open();

@@ -125,8 +125,17 @@ public sealed class AuthSettingsService(ConfigRepository config, IDataProtection
     /// Loopback or private (LAN) address, and not proxied: a request through a reverse proxy carries
     /// X-Forwarded-For and is never treated as local, so "Disabled for Local Addresses" cannot be bypassed from outside.
     /// </summary>
-    public static bool IsLocalRequest(HttpContext context)
+    public static bool IsLocalRequest(HttpContext context, string? applicationUrl = null)
     {
+        // DNS rebinding guard: a hostile domain pointed at a LAN address would otherwise count as local.
+        var host = context.Request.Host.Host;
+        var appHost = Uri.TryCreate(applicationUrl, UriKind.Absolute, out var app) ? app.Host : null;
+        if (!IPAddress.TryParse(host.Trim('[', ']'), out _) && !string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(host, appHost, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         if (context.Request.Headers.ContainsKey("X-Forwarded-For") || context.Request.Headers.ContainsKey("Forwarded")
             || context.Connection.RemoteIpAddress is not { } ip)
         {

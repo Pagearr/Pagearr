@@ -82,6 +82,7 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 
 var app = builder.Build();
 
+app.UseRequestProtection();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();

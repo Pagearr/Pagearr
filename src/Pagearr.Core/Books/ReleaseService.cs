@@ -333,8 +333,8 @@ public sealed partial class ReleaseService(
             }
 
             response.EnsureSuccessStatusCode();
-            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            return bytes.Length is > 0 and < 20 * 1024 * 1024 ? bytes : throw new InvalidOperationException("The indexer returned an empty or oversized file.");
+            var bytes = await Http.ExternalHttp.ReadLimitedAsync(response, 20 * 1024 * 1024, cancellationToken);
+            return bytes.Length > 0 ? bytes : throw new InvalidOperationException("The indexer returned an empty file.");
         }
 
         throw new InvalidOperationException("Too many redirects from the indexer.");

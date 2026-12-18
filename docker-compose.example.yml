@@ -1,0 +1,17 @@
+# Example only. Pagearr is in early development and not usable yet.
+services:
+  pagearr:
+    image: registry.revdal.no/pagearr/pagearr:develop
+    container_name: pagearr
+    # Run as the owner of your media folders (replaces PUID/PGID).
+    user: "1000:1000"
+    environment:
+      - TZ=Etc/UTC
+    volumes:
+      - ./config:/config
+      # Future library and download folders, for example:
+      # - /data/media/books:/books
+      # - /data/downloads:/downloads
+    ports:
+      - "8585:8585"
+    restart: unless-stopped

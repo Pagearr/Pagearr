@@ -1,0 +1,138 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/
+
+default:
+  tags: [docker-vm]
+  interruptible: true
+
+stages: [check, test, build, verify]
+
+variables:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  NUGET_PACKAGES: $CI_PROJECT_DIR/.nuget
+  IMAGE: $CI_REGISTRY_IMAGE
+
+.publish_rules: &publish_rules
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+secrets:
+  stage: check
+  image:
+    name: ghcr.io/gitleaks/gitleaks:latest
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - gitleaks git --redact --verbose .
+
+backend:
+  stage: test
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  services:
+    - name: postgres:17-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: pagearr
+    POSTGRES_PASSWORD: pagearr-ci-only
+    POSTGRES_DB: pagearr
+    PAGEARR_TEST_POSTGRES_HOST: postgres
+    PAGEARR_TEST_POSTGRES_PASSWORD: pagearr-ci-only
+  cache:
+    key:
+      files: [Directory.Packages.props]
+    paths: [.nuget/]
+  script:
+    - dotnet restore
+    - dotnet format --verify-no-changes --no-restore
+    - dotnet build -c Release --no-restore
+    - dotnet test -c Release --no-build
+    - dotnet list package --vulnerable --include-transitive | tee vulnerable.txt
+    - "! grep -q 'has the following vulnerable packages' vulnerable.txt"
+
+frontend:
+  stage: test
+  image: node:24-alpine
+  cache:
+    key:
+      files: [frontend/package-lock.json]
+    paths: [frontend/node_modules/]
+  script:
+    - cd frontend
+    - npm ci --no-fund
+    - npm run lint
+    - npm run format:check
+    - npm run typecheck
+    - npm test
+    - npm audit --omit=dev --audit-level=high
+    - npm run build
+
+image:
+  stage: build
+  image:
+    name: moby/buildkit:rootless
+    entrypoint: [""]
+  variables:
+    # Rootless BuildKit inside an unprivileged job container (runner sets seccomp/apparmor unconfined).
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+  script:
+    - |
+      set -eu
+      mkdir -p ~/.docker
+      printf '{"auths":{"%s":{"auth":"%s"}}}' "$CI_REGISTRY" \
+        "$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')" > ~/.docker/config.json
+      PUSH=false
+      VERSION="0.1.0-dev.${CI_PIPELINE_IID}"
+      NAMES="$IMAGE:$CI_COMMIT_SHORT_SHA"
+      if [ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ]; then
+        PUSH=true; NAMES="$NAMES,$IMAGE:develop"
+      fi
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        PUSH=true; VERSION="${CI_COMMIT_TAG#v}"; NAMES="$NAMES,$IMAGE:$VERSION"
+        case "$VERSION" in
+          *-*) ;; # pre-release: never latest
+          *) NAMES="$NAMES,$IMAGE:${VERSION%.*},$IMAGE:latest" ;;
+        esac
+      fi
+      echo "version=$VERSION push=$PUSH tags=$NAMES"
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 --local context=. --local dockerfile=. \
+        --opt platform=linux/amd64,linux/arm64 \
+        --opt build-arg:VERSION="$VERSION" \
+        --import-cache type=registry,ref="$IMAGE:buildcache" \
+        --export-cache type=registry,ref="$IMAGE:buildcache",mode=max \
+        --output type=image,\"name=$NAMES\",push=$PUSH
+
+smoke:
+  stage: verify
+  <<: *publish_rules
+  image: alpine:3
+  services:
+    - name: $IMAGE:$CI_COMMIT_SHORT_SHA
+      alias: pagearr
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - for i in $(seq 1 30); do wget -qO- http://pagearr:8585/ping && exit 0; sleep 2; done; exit 1
+
+trivy:
+  stage: verify
+  <<: *publish_rules
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  variables:
+    GIT_STRATEGY: none
+    TRIVY_USERNAME: $CI_REGISTRY_USER
+    TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
+    TRIVY_NO_PROGRESS: "true"
+  script:
+    - trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --platform linux/amd64 "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --platform linux/arm64 "$IMAGE:$CI_COMMIT_SHORT_SHA"

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Pagearr.Common/Pagearr.Common.csproj" />
+    <Project Path="src/Pagearr.Core/Pagearr.Core.csproj" />
+    <Project Path="src/Pagearr.Host/Pagearr.Host.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Pagearr.Core.Test/Pagearr.Core.Test.csproj" />
+    <Project Path="tests/Pagearr.Host.Test/Pagearr.Host.Test.csproj" />
+  </Folder>
+</Solution>

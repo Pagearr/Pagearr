@@ -74,7 +74,7 @@ frontend:
     - npm audit --omit=dev --audit-level=high
     - npm run build
 
-image:
+container:
   stage: build
   image:
     name: moby/buildkit:rootless

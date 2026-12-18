@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- Hosting, logging, options and IHttpClientFactory without pinning extension package versions. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Pagearr.Common\Pagearr.Common.csproj" />
   </ItemGroup>
   <ItemGroup>

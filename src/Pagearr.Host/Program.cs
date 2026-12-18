@@ -1,10 +1,20 @@
 using Pagearr.Common;
 using Pagearr.Core.Authentication;
+using Pagearr.Core.Backup;
 using Pagearr.Core.Configuration;
 using Pagearr.Core.Datastore;
+using Pagearr.Core.Health;
+using Pagearr.Core.History;
+using Pagearr.Core.Housekeeping;
+using Pagearr.Core.Http;
+using Pagearr.Core.Jobs;
+using Pagearr.Core.MediaCovers;
+using Pagearr.Core.Podcasts;
+using Pagearr.Core.RootFolders;
 using Pagearr.Host;
 using Pagearr.Host.Api.V1;
 using Pagearr.Host.Authentication;
+using Pagearr.Host.Logging;
 
 if (args.Contains("--healthcheck"))
 {
@@ -20,15 +30,38 @@ builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSe
 
 var folders = new AppFolders(config["PAGEARR_CONFIG_DIR"]);
 var database = HostSettings.Database(folders, key => config[key]);
+var restored = database.Type == DatabaseType.Sqlite && BackupService.ApplyPendingRestore(folders);
 MigrationService.Migrate(database);
+
+var fileLogs = new FileLoggerProvider(folders);
+builder.Logging.AddProvider(fileLogs);
+builder.Services.AddSingleton(fileLogs);
 
 builder.Services.AddSingleton(folders);
 builder.Services.AddSingleton(new DbConnectionFactory(database));
 builder.Services.AddSingleton<ConfigRepository>();
 builder.Services.AddSingleton<ApiKeyService>();
 builder.Services.AddSingleton<UserService>();
+ExternalHttp.Register(builder.Services);
+builder.Services.AddSingleton<RootFolderService>();
+builder.Services.AddSingleton<HistoryService>();
+builder.Services.AddSingleton<MediaCoverService>();
+builder.Services.AddSingleton<PodcastService>();
+builder.Services.AddSingleton<PodcastSearchService>();
+builder.Services.AddSingleton<EpisodeDownloader>();
+builder.Services.AddSingleton<BackupService>();
+builder.Services.AddSingleton<HealthService>();
+builder.Services.AddSingleton<IPagearrTask, RefreshPodcastsTask>();
+builder.Services.AddSingleton<IPagearrTask, DownloadEpisodesTask>();
+builder.Services.AddSingleton<IPagearrTask, BackupTask>();
+builder.Services.AddSingleton<IPagearrTask, HousekeepingTask>();
+builder.Services.AddSingleton<TaskManager>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TaskManager>());
 builder.Services.AddPagearrAuthentication(folders);
 builder.Services.AddOpenApi("v1");
+
+// Enums as camelCase strings in the API ("podcast", "queued"), as in the Arr apps; numbers are still accepted.
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
 
 var app = builder.Build();
 
@@ -44,12 +77,21 @@ app.MapOpenApi("/api/{documentName}/openapi.json").RequireAuthorization();
 var api = app.MapGroup("/api/v1").RequireAuthorization().DisableCookieRedirect();
 api.MapAuthEndpoints();
 api.MapSystemEndpoints();
+api.MapLibraryEndpoints();
+api.MapActivityEndpoints();
 api.MapFallback(() => Results.NotFound());
 
 app.MapFallbackToFile("index.html");
 
 // Creates the API key on first start so it can be read from the UI.
 app.Services.GetRequiredService<ApiKeyService>().Get();
+
+// Half-finished downloads from before a crash or restart are started again from scratch.
+app.Services.GetRequiredService<EpisodeDownloader>().CleanupPartials();
+if (restored)
+{
+    app.Logger.LogWarning("Restored the database from a backup; the previous database was kept as pagearr.db.before-restore-*");
+}
 
 app.Logger.LogInformation("Pagearr {Version} starting, config folder {ConfigDir}, database {Database}",
     BuildInfo.Version, folders.ConfigDir, database.Type);

@@ -1,0 +1,163 @@
+using Microsoft.AspNetCore.Mvc;
+using Pagearr.Common;
+using Pagearr.Core.Configuration;
+using Pagearr.Core.Jobs;
+using Pagearr.Core.MediaCovers;
+using Pagearr.Core.Podcasts;
+using Pagearr.Core.RootFolders;
+
+namespace Pagearr.Host.Api.V1;
+
+/// <summary>Root folders, folder browsing, media management settings and podcasts.</summary>
+internal static class LibraryEndpoints
+{
+    public sealed record AddRootFolderRequest(string? Path, MediaType MediaType);
+
+    public sealed record MediaManagementConfig(int MinimumFreeSpaceMb);
+
+    public sealed record DirectoryEntry(string Name, string Path);
+
+    public sealed record FileSystemResult(string? Parent, IReadOnlyList<DirectoryEntry> Directories);
+
+    public sealed record MonitorEpisodesRequest(int[] EpisodeIds, bool Monitored);
+
+    public static void MapLibraryEndpoints(this RouteGroupBuilder api)
+    {
+        api.MapGet("/rootfolder", (RootFolderService folders) => folders.All());
+
+        api.MapPost("/rootfolder", (AddRootFolderRequest request, RootFolderService folders) =>
+        {
+            var (folder, error) = folders.Add(request.Path, request.MediaType);
+            return error is null ? Results.Created($"/api/v1/rootfolder/{folder!.Id}", folder) : Validation("path", error);
+        });
+
+        api.MapDelete("/rootfolder/{id:int}", (int id, RootFolderService folders, PodcastService podcasts) =>
+        {
+            var folder = folders.Get(id);
+            if (folder is null)
+            {
+                return Results.NotFound();
+            }
+
+            var used = podcasts.All().Count(p => p.Path.StartsWith(folder.Path + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+            return used > 0
+                ? Validation("rootFolder", $"{used} podcast(s) are stored in this folder. Delete them first.")
+                : folders.Delete(id) ? Results.NoContent() : Results.NotFound();
+        });
+
+        // Lets the UI browse the server's (or container's) folders when adding a root folder, like Sonarr.
+        api.MapGet("/filesystem", (string? path) =>
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                var roots = OperatingSystem.IsWindows()
+                    ? DriveInfo.GetDrives().Where(d => d.IsReady).Select(d => new DirectoryEntry(d.Name, d.Name))
+                    : Directory.GetDirectories("/").Order().Select(d => new DirectoryEntry(Path.GetFileName(d), d));
+                return Results.Ok(new FileSystemResult(null, [.. roots]));
+            }
+
+            if (!Path.IsPathFullyQualified(path) || !Directory.Exists(path))
+            {
+                return Validation("path", "Folder not found.");
+            }
+
+            try
+            {
+                var full = Path.GetFullPath(path);
+                var directories = new DirectoryInfo(full).EnumerateDirectories()
+                    .Where(d => !d.Attributes.HasFlag(FileAttributes.Hidden) && !d.Name.StartsWith('.'))
+                    .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(d => new DirectoryEntry(d.Name, d.FullName))
+                    .ToList();
+                return Results.Ok(new FileSystemResult(Directory.GetParent(full)?.FullName ?? string.Empty, directories));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Validation("path", "Pagearr has no permission to read this folder.");
+            }
+        });
+
+        api.MapGet("/config/mediamanagement", (ConfigRepository config) => new MediaManagementConfig(MinimumFreeSpace(config)));
+
+        api.MapPut("/config/mediamanagement", (MediaManagementConfig request, ConfigRepository config) =>
+        {
+            if (request.MinimumFreeSpaceMb is < 0 or > 10_000_000)
+            {
+                return Validation("minimumFreeSpaceMb", "Enter a value between 0 and 10000000 MB.");
+            }
+
+            config.Set("MinimumFreeSpaceMb", request.MinimumFreeSpaceMb.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return Results.Ok(new MediaManagementConfig(request.MinimumFreeSpaceMb));
+        });
+
+        var podcasts = api.MapGroup("/podcast");
+
+        podcasts.MapGet("/", (PodcastService service) => service.All());
+
+        podcasts.MapGet("/lookup", async (string term, PodcastSearchService search, CancellationToken cancellationToken) =>
+        {
+            var (results, error) = await search.SearchAsync(term, cancellationToken);
+            return error is null ? Results.Ok(results) : Results.Problem(error, statusCode: StatusCodes.Status502BadGateway);
+        });
+
+        podcasts.MapGet("/{id:int}", (int id, PodcastService service) => service.Get(id) is { } p ? Results.Ok(p) : Results.NotFound());
+
+        podcasts.MapPost("/", async (AddPodcastRequest request, PodcastService service, TaskManager tasks, CancellationToken cancellationToken) =>
+        {
+            var (podcast, error) = await service.AddAsync(request, cancellationToken);
+            if (error is not null)
+            {
+                return Validation("feedUrl", error);
+            }
+
+            tasks.Push("DownloadEpisodes", podcast!.Id, "added");
+            return Results.Created($"/api/v1/podcast/{podcast.Id}", podcast);
+        });
+
+        podcasts.MapPut("/{id:int}", (int id, UpdatePodcastRequest request, PodcastService service) =>
+            service.Update(id, request) is { } p ? Results.Ok(p) : Results.NotFound());
+
+        podcasts.MapDelete("/{id:int}", (int id, PodcastService service, [FromQuery] bool deleteFiles = false) =>
+            service.Delete(id, deleteFiles) ? Results.NoContent() : Results.NotFound());
+
+        podcasts.MapGet("/{id:int}/episodes", (int id, PodcastService service) =>
+            service.Get(id) is null ? Results.NotFound() : Results.Ok(service.Episodes(id)));
+
+        api.MapPut("/episode/monitor", (MonitorEpisodesRequest request, PodcastService service, TaskManager tasks) =>
+        {
+            if (request.EpisodeIds.Length == 0)
+            {
+                return Validation("episodeIds", "Choose at least one episode.");
+            }
+
+            service.SetEpisodesMonitored(request.EpisodeIds, request.Monitored);
+            if (request.Monitored)
+            {
+                tasks.Push("DownloadEpisodes", trigger: "monitored");
+            }
+
+            return Results.NoContent();
+        });
+
+        api.MapDelete("/episode/{id:int}/file", (int id, PodcastService service) =>
+            service.DeleteEpisodeFile(id, "Deleted by user") ? Results.NoContent() : Results.NotFound());
+
+        api.MapGet("/mediacover/{type}/{id:int}", (string type, int id, MediaCoverService covers, HttpContext context) =>
+        {
+            if (!Enum.TryParse<MediaType>(type, ignoreCase: true, out var mediaType) || covers.Find(mediaType, id) is not { } file)
+            {
+                return Results.NotFound();
+            }
+
+            context.Response.Headers.CacheControl = "private, max-age=86400";
+            return Results.File(file, MediaCoverService.ContentTypes.GetValueOrDefault(Path.GetExtension(file), "application/octet-stream"),
+                lastModified: File.GetLastWriteTimeUtc(file));
+        });
+    }
+
+    public static int MinimumFreeSpace(ConfigRepository config) =>
+        int.TryParse(config.Get("MinimumFreeSpaceMb"), out var mb) ? mb : EpisodeDownloader.DefaultMinimumFreeSpaceMb;
+
+    internal static IResult Validation(string field, string message) =>
+        Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] }, detail: message);
+}

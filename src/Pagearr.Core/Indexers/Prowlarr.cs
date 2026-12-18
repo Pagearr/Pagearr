@@ -8,14 +8,23 @@ namespace Pagearr.Core.Indexers;
 
 public sealed class ProwlarrSettings : IProviderSettings
 {
-    [Field(1, "URL", Type = FieldType.Url, Required = true, Placeholder = "http://prowlarr:9696")]
+    [Field(0, "URL", Type = FieldType.Url, Required = true, Placeholder = "http://prowlarr:9696")]
     public string BaseUrl { get; set; } = string.Empty;
 
-    [Field(2, "API Key", Type = FieldType.Password, Required = true, HelpText = "Prowlarr > Settings > General")]
+    [Field(1, "API Key", Type = FieldType.Password, Required = true, HelpText = "Prowlarr > Settings > General")]
     public string ApiKey { get; set; } = string.Empty;
 
-    [Field(3, "Indexer IDs", Advanced = true, HelpText = "Comma-separated Prowlarr indexer ids; empty = all")]
+    [Field(2, "Indexer IDs", Advanced = true, HelpText = "Comma-separated Prowlarr indexer ids; empty = all")]
     public string IndexerIds { get; set; } = string.Empty;
+
+    [Field(3, "Minimum Seeders", Type = FieldType.Number, Advanced = true, HelpText = "Minimum number of seeders required.")]
+    public int MinimumSeeders { get; set; } = 1;
+
+    [Field(4, "Seed Ratio", Type = FieldType.Number, Advanced = true, HelpText = "The ratio a torrent should reach before stopping, empty is download client's default. Ratio should be at least 1.0 and follow the indexers rules")]
+    public double? SeedRatio { get; set; }
+
+    [Field(5, "Seed Time", Type = FieldType.Number, Advanced = true, HelpText = "The time a torrent should be seeded before stopping, empty is download client's default")]
+    public int? SeedTime { get; set; }
 }
 
 /// <summary>One entry searches all of Prowlarr's indexers.</summary>
@@ -26,6 +35,8 @@ public sealed class Prowlarr(IHttpClientFactory http) : Provider<ProwlarrSetting
     public override string DisplayName => "Prowlarr";
 
     public override string? InfoLink => "https://prowlarr.com";
+
+    public override string? ProtocolName => null;
 
     public async Task<IReadOnlyList<ReleaseInfo>> SearchAsync(IProviderSettings settings, SearchCriteria criteria, CancellationToken cancellationToken)
     {
@@ -42,7 +53,8 @@ public sealed class Prowlarr(IHttpClientFactory http) : Provider<ProwlarrSetting
         }
 
         var items = await response.Content.ReadFromJsonAsync<List<Item>>(JsonSerializerOptions.Web, cancellationToken) ?? [];
-        return [.. items.Select(Map).OfType<ReleaseInfo>()];
+        return [.. items.Select(Map).OfType<ReleaseInfo>()
+            .Select(r => r.Protocol == DownloadProtocol.Torrent ? r with { MinimumSeeders = s.MinimumSeeders, SeedRatio = s.SeedRatio, SeedTimeMinutes = s.SeedTime } : r)];
     }
 
     protected override async Task<string?> TestAsync(ProwlarrSettings settings, CancellationToken cancellationToken)

@@ -1,5 +1,6 @@
 using Pagearr.Common;
 using Pagearr.Core.Books;
+using Pagearr.Core.Configuration;
 using Pagearr.Core.Jobs;
 using Pagearr.Core.Providers;
 
@@ -21,7 +22,16 @@ internal static class ProviderEndpoints
         int Priority,
         string? LastError,
         DateTime? DisabledUntil,
-        IReadOnlyList<FieldSchema> Fields);
+        IReadOnlyList<FieldSchema> Fields,
+        string? Protocol,
+        bool EnableAutomaticSearch,
+        bool EnableInteractiveSearch,
+        int DownloadClientId,
+        bool RemoveCompletedDownloads,
+        bool RemoveFailedDownloads,
+        IReadOnlyList<PresetResource> Presets);
+
+    public sealed record PresetResource(string Name, IReadOnlyList<FieldSchema> Fields);
 
     public sealed record TestResult(bool IsValid, string? Message);
 
@@ -31,6 +41,24 @@ internal static class ProviderEndpoints
         Map(api, "/downloadclient", ProviderKind.DownloadClient);
         Map(api, "/notification", ProviderKind.Notification);
         Map(api, "/metadata", ProviderKind.Metadata);
+
+        api.MapGet("/config/downloadclient", (ConfigRepository config) => config.DownloadClientOptions());
+        api.MapPut("/config/downloadclient", (DownloadClientOptions options, ConfigRepository config) =>
+        {
+            config.Save(options);
+            return options;
+        });
+        api.MapGet("/config/indexer", (ConfigRepository config) => config.IndexerOptions());
+        api.MapPut("/config/indexer", (IndexerOptions options, ConfigRepository config) =>
+        {
+            if (options.MinimumAgeMinutes < 0 || options.RetentionDays < 0 || options.MaximumSizeMb < 0)
+            {
+                return LibraryEndpoints.Validation("options", "Values cannot be negative. Use 0 for no limit.");
+            }
+
+            config.Save(options);
+            return Results.Ok(options);
+        });
     }
 
     private static void Map(RouteGroupBuilder api, string route, ProviderKind kind)
@@ -39,7 +67,9 @@ internal static class ProviderEndpoints
 
         api.MapGet(route + "/schema", (ProviderService providers) => providers.Implementations(kind).Select(p =>
             new ProviderResource(0, p.DisplayName, p.Implementation, p.DisplayName, p.InfoLink, true, 25, null, null,
-                ProviderFields.Schema(providers.DefaultSettings(p), maskSecrets: false))));
+                ProviderFields.Schema(providers.DefaultSettings(p), maskSecrets: false), p.ProtocolName, true, true, 0, true, true,
+                [.. p.Presets.Select(preset => new PresetResource(preset.Name, ProviderFields.Schema(providers.DefaultSettings(p), maskSecrets: false)
+                    .Select(field => preset.Fields.TryGetValue(field.Name, out var value) ? field with { Value = value } : field).ToList()))])));
 
         api.MapGet(route + "/{id:int}", (int id, ProviderService providers) =>
             providers.Get(kind, id) is { } d ? Results.Ok(Resource(d)) : Results.NotFound());
@@ -67,7 +97,8 @@ internal static class ProviderEndpoints
 
     private static ProviderResource Resource(ProviderDefinition d) =>
         new(d.Id, d.Name, d.Implementation, d.Provider.DisplayName, d.Provider.InfoLink, d.Enabled, d.Priority, d.LastError,
-            d.DisabledUntil > DateTime.UtcNow ? d.DisabledUntil : null, ProviderFields.Schema(d.Settings, maskSecrets: true));
+            d.DisabledUntil > DateTime.UtcNow ? d.DisabledUntil : null, ProviderFields.Schema(d.Settings, maskSecrets: true), d.Provider.ProtocolName,
+            d.EnableAutomaticSearch, d.EnableInteractiveSearch, d.DownloadClientId, d.RemoveCompletedDownloads, d.RemoveFailedDownloads, []);
 
     private static IResult Validated(Func<IResult> action)
     {

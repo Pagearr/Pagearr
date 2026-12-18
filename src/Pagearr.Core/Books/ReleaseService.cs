@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using Pagearr.Common;
+using Pagearr.Core.Configuration;
 using Pagearr.Core.Datastore;
 using Pagearr.Core.History;
 using Pagearr.Core.Providers;
@@ -24,6 +25,7 @@ public sealed partial class ReleaseService(
     HistoryService history,
     NotificationService notifications,
     IHttpClientFactory http,
+    ConfigRepository config,
     ILogger<ReleaseService> logger)
 {
     private static readonly string[] StopWords = ["the", "a", "an", "and", "of", "en", "et", "og", "i", "der", "die", "das", "le", "la"];
@@ -54,14 +56,18 @@ public sealed partial class ReleaseService(
         return titleWords.Count > 0 && titleWords.All(release.Contains) && (lastName is null || release.Contains(lastName));
     }
 
-    public async Task<(IReadOnlyList<ReleaseDecision> Decisions, IReadOnlyList<string> Errors)> SearchAsync(Book book, CancellationToken cancellationToken)
+    public async Task<(IReadOnlyList<ReleaseDecision> Decisions, IReadOnlyList<string> Errors)> SearchAsync(Book book, CancellationToken cancellationToken, bool interactive = true)
     {
         var profile = books.Profile(book.QualityProfileId) ?? throw new InvalidOperationException("The book has no profile.");
-        var indexers = providers.Available<IIndexer, IProviderSettings>(ProviderKind.Indexer);
+        var indexers = providers.Available<IIndexer, IProviderSettings>(ProviderKind.Indexer)
+            .Where(x => interactive ? x.Definition.EnableInteractiveSearch : x.Definition.EnableAutomaticSearch)
+            .ToList();
         var errors = new List<string>();
         if (indexers.Count == 0)
         {
-            errors.Add("No indexer is enabled. Add one under Settings > Indexers.");
+            errors.Add(interactive
+                ? "No indexer has interactive search enabled. Add one under Settings > Indexers."
+                : "No indexer has automatic search enabled.");
         }
 
         var criteria = new SearchCriteria($"{book.AuthorName} {book.Title.Split(':')[0]}", book.AuthorName, book.Title, book.MediaType);
@@ -101,6 +107,7 @@ public sealed partial class ReleaseService(
         var protocols = providers.Available<IDownloadClient, IProviderSettings>(ProviderKind.DownloadClient).Select(c => c.Provider.Protocol).ToHashSet();
         var currentRank = book.Format is { } f ? profile.Rank(f) : int.MaxValue;
         var cutoffRank = profile.Rank(profile.Cutoff);
+        var options = config.IndexerOptions();
 
         return [.. releases.Select(release =>
         {
@@ -128,9 +135,28 @@ public sealed partial class ReleaseService(
                 rejections.Add($"Too small: {sizeMb:0.0} MB (minimum {min} MB).");
             }
 
-            if (release.Protocol == DownloadProtocol.Torrent && release.Seeders == 0)
+            if (release.Protocol == DownloadProtocol.Torrent && release.Seeders is { } seeders && seeders < release.MinimumSeeders)
             {
-                rejections.Add("No seeders.");
+                rejections.Add(seeders == 0 ? "No seeders." : $"Only {seeders} seeder(s) (minimum {release.MinimumSeeders}).");
+            }
+
+            if (release.Size > 0 && options.MaximumSizeMb > 0 && sizeMb > options.MaximumSizeMb)
+            {
+                rejections.Add($"Larger than the maximum size in indexer options ({options.MaximumSizeMb} MB).");
+            }
+
+            if (release.Protocol == DownloadProtocol.Usenet && release.PublishDate is { } published)
+            {
+                var age = DateTime.UtcNow - published.ToUniversalTime();
+                if (options.MinimumAgeMinutes > 0 && age.TotalMinutes < options.MinimumAgeMinutes)
+                {
+                    rejections.Add($"Only {age.TotalMinutes:0} minutes old (minimum age {options.MinimumAgeMinutes}).");
+                }
+
+                if (options.RetentionDays > 0 && age.TotalDays > options.RetentionDays)
+                {
+                    rejections.Add($"Older than the usenet retention ({options.RetentionDays} days).");
+                }
             }
 
             if (!protocols.Contains(release.Protocol))
@@ -190,7 +216,13 @@ public sealed partial class ReleaseService(
     public async Task<string?> GrabAsync(Book book, ReleaseDecision decision, CancellationToken cancellationToken)
     {
         var release = decision.Release;
-        var client = providers.Available<IDownloadClient, IProviderSettings>(ProviderKind.DownloadClient).FirstOrDefault(c => c.Provider.Protocol == release.Protocol);
+        var clients = providers.Available<IDownloadClient, IProviderSettings>(ProviderKind.DownloadClient).Where(c => c.Provider.Protocol == release.Protocol).ToList();
+        var pinned = providers.Get(ProviderKind.Indexer, release.IndexerId)?.DownloadClientId ?? 0;
+        var client = pinned > 0 ? clients.FirstOrDefault(c => c.Definition.Id == pinned) : clients.FirstOrDefault();
+        if (pinned > 0 && client.Definition is null)
+        {
+            return "The download client chosen for this indexer is disabled or unavailable.";
+        }
         if (client.Definition is null)
         {
             return $"No enabled {release.Protocol.ToString().ToLowerInvariant()} download client.";
@@ -252,7 +284,7 @@ public sealed partial class ReleaseService(
             .ToList();
         foreach (var book in candidates)
         {
-            var (decisions, _) = await SearchAsync(book, cancellationToken);
+            var (decisions, _) = await SearchAsync(book, cancellationToken, interactive: false);
             if (decisions.FirstOrDefault(d => d.Approved) is { } best)
             {
                 await GrabAsync(book, best, cancellationToken);

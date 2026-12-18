@@ -31,6 +31,21 @@ public sealed record ProviderDefinition
 
     public DateTime? DisabledUntil { get; init; }
 
+    /// <summary>Indexers: used by automatic (scheduled) search.</summary>
+    public bool EnableAutomaticSearch { get; init; } = true;
+
+    /// <summary>Indexers: used by manual search on a book page.</summary>
+    public bool EnableInteractiveSearch { get; init; } = true;
+
+    /// <summary>Indexers: send grabs to this download client (0 = first enabled for the protocol).</summary>
+    public int DownloadClientId { get; init; }
+
+    /// <summary>Download clients: remove from the client after import.</summary>
+    public bool RemoveCompletedDownloads { get; init; } = true;
+
+    /// <summary>Download clients: remove failed downloads from the client.</summary>
+    public bool RemoveFailedDownloads { get; init; } = true;
+
     /// <summary>Deserialized settings with secrets decrypted. Not serialized to the API directly.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public IProviderSettings Settings { get; init; } = null!;
@@ -42,7 +57,17 @@ public sealed record ProviderDefinition
 }
 
 /// <summary>Input from the API: values keyed by camelCase field name.</summary>
-public sealed record ProviderInput(string? Name, string? Implementation, bool Enabled, int Priority, Dictionary<string, JsonElement>? Fields);
+public sealed record ProviderInput(
+    string? Name,
+    string? Implementation,
+    bool Enabled,
+    int Priority,
+    Dictionary<string, JsonElement>? Fields,
+    bool? EnableAutomaticSearch = null,
+    bool? EnableInteractiveSearch = null,
+    int? DownloadClientId = null,
+    bool? RemoveCompletedDownloads = null,
+    bool? RemoveFailedDownloads = null);
 
 public sealed class ProviderValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception(errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Invalid settings.")
@@ -103,10 +128,25 @@ public sealed class ProviderService(
         using var connection = db.Open();
         var id = connection.ExecuteScalar<int>(
             """
-            INSERT INTO "Providers" ("Kind", "Name", "Implementation", "Settings", "Enabled", "Priority", "FailureCount")
-            VALUES (@kind, @name, @implementation, @settings, @Enabled, @priority, 0) RETURNING "Id"
+            INSERT INTO "Providers" ("Kind", "Name", "Implementation", "Settings", "Enabled", "Priority", "FailureCount",
+                "EnableAutomaticSearch", "EnableInteractiveSearch", "DownloadClientId", "RemoveCompletedDownloads", "RemoveFailedDownloads")
+            VALUES (@kind, @name, @implementation, @settings, @Enabled, @priority, 0,
+                @auto, @interactive, @clientId, @removeCompleted, @removeFailed) RETURNING "Id"
             """,
-            new { kind = (int)kind, name = input.Name!.Trim(), implementation = provider.Implementation, settings = Serialize(settings), input.Enabled, priority = Priority(input) });
+            new
+            {
+                kind = (int)kind,
+                name = input.Name!.Trim(),
+                implementation = provider.Implementation,
+                settings = Serialize(settings),
+                input.Enabled,
+                priority = Priority(input),
+                auto = input.EnableAutomaticSearch ?? true,
+                interactive = input.EnableInteractiveSearch ?? true,
+                clientId = input.DownloadClientId ?? 0,
+                removeCompleted = input.RemoveCompletedDownloads ?? true,
+                removeFailed = input.RemoveFailedDownloads ?? true,
+            });
         return Get(kind, id)!;
     }
 
@@ -124,10 +164,24 @@ public sealed class ProviderService(
         connection.Execute(
             """
             UPDATE "Providers" SET "Name" = @name, "Settings" = @settings, "Enabled" = @Enabled, "Priority" = @priority,
-                "FailureCount" = 0, "DisabledUntil" = NULL, "LastError" = NULL
+                "FailureCount" = 0, "DisabledUntil" = NULL, "LastError" = NULL,
+                "EnableAutomaticSearch" = @auto, "EnableInteractiveSearch" = @interactive, "DownloadClientId" = @clientId,
+                "RemoveCompletedDownloads" = @removeCompleted, "RemoveFailedDownloads" = @removeFailed
             WHERE "Id" = @id
             """,
-            new { id, name = input.Name!.Trim(), settings = Serialize(settings), input.Enabled, priority = Priority(input) });
+            new
+            {
+                id,
+                name = input.Name!.Trim(),
+                settings = Serialize(settings),
+                input.Enabled,
+                priority = Priority(input),
+                auto = input.EnableAutomaticSearch ?? existing.EnableAutomaticSearch,
+                interactive = input.EnableInteractiveSearch ?? existing.EnableInteractiveSearch,
+                clientId = input.DownloadClientId ?? existing.DownloadClientId,
+                removeCompleted = input.RemoveCompletedDownloads ?? existing.RemoveCompletedDownloads,
+                removeFailed = input.RemoveFailedDownloads ?? existing.RemoveFailedDownloads,
+            });
         return Get(kind, id);
     }
 
@@ -287,6 +341,11 @@ public sealed class ProviderService(
             LastFailure = row.LastFailure is { } f ? DateTime.SpecifyKind(f, DateTimeKind.Utc) : null,
             FailureCount = row.FailureCount,
             DisabledUntil = row.DisabledUntil is { } d ? DateTime.SpecifyKind(d, DateTimeKind.Utc) : null,
+            EnableAutomaticSearch = row.EnableAutomaticSearch,
+            EnableInteractiveSearch = row.EnableInteractiveSearch,
+            DownloadClientId = row.DownloadClientId,
+            RemoveCompletedDownloads = row.RemoveCompletedDownloads,
+            RemoveFailedDownloads = row.RemoveFailedDownloads,
             Settings = settings,
             Provider = provider,
         };
@@ -335,5 +394,15 @@ public sealed class ProviderService(
         public int FailureCount { get; set; }
 
         public DateTime? DisabledUntil { get; set; }
+
+        public bool EnableAutomaticSearch { get; set; }
+
+        public bool EnableInteractiveSearch { get; set; }
+
+        public int DownloadClientId { get; set; }
+
+        public bool RemoveCompletedDownloads { get; set; }
+
+        public bool RemoveFailedDownloads { get; set; }
     }
 }

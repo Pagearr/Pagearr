@@ -65,6 +65,12 @@ public interface IProvider
 
     Type SettingsType { get; }
 
+    /// <summary>Ready-made settings for well-known services (Sonarr's Newznab presets such as NZBgeek).</summary>
+    IEnumerable<ProviderPreset> Presets => [];
+
+    /// <summary>Usenet or torrent, for grouping in the UI (indexers and download clients). Null otherwise.</summary>
+    string? ProtocolName => null;
+
     /// <summary>Checks the connection. Returns null when it works, otherwise a message for the user.</summary>
     Task<string?> TestAsync(IProviderSettings settings, CancellationToken cancellationToken);
 }
@@ -80,6 +86,10 @@ public abstract class Provider<TSettings> : IProvider
     public abstract string DisplayName { get; }
 
     public virtual string? InfoLink => null;
+
+    public virtual IEnumerable<ProviderPreset> Presets => [];
+
+    public virtual string? ProtocolName => null;
 
     public Type SettingsType => typeof(TSettings);
 
@@ -102,6 +112,9 @@ public sealed record FieldSchema(
     string? Placeholder);
 
 public sealed record SelectOption(string Value, string Label);
+
+/// <param name="Fields">Field values keyed by camelCase field name, applied over the defaults.</param>
+public sealed record ProviderPreset(string Name, IReadOnlyDictionary<string, object?> Fields);
 
 public static class ProviderFields
 {

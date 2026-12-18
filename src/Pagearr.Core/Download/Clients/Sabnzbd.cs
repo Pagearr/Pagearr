@@ -6,26 +6,32 @@ namespace Pagearr.Core.Download.Clients;
 
 public sealed class SabnzbdSettings : IDownloadClientSettings
 {
-    [Field(1, "Host", Required = true)]
+    [Field(0, "Host", Required = true)]
     public string Host { get; set; } = "localhost";
 
-    [Field(2, "Port", Type = FieldType.Number)]
+    [Field(1, "Port", Type = FieldType.Number)]
     public int Port { get; set; } = 8080;
 
-    [Field(3, "Use SSL", Type = FieldType.Checkbox)]
+    [Field(2, "Use SSL", Type = FieldType.Checkbox)]
     public bool UseSsl { get; set; }
 
-    [Field(4, "URL Base", Advanced = true)]
+    [Field(3, "URL Base", Advanced = true, HelpText = "Adds a prefix to the Sabnzbd url, such as http://[host]:[port]/[urlBase]/api")]
     public string UrlBase { get; set; } = string.Empty;
 
-    [Field(5, "API Key", Type = FieldType.Password, Required = true, HelpText = "SABnzbd > Config > General")]
+    [Field(4, "API Key", Type = FieldType.Password, Required = true, HelpText = "SABnzbd > Config > General")]
     public string ApiKey { get; set; } = string.Empty;
 
-    [Field(6, "Category", HelpText = "Pagearr only tracks downloads in this category")]
+    [Field(5, "Username")]
+    public string Username { get; set; } = string.Empty;
+
+    [Field(6, "Password", Type = FieldType.Password)]
+    public string Password { get; set; } = string.Empty;
+
+    [Field(7, "Category", HelpText = "Pagearr only tracks downloads in this category")]
     public string Category { get; set; } = "pagearr";
 
-    [Field(7, "Remove Completed Downloads", Type = FieldType.Checkbox, HelpText = "Remove downloads from SABnzbd history after import.")]
-    public bool RemoveCompletedDownloads { get; set; } = true;
+    [Field(8, "Priority", Type = FieldType.Select, SelectOptions = ["-100:Default", "-2:Paused", "-1:Low", "0:Normal", "1:High", "2:Force"], HelpText = "Priority to use when grabbing")]
+    public int Priority { get; set; } = -100;
 
     public IEnumerable<(string Field, string Message)> Validate()
     {
@@ -49,6 +55,8 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
 
     public override string? InfoLink => "https://sabnzbd.org";
 
+    public override string? ProtocolName => "usenet";
+
     public DownloadProtocol Protocol => DownloadProtocol.Usenet;
 
     public async Task<string> AddAsync(IProviderSettings settings, ReleaseInfo release, byte[]? file, CancellationToken cancellationToken)
@@ -60,7 +68,7 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
         }
 
         var name = string.Concat(release.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)) + ".nzb";
-        using var doc = await ApiAsync(s, $"mode=addfile&cat={Uri.EscapeDataString(s.Category)}", () =>
+        using var doc = await ApiAsync(s, $"mode=addfile&cat={Uri.EscapeDataString(s.Category)}{(s.Priority != -100 ? $"&priority={s.Priority}" : string.Empty)}", () =>
         {
             var form = new MultipartFormDataContent();
             var part = new ByteArrayContent(file);
@@ -129,7 +137,8 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
                     done ? 0 : size,
                     done ? DownloadItemStatus.Completed : failed ? DownloadItemStatus.Failed : DownloadItemStatus.Downloading,
                     done ? Str(slot, "storage") : null,
-                    failed ? Str(slot, "fail_message") : null));
+                    failed ? Str(slot, "fail_message") : null,
+                    done));
             }
         }
 
@@ -181,7 +190,7 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
 
     private async Task<JsonDocument> ApiAsync(SabnzbdSettings s, string query, Func<HttpContent>? content, CancellationToken ct, bool withKey = true)
     {
-        var url = $"{ClientUrl.Base(s.Host, s.Port, s.UseSsl, s.UrlBase)}/api?{query}{(withKey ? "&apikey=" + Uri.EscapeDataString(s.ApiKey) : string.Empty)}&output=json";
+        var url = $"{ClientUrl.Base(s.Host, s.Port, s.UseSsl, s.UrlBase)}/api?{query}{(withKey ? "&apikey=" + Uri.EscapeDataString(s.ApiKey) : string.Empty)}&output=json{(s.Username.Length > 0 ? $"&ma_username={Uri.EscapeDataString(s.Username)}&ma_password={Uri.EscapeDataString(s.Password)}" : string.Empty)}";
         using var req = new HttpRequestMessage(content is null ? HttpMethod.Get : HttpMethod.Post, url) { Content = content?.Invoke() };
         using var res = await http.CreateClient(ProviderHttp.ClientName).SendAsync(req, ct);
         var body = await res.Content.ReadAsStringAsync(ct);

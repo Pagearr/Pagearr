@@ -8,7 +8,13 @@ namespace Pagearr.Host.Api.V1;
 
 internal static class AuthEndpoints
 {
-    public sealed record AuthStatus(bool SetupRequired, bool Authenticated, string? Username);
+    public sealed record AuthStatus(
+        bool SetupRequired,
+        bool Authenticated,
+        string? Username,
+        AuthenticationMethod Method = AuthenticationMethod.Forms,
+        bool OidcEnabled = false,
+        string? OidcButtonLabel = null);
 
     public sealed record Credentials(string? Username, string? Password);
 
@@ -16,10 +22,39 @@ internal static class AuthEndpoints
     {
         var auth = api.MapGroup("/auth").AllowAnonymous();
 
-        auth.MapGet("/status", (HttpContext http, UserService users) => new AuthStatus(
-            !users.AnyUsers(),
-            http.User.Identity?.IsAuthenticated == true,
-            http.User.Identity?.Name));
+        auth.MapGet("/status", (HttpContext http, UserService users, AuthSettingsService settings) =>
+        {
+            var config = settings.Get();
+            var oidc = config.Method == AuthenticationMethod.Oidc && config.OidcConfigured;
+            return new AuthStatus(!users.AnyUsers(), http.User.Identity?.IsAuthenticated == true, http.User.Identity?.Name,
+                config.Method, oidc, oidc ? (string.IsNullOrWhiteSpace(config.OidcButtonLabel) ? "Sign in with SSO" : config.OidcButtonLabel) : null);
+        });
+
+        // Starts the OIDC login; the identity provider redirects back to /signin-oidc.
+        auth.MapGet("/oidc/login", async (HttpContext http, AuthSettingsService settings, UserService users, ILogger<AuthStatus> log) =>
+        {
+            var config = settings.Get();
+            if (config.Method != AuthenticationMethod.Oidc || !config.OidcConfigured || !users.AnyUsers())
+            {
+                return Results.NotFound();
+            }
+
+            try
+            {
+                await http.ChallengeAsync(AuthenticationSetup.OidcScheme, new AuthenticationProperties { RedirectUri = "/" });
+                return Results.Empty;
+            }
+            catch (Exception e) when (e is InvalidOperationException or HttpRequestException or IOException)
+            {
+                // Usually a wrong issuer URL: the discovery document could not be fetched.
+                log.LogWarning(e, "Could not start the OIDC login");
+                return Results.Redirect("/?oidcError=" + Uri.EscapeDataString("Could not reach the identity provider. Check the issuer URL."));
+            }
+        });
+
+        // Basic: a top-level visit here makes the browser show its login popup, then returns to the app.
+        auth.MapGet("/basic", (HttpContext http) =>
+            http.User.Identity?.IsAuthenticated == true ? Results.Redirect("/") : Results.Challenge());
 
         auth.MapPost("/setup", async (Credentials body, HttpContext http, UserService users) =>
         {
@@ -57,7 +92,23 @@ internal static class AuthEndpoints
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.NoContent();
         });
+
+        api.MapGet("/config/auth", (AuthSettingsService settings) => Masked(settings.Get()));
+
+        api.MapPut("/config/auth", (AuthSettings input, AuthSettingsService settings) =>
+        {
+            if (settings.Validate(input) is { } errors)
+            {
+                return Results.ValidationProblem(errors, detail: errors.Values.First()[0]);
+            }
+
+            settings.Save(input);
+            return Results.Ok(Masked(settings.Get()));
+        });
     }
+
+    private static AuthSettings Masked(AuthSettings settings) =>
+        settings with { OidcClientSecret = settings.OidcClientSecret is null ? null : AuthSettingsService.SecretMask };
 
     private static IResult? Validate(Credentials body)
     {

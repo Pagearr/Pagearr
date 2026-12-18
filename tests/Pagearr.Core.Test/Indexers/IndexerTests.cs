@@ -141,6 +141,28 @@ public class IndexerTests
         Assert.That(await Test(new Prowlarr(new Fake(_ => Respond("{}"))), settings), Is.Null);
     }
 
+    [Test]
+    public async Task Torznab_applies_seed_settings_and_additional_parameters()
+    {
+        var fake = new Fake(_ => Respond(TorznabFeed));
+        var settings = new TorznabSettings { BaseUrl = "http://i", MinimumSeeders = 3, SeedRatio = 1.5, SeedTime = 60, AdditionalParameters = "maxage=100" };
+        var releases = await new Torznab(fake).SearchAsync(settings, Book, default);
+
+        Assert.That(releases[0], Has.Property("MinimumSeeders").EqualTo(3).And.Property("SeedRatio").EqualTo(1.5).And.Property("SeedTimeMinutes").EqualTo(60));
+        Assert.That(fake.Requests[0].RequestUri!.Query, Does.Contain("&maxage=100"));
+        Assert.That(new Torznab(fake).ProtocolName, Is.EqualTo("torrent"));
+        Assert.That(new Newznab(fake).ProtocolName, Is.EqualTo("usenet"));
+    }
+
+    [Test]
+    public void Newznab_has_presets()
+    {
+        var presets = new Newznab(new Fake(_ => Respond(""))).Presets.ToList();
+        Assert.That(presets.Select(p => p.Name), Does.Contain("NZBgeek"));
+        Assert.That(presets.Single(p => p.Name == "NZBgeek").Fields["baseUrl"], Is.EqualTo("https://api.nzbgeek.info"));
+        Assert.That(presets.Single(p => p.Name == "Tabula Rasa").Fields["apiPath"], Is.EqualTo("/api/v1/api"));
+    }
+
     private static Task<string?> Test(IProvider p, IProviderSettings s) => p.TestAsync(s, default);
 
     private static HttpResponseMessage Respond(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8) };

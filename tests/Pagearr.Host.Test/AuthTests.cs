@@ -14,6 +14,11 @@ public class AuthTests
     [TearDown]
     public async Task TearDown() => await _factory.DisposeAsync();
 
+    private static readonly System.Text.Json.JsonSerializerOptions Web = new(System.Text.Json.JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+    };
+
     private static Uri U(string path) => new(path, UriKind.Relative);
 
     private static StringContent Json(string json) => new(json, System.Text.Encoding.UTF8, "application/json");
@@ -33,7 +38,7 @@ public class AuthTests
     {
         using var client = _factory.CreateCookieClient();
 
-        var before = await client.GetFromJsonAsync<AuthEndpoints.AuthStatus>(U("/api/v1/auth/status"));
+        var before = await client.GetFromJsonAsync<AuthEndpoints.AuthStatus>(U("/api/v1/auth/status"), Web);
         Assert.That(before!.SetupRequired, Is.True);
 
         using var setup = await client.PostAsync(U("/api/v1/auth/setup"), Json("""{"username":"admin","password":"correct horse"}"""));

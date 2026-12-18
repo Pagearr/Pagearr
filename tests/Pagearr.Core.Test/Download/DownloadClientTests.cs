@@ -59,6 +59,63 @@ public class DownloadClientTests
     }
 
     [Test]
+    public async Task QBittorrentAddPassesOptionsAndPrioritises()
+    {
+        var handler = new FakeHandler(r => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") });
+        var settings = new QBittorrentSettings { SequentialOrder = true, Priority = 1, InitialState = 1, ContentLayout = 2 };
+        var release = Release("x") with { SeedRatio = 2, SeedTimeMinutes = 90 };
+
+        await new QBittorrent(new Factory(handler)).AddAsync(settings, release, Torrent(), CancellationToken.None);
+
+        var add = handler.Requests.Single(r => r.Path == "/api/v2/torrents/add");
+        Assert.That(add.Body, Does.Contain("sequentialDownload").And.Contain("ratioLimit").And.Contain("seedingTimeLimit").And.Contain("Subfolder"));
+        Assert.That(handler.Requests.Any(r => r.Path == "/api/v2/torrents/topPrio"), Is.True);
+        Assert.That(handler.Requests.Single(r => r.Path == "/api/v2/torrents/setForceStart").Body, Does.Contain("value=true"));
+    }
+
+    [Test]
+    public async Task QBittorrentMarkImportedSetsPostImportCategory()
+    {
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") });
+        var client = new QBittorrent(new Factory(handler));
+
+        await client.MarkImportedAsync(new QBittorrentSettings(), "aa", CancellationToken.None);
+        Assert.That(handler.Requests.Any(r => r.Path == "/api/v2/torrents/setCategory"), Is.False);
+
+        await client.MarkImportedAsync(new QBittorrentSettings { PostImportCategory = "done" }, "aa", CancellationToken.None);
+        var set = handler.Requests.Single(r => r.Path == "/api/v2/torrents/setCategory");
+        Assert.That(set.Body, Does.Contain("hashes=aa").And.Contain("category=done"));
+    }
+
+    [Test]
+    public async Task QBittorrentCanBeRemovedWhenSeedingStopped()
+    {
+        const string json = """
+            [{"hash":"aa","name":"a","category":"pagearr","size":10,"amount_left":0,"state":"pausedUP"},
+             {"hash":"bb","name":"b","category":"pagearr","size":10,"amount_left":0,"state":"stalledUP"},
+             {"hash":"cc","name":"c","category":"done","size":10,"amount_left":0,"state":"stoppedUP"}]
+            """;
+        var handler = new FakeHandler(r => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(r.Path == "/api/v2/auth/login" ? "Ok." : json) });
+        var items = await new QBittorrent(new Factory(handler)).GetItemsAsync(new QBittorrentSettings { PostImportCategory = "done" }, CancellationToken.None);
+
+        // Both categories are queried (json is returned for each, so ids repeat); the post-import category is never removable.
+        Assert.That(items.Where(i => i.Category == "pagearr").Select(i => i.CanBeRemoved).Distinct(), Is.EquivalentTo(new[] { true, false }));
+        Assert.That(items.Where(i => i.Category == "done").All(i => !i.CanBeRemoved), Is.True);
+        Assert.That(handler.Requests.Count(r => r.Path == "/api/v2/torrents/info"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task SabnzbdSendsPriorityAndCredentials()
+    {
+        var handler = new FakeHandler(_ => Json("""{"status":true,"nzo_ids":["x"]}"""));
+        var settings = new SabnzbdSettings { ApiKey = "k", Priority = 1, Username = "u", Password = "p w" };
+
+        await new Sabnzbd(new Factory(handler)).AddAsync(settings, Release("x", DownloadProtocol.Usenet), [1], CancellationToken.None);
+
+        Assert.That(handler.Requests.Single().Query, Does.Contain("&priority=1").And.Contain("ma_username=u").And.Contain("ma_password=p%20w"));
+    }
+
+    [Test]
     public void QBittorrentWrongPassword()
     {
         var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Fails.") });

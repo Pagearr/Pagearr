@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Pagearr.Core.Providers;
@@ -7,29 +8,44 @@ namespace Pagearr.Core.Download.Clients;
 
 public sealed class QBittorrentSettings : IDownloadClientSettings
 {
-    [Field(1, "Host", Required = true)]
+    [Field(0, "Host", Required = true)]
     public string Host { get; set; } = "localhost";
 
-    [Field(2, "Port", Type = FieldType.Number)]
+    [Field(1, "Port", Type = FieldType.Number)]
     public int Port { get; set; } = 8080;
 
-    [Field(3, "Use SSL", Type = FieldType.Checkbox)]
+    [Field(2, "Use SSL", Type = FieldType.Checkbox, HelpText = "Use secure connection. See Options -> Web UI -> 'Use HTTPS instead of HTTP' in qBittorrent.")]
     public bool UseSsl { get; set; }
 
-    [Field(4, "URL Base", Advanced = true, Placeholder = "/qbittorrent")]
+    [Field(3, "URL Base", Advanced = true, Placeholder = "/qbittorrent", HelpText = "Adds a prefix to the qBittorrent url, such as http://[host]:[port]/[urlBase]/api")]
     public string UrlBase { get; set; } = string.Empty;
 
-    [Field(5, "Username")]
+    [Field(4, "Username")]
     public string Username { get; set; } = string.Empty;
 
-    [Field(6, "Password", Type = FieldType.Password)]
+    [Field(5, "Password", Type = FieldType.Password)]
     public string Password { get; set; } = string.Empty;
 
-    [Field(7, "Category", HelpText = "Pagearr only tracks downloads in this category")]
+    [Field(6, "Category", HelpText = "Adding a category specific to Pagearr avoids conflicts with unrelated non-Pagearr downloads. Using a category is optional, but strongly recommended.")]
     public string Category { get; set; } = "pagearr";
 
-    [Field(8, "Remove Completed Downloads", Type = FieldType.Checkbox, HelpText = "Remove torrents after import. Off keeps seeding.")]
-    public bool RemoveCompletedDownloads { get; set; }
+    [Field(7, "Post-Import Category", Advanced = true, HelpText = "Category for Pagearr to set after it has imported the download. Pagearr will not remove torrents in that category even if seeding finished. Leave blank to keep same category.")]
+    public string PostImportCategory { get; set; } = string.Empty;
+
+    [Field(8, "Priority", Type = FieldType.Select, SelectOptions = ["0:Last", "1:First"], HelpText = "Priority to use when grabbing")]
+    public int Priority { get; set; }
+
+    [Field(9, "Initial State", Type = FieldType.Select, SelectOptions = ["0:Start", "1:Force Start", "2:Pause"], HelpText = "Initial state for torrents added to qBittorrent. Note that Forced Torrents do not abide by seed restrictions")]
+    public int InitialState { get; set; }
+
+    [Field(10, "Sequential Order", Type = FieldType.Checkbox, HelpText = "Download in sequential order (qBittorrent 4.1.0+)")]
+    public bool SequentialOrder { get; set; }
+
+    [Field(11, "First and Last First", Type = FieldType.Checkbox, HelpText = "Download first and last pieces first (qBittorrent 4.1.0+)")]
+    public bool FirstAndLast { get; set; }
+
+    [Field(12, "Content Layout", Type = FieldType.Select, SelectOptions = ["0:Default", "1:Original", "2:Create subfolder"], HelpText = "Whether to use qBittorrent's configured content layout, the original layout from the torrent or always create a subfolder (qBittorrent 4.3.2+)")]
+    public int ContentLayout { get; set; }
 
     public IEnumerable<(string Field, string Message)> Validate()
     {
@@ -55,11 +71,46 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
 
     public override string? InfoLink => "https://www.qbittorrent.org";
 
+    public override string? ProtocolName => "torrent";
+
     public DownloadProtocol Protocol => DownloadProtocol.Torrent;
 
     public async Task<string> AddAsync(IProviderSettings settings, ReleaseInfo release, byte[]? file, CancellationToken cancellationToken)
     {
         var s = (QBittorrentSettings)settings;
+        var fields = new List<KeyValuePair<string, string>> { new("category", s.Category) };
+        if (s.InitialState == 2)
+        {
+            // qBittorrent 4.x uses "paused", 5.x renamed it to "stopped".
+            fields.Add(new("paused", "true"));
+            fields.Add(new("stopped", "true"));
+        }
+
+        if (s.SequentialOrder)
+        {
+            fields.Add(new("sequentialDownload", "true"));
+        }
+
+        if (s.FirstAndLast)
+        {
+            fields.Add(new("firstLastPiecePrio", "true"));
+        }
+
+        if (s.ContentLayout is 1 or 2)
+        {
+            fields.Add(new("contentLayout", s.ContentLayout == 1 ? "Original" : "Subfolder"));
+        }
+
+        if (release.SeedRatio is { } ratio)
+        {
+            fields.Add(new("ratioLimit", ratio.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        if (release.SeedTimeMinutes is { } minutes)
+        {
+            fields.Add(new("seedingTimeLimit", minutes.ToString(CultureInfo.InvariantCulture)));
+        }
+
         string hash;
         Func<HttpContent> content;
         if (file is not null)
@@ -71,18 +122,18 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
                 var part = new ByteArrayContent(file);
                 part.Headers.ContentType = new("application/x-bittorrent");
                 form.Add(part, "torrents", "release.torrent");
-                form.Add(new StringContent(s.Category), "category");
+                foreach (var (k, v) in fields)
+                {
+                    form.Add(new StringContent(v), k);
+                }
+
                 return form;
             };
         }
         else
         {
             hash = TorrentInfo.MagnetHash(release.DownloadUrl);
-            content = () => new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["urls"] = release.DownloadUrl,
-                ["category"] = s.Category,
-            });
+            content = () => new FormUrlEncodedContent([.. fields, new("urls", release.DownloadUrl)]);
         }
 
         var body = await SendAsync(s, HttpMethod.Post, "/api/v2/torrents/add", content, cancellationToken);
@@ -91,28 +142,78 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
             throw new InvalidOperationException("qBittorrent refused the torrent.");
         }
 
+        if (s.Priority == 1)
+        {
+            await PostHashesAsync(s, "/api/v2/torrents/topPrio", hash, null, cancellationToken);
+        }
+
+        if (s.InitialState == 1)
+        {
+            await PostHashesAsync(s, "/api/v2/torrents/setForceStart", hash, ("value", "true"), cancellationToken);
+        }
+
         return hash;
     }
+
+    public async Task MarkImportedAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken)
+    {
+        var s = (QBittorrentSettings)settings;
+        if (s.PostImportCategory.Length == 0 || s.PostImportCategory == s.Category)
+        {
+            return;
+        }
+
+        try
+        {
+            await SendAsync(s, HttpMethod.Post, "/api/v2/torrents/createCategory", () => new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["category"] = s.PostImportCategory,
+            }), cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            // 409 means the category already exists.
+        }
+
+        await PostHashesAsync(s, "/api/v2/torrents/setCategory", downloadId, ("category", s.PostImportCategory), cancellationToken);
+    }
+
+    private Task PostHashesAsync(QBittorrentSettings s, string path, string hash, (string Key, string Value)? extra, CancellationToken ct) =>
+        SendAsync(s, HttpMethod.Post, path, () => new FormUrlEncodedContent(new Dictionary<string, string>(extra is { } e ? [new(e.Key, e.Value)] : [])
+        {
+            ["hashes"] = hash,
+        }), ct);
 
     public async Task<IReadOnlyList<DownloadClientItem>> GetItemsAsync(IProviderSettings settings, CancellationToken cancellationToken)
     {
         var s = (QBittorrentSettings)settings;
-        var body = await SendAsync(s, HttpMethod.Get, $"/api/v2/torrents/info?category={Uri.EscapeDataString(s.Category)}", null, cancellationToken);
-        using var doc = JsonDocument.Parse(body);
-        var items = new List<DownloadClientItem>();
-        foreach (var t in doc.RootElement.EnumerateArray())
+        var categories = new List<string> { s.Category };
+        if (s.PostImportCategory.Length > 0 && s.PostImportCategory != s.Category)
         {
-            var state = Str(t, "state") ?? string.Empty;
-            var path = Str(t, "content_path");
-            items.Add(new DownloadClientItem(
-                (Str(t, "hash") ?? string.Empty).ToLowerInvariant(),
-                Str(t, "name") ?? string.Empty,
-                Str(t, "category"),
-                Long(t, "size"),
-                Long(t, "amount_left"),
-                MapState(state),
-                string.IsNullOrEmpty(path) ? Str(t, "save_path") : path,
-                MapState(state) == DownloadItemStatus.Failed ? $"qBittorrent reports: {state}" : null));
+            categories.Add(s.PostImportCategory);
+        }
+
+        var items = new List<DownloadClientItem>();
+        foreach (var category in categories)
+        {
+            var body = await SendAsync(s, HttpMethod.Get, $"/api/v2/torrents/info?category={Uri.EscapeDataString(category)}", null, cancellationToken);
+            using var doc = JsonDocument.Parse(body);
+            foreach (var t in doc.RootElement.EnumerateArray())
+            {
+                var state = Str(t, "state") ?? string.Empty;
+                var path = Str(t, "content_path");
+                var status = MapState(state);
+                items.Add(new DownloadClientItem(
+                    (Str(t, "hash") ?? string.Empty).ToLowerInvariant(),
+                    Str(t, "name") ?? string.Empty,
+                    Str(t, "category"),
+                    Long(t, "size"),
+                    Long(t, "amount_left"),
+                    status,
+                    string.IsNullOrEmpty(path) ? Str(t, "save_path") : path,
+                    status == DownloadItemStatus.Failed ? $"qBittorrent reports: {state}" : null,
+                    state is "pausedUP" or "stoppedUP" && !(s.PostImportCategory.Length > 0 && Str(t, "category") == s.PostImportCategory)));
+            }
         }
 
         return items;

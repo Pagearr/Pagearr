@@ -8,23 +8,36 @@ namespace Pagearr.Core.Indexers;
 
 public class NewznabSettings : IProviderSettings
 {
-    [Field(1, "URL", Type = FieldType.Url, Required = true, Placeholder = "http://indexer:port")]
+    [Field(0, "URL", Type = FieldType.Url, Required = true, Placeholder = "http://indexer:port")]
     public string BaseUrl { get; set; } = string.Empty;
 
-    [Field(2, "API Path", Advanced = true)]
+    [Field(1, "API Path", Advanced = true, HelpText = "Path to the api, usually /api")]
     public string ApiPath { get; set; } = "/api";
 
-    [Field(3, "API Key", Type = FieldType.Password)]
+    [Field(2, "API Key", Type = FieldType.Password)]
     public string ApiKey { get; set; } = string.Empty;
 
-    [Field(4, "Categories", HelpText = "Comma-separated. Audiobooks use 3030.")]
+    [Field(3, "Categories", HelpText = "Comma-separated category ids. 7000 Books, 7020 Ebook, 7030 Comics")]
     public string Categories { get; set; } = "7000,7020";
 
-    [Field(5, "Audiobook Categories")]
+    [Field(4, "Audiobook Categories")]
     public string AudiobookCategories { get; set; } = "3030";
+
+    [Field(5, "Additional Parameters", Advanced = true, HelpText = "Additional Newznab parameters, e.g. &maxage=100")]
+    public string AdditionalParameters { get; set; } = string.Empty;
 }
 
-public sealed class TorznabSettings : NewznabSettings;
+public sealed class TorznabSettings : NewznabSettings
+{
+    [Field(6, "Minimum Seeders", Type = FieldType.Number, HelpText = "Minimum number of seeders required.")]
+    public int MinimumSeeders { get; set; } = 1;
+
+    [Field(7, "Seed Ratio", Type = FieldType.Number, HelpText = "The ratio a torrent should reach before stopping, empty is download client's default. Ratio should be at least 1.0 and follow the indexers rules")]
+    public double? SeedRatio { get; set; }
+
+    [Field(8, "Seed Time", Type = FieldType.Number, HelpText = "The time a torrent should be seeded before stopping, empty is download client's default")]
+    public int? SeedTime { get; set; }
+}
 
 /// <summary>Shared Newznab/Torznab client; the two differ only in protocol and a few extra attributes.</summary>
 public abstract class NewznabBase<TSettings>(IHttpClientFactory http) : Provider<TSettings>, IIndexer
@@ -37,12 +50,26 @@ public abstract class NewznabBase<TSettings>(IHttpClientFactory http) : Provider
 
     protected abstract DownloadProtocol Protocol { get; }
 
+    public override string? ProtocolName => Protocol == DownloadProtocol.Usenet ? "usenet" : "torrent";
+
     public async Task<IReadOnlyList<ReleaseInfo>> SearchAsync(IProviderSettings settings, SearchCriteria criteria, CancellationToken cancellationToken)
     {
         var s = (TSettings)settings;
         var cats = criteria.MediaType == MediaType.Audiobook ? s.AudiobookCategories : s.Categories;
-        var doc = await GetAsync(s, $"t=search&q={Uri.EscapeDataString(criteria.Query)}&cat={Uri.EscapeDataString(cats)}&extended=1&limit=100", cancellationToken);
-        return [.. doc.Descendants("item").Select(Parse).OfType<ReleaseInfo>()];
+        var extra = s.AdditionalParameters.Trim();
+        if (extra.Length > 0 && extra[0] != '&')
+        {
+            extra = "&" + extra;
+        }
+
+        var doc = await GetAsync(s, $"t=search&q={Uri.EscapeDataString(criteria.Query)}&cat={Uri.EscapeDataString(cats)}&extended=1&limit=100{extra}", cancellationToken);
+        var releases = doc.Descendants("item").Select(Parse).OfType<ReleaseInfo>();
+        if (s is TorznabSettings t)
+        {
+            releases = releases.Select(r => r with { MinimumSeeders = t.MinimumSeeders, SeedRatio = t.SeedRatio, SeedTimeMinutes = t.SeedTime });
+        }
+
+        return [.. releases];
     }
 
     protected override async Task<string?> TestAsync(TSettings settings, CancellationToken cancellationToken)
@@ -132,6 +159,30 @@ public sealed class Newznab(IHttpClientFactory http) : NewznabBase<NewznabSettin
     public override string DisplayName => "Newznab";
 
     protected override DownloadProtocol Protocol => DownloadProtocol.Usenet;
+
+    public override IEnumerable<ProviderPreset> Presets =>
+    [
+        Preset("DOGnzb", "https://api.dognzb.cr"),
+        Preset("DrunkenSlug", "https://drunkenslug.com"),
+        Preset("Nzb.life", "https://api.nzb.life"),
+        Preset("NZBCat", "https://nzb.cat"),
+        Preset("NZBFinder.ws", "https://nzbfinder.ws"),
+        Preset("NZBgeek", "https://api.nzbgeek.info"),
+        Preset("nzbplanet.net", "https://api.nzbplanet.net"),
+        Preset("SimplyNZBs", "https://simplynzbs.com"),
+        Preset("Tabula Rasa", "https://www.tabula-rasa.pw", "/api/v1/api"),
+    ];
+
+    private static ProviderPreset Preset(string name, string url, string? apiPath = null)
+    {
+        var fields = new Dictionary<string, object?> { ["baseUrl"] = url };
+        if (apiPath is not null)
+        {
+            fields["apiPath"] = apiPath;
+        }
+
+        return new(name, fields);
+    }
 }
 
 public sealed class Torznab(IHttpClientFactory http) : NewznabBase<TorznabSettings>(http)

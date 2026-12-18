@@ -65,6 +65,14 @@ public sealed record ReleaseInfo
 
     /// <summary>Id of the Pagearr indexer definition that returned the release.</summary>
     public int IndexerId { get; init; }
+
+    /// <summary>Seed goals from the indexer settings (torrents), passed to clients that support them.</summary>
+    public double? SeedRatio { get; init; }
+
+    public int? SeedTimeMinutes { get; init; }
+
+    /// <summary>Minimum seeders from the indexer settings; releases below are rejected.</summary>
+    public int MinimumSeeders { get; init; } = 1;
 }
 
 /// <param name="Query">Free-text query, normally "Author Title".</param>
@@ -100,6 +108,7 @@ public enum DownloadItemStatus
 
 /// <param name="DownloadId">qBittorrent: lower-case info hash. SABnzbd: nzo_id.</param>
 /// <param name="OutputPath">Path as the download client sees it (remote path mappings are applied by Pagearr).</param>
+/// <param name="CanBeRemoved">Torrents: the seed goal is met (or the client stopped seeding), so removing is safe. Usenet: true when completed.</param>
 public sealed record DownloadClientItem(
     string DownloadId,
     string Title,
@@ -108,7 +117,8 @@ public sealed record DownloadClientItem(
     long RemainingSize,
     DownloadItemStatus Status,
     string? OutputPath,
-    string? Message);
+    string? Message,
+    bool CanBeRemoved = false);
 
 public interface IDownloadClient : IProvider
 {
@@ -124,14 +134,15 @@ public interface IDownloadClient : IProvider
     Task<IReadOnlyList<DownloadClientItem>> GetItemsAsync(IProviderSettings settings, CancellationToken cancellationToken);
 
     Task RemoveAsync(IProviderSettings settings, string downloadId, bool deleteData, CancellationToken cancellationToken);
+
+    /// <summary>Called after a successful import (qBittorrent moves it to the post-import category). Default: nothing.</summary>
+    Task MarkImportedAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
-/// <summary>Shared by download client settings: the category Pagearr uses and tracks.</summary>
+/// <summary>Shared by download client settings: the category (or folder) Pagearr uses and tracks.</summary>
 public interface IDownloadClientSettings : IProviderSettings
 {
     string Category { get; }
-
-    bool RemoveCompletedDownloads { get; }
 }
 
 // ----- Notifications -----

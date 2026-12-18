@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using Pagearr.Common;
+using Pagearr.Core.Configuration;
 using Pagearr.Core.Datastore;
 using Pagearr.Core.History;
 using Pagearr.Core.Jobs;
@@ -93,6 +94,8 @@ public sealed class DownloadTracker(
     DbConnectionFactory db,
     HistoryService history,
     NotificationService notifications,
+    ConfigRepository config,
+    ReleaseService releases,
     ILogger<DownloadTracker> logger)
 {
     private readonly Dictionary<int, DownloadClientItem> _live = [];
@@ -204,8 +207,8 @@ public sealed class DownloadTracker(
 
     public async Task CheckAsync(CancellationToken cancellationToken)
     {
-        var active = Active();
-        foreach (var group in active.GroupBy(d => d.DownloadClientId))
+        var options = config.DownloadClientOptions();
+        foreach (var group in Active().Concat(ImportedAwaitingRemoval()).GroupBy(d => d.DownloadClientId))
         {
             if (providers.Get(ProviderKind.DownloadClient, group.Key) is not { Provider: IDownloadClient client } definition)
             {
@@ -244,7 +247,18 @@ public sealed class DownloadTracker(
                     }
                 }
 
-                if (item is null)
+                if (download.Status == DownloadStatus.Imported)
+                {
+                    if (item is null)
+                    {
+                        SetStatus(download.Id, DownloadStatus.Removed, "Removed from the download client.");
+                    }
+                    else
+                    {
+                        await RemoveIfDoneAsync(download, item, definition, client, cancellationToken);
+                    }
+                }
+                else if (item is null)
                 {
                     if (download.Grabbed < DateTime.UtcNow.AddHours(-1))
                     {
@@ -253,9 +267,9 @@ public sealed class DownloadTracker(
                 }
                 else if (item.Status == DownloadItemStatus.Failed)
                 {
-                    Fail(download, item.Message ?? "The download client reported a failure.");
+                    await FailAsync(download, item.Message ?? "The download client reported a failure.", definition, client, options, cancellationToken);
                 }
-                else if (item.Status == DownloadItemStatus.Completed && download.Status != DownloadStatus.ImportBlocked)
+                else if (item.Status == DownloadItemStatus.Completed && download.Status != DownloadStatus.ImportBlocked && options.EnableCompletedDownloadHandling)
                 {
                     await ImportAsync(download, item, definition, client, cancellationToken);
                 }
@@ -338,20 +352,38 @@ public sealed class DownloadTracker(
         notifications.Notify(NotificationEvent.Import, "Imported", $"{label} ({best.ToUpperInvariant()})");
         logger.LogInformation("Imported {Count} file(s) for {Book}", imported.Count, label);
 
-        if (clientDefinition.Settings is IDownloadClientSettings { RemoveCompletedDownloads: true })
+        try
         {
-            try
-            {
-                await client.RemoveAsync(clientDefinition.Settings, download.DownloadId, deleteData: false, cancellationToken);
-            }
-            catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
-            {
-                logger.LogWarning("Could not remove {Title} from {Client}: {Error}", download.Title, clientDefinition.Name, e.Message);
-            }
+            await client.MarkImportedAsync(clientDefinition.Settings, download.DownloadId, cancellationToken);
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
+        {
+            logger.LogWarning("Could not mark {Title} as imported in {Client}: {Error}", download.Title, clientDefinition.Name, e.Message);
+        }
+
+        // Like Sonarr: removal waits until the client says it can be removed (torrents: seed goal met).
+        await RemoveIfDoneAsync(download with { Status = DownloadStatus.Imported }, item, clientDefinition, client, cancellationToken);
+    }
+
+    private async Task RemoveIfDoneAsync(DownloadRecord download, DownloadClientItem item, ProviderDefinition clientDefinition, IDownloadClient client, CancellationToken cancellationToken)
+    {
+        if (!clientDefinition.RemoveCompletedDownloads || !(item.CanBeRemoved || download.Protocol == DownloadProtocol.Usenet))
+        {
+            return;
+        }
+
+        try
+        {
+            await client.RemoveAsync(clientDefinition.Settings, download.DownloadId, deleteData: false, cancellationToken);
+            SetStatus(download.Id, DownloadStatus.Removed, "Imported and removed from the download client.");
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
+        {
+            logger.LogWarning("Could not remove {Title} from {Client}: {Error}", download.Title, clientDefinition.Name, e.Message);
         }
     }
 
-    private void Fail(DownloadRecord download, string reason)
+    private async Task FailAsync(DownloadRecord download, string reason, ProviderDefinition clientDefinition, IDownloadClient client, DownloadClientOptions options, CancellationToken cancellationToken)
     {
         SetStatus(download.Id, DownloadStatus.Failed, reason);
         Blocklist(download, reason);
@@ -361,6 +393,32 @@ public sealed class DownloadTracker(
             history.Add(HistoryEventType.DownloadFailed, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: $"{download.Title}: {reason}");
             notifications.Notify(NotificationEvent.DownloadFailed, "Download failed", $"{download.Title}\n{reason}");
         }
+
+        if (clientDefinition.RemoveFailedDownloads)
+        {
+            try
+            {
+                await client.RemoveAsync(clientDefinition.Settings, download.DownloadId, deleteData: true, cancellationToken);
+            }
+            catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
+            {
+                logger.LogWarning("Could not remove failed {Title} from {Client}: {Error}", download.Title, clientDefinition.Name, e.Message);
+            }
+        }
+
+        // Sonarr's "Redownload Failed": search again; the failed release is blocklisted now.
+        if (book is { Monitored: true } && options.AutoRedownloadFailed)
+        {
+            await releases.SearchMissingAsync(book.Id, cancellationToken);
+        }
+    }
+
+    private IReadOnlyList<DownloadRecord> ImportedAwaitingRemoval()
+    {
+        using var connection = db.Open();
+        return [.. connection.Query<DownloadRecord>(
+            "SELECT * FROM \"Downloads\" WHERE \"Status\" = 3 AND \"Protocol\" = 2 AND \"Finished\" > @since",
+            new { since = DateTime.UtcNow.AddDays(-30) })];
     }
 
     private void Blocklist(DownloadRecord download, string reason)

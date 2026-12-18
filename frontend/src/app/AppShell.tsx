@@ -60,8 +60,11 @@ export function AppShell() {
           const section = item.children ? '/' + item.to.split('/')[1] : item.to
           const active = pathname === section || pathname.startsWith(section + '/')
           return (
-            <div key={item.label} className={active ? styles.groupActive : undefined}>
-              <NavLink to={item.to} className={`${styles.navItem} ${active ? styles.active : ''}`}>
+            <div key={item.label} className={`${styles.item} ${active ? styles.itemActive : ''}`}>
+              <NavLink
+                to={item.to}
+                className={`${styles.navItem} ${active ? styles.active : ''} ${active && item.children ? styles.parentActive : ''}`}
+              >
                 <item.icon size={18} aria-hidden="true" />
                 <span>{item.label}</span>
               </NavLink>

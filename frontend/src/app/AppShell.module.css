@@ -1,3 +1,4 @@
+/* Layout and sidebar follow Radarr's PageHeader / PageSidebar. */
 .shell {
   display: grid;
   grid-template-columns: var(--sidebar-width) 1fr;
@@ -10,20 +11,18 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 0 var(--space-4);
-  background: var(--chrome-bg);
-  border-bottom: 1px solid var(--chrome-border);
+  padding: 0 var(--space-5);
+  background: var(--header-bg);
   color: var(--chrome-text);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
   color: var(--chrome-text);
   font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: -0.3px;
+  font-weight: 500;
 }
 
 .brand:hover {
@@ -33,11 +32,12 @@
 .headerActions {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin-left: auto;
 }
 
 .user {
+  margin: 0 var(--space-2);
   color: var(--chrome-text-muted);
   font-size: var(--text-sm);
 }
@@ -46,19 +46,18 @@
 .menuButton {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: 0;
   border-radius: var(--radius-md);
   background: none;
-  color: var(--chrome-text-muted);
+  color: var(--chrome-text);
   cursor: pointer;
 }
 
 .iconButton:hover,
 .menuButton:hover {
-  background: var(--chrome-bg-raised);
-  color: var(--chrome-text);
+  color: var(--chrome-active);
 }
 
 .menuButton {
@@ -67,50 +66,47 @@
 
 .sidebar {
   overflow-y: auto;
-  padding: var(--space-2) 0;
-  background: var(--chrome-bg);
-  border-right: 1px solid var(--chrome-border);
+  background: var(--sidebar-bg);
+}
+
+.item {
+  border-left: 3px solid transparent;
+  transition: border-left 0.3s ease-in-out;
+}
+
+.itemActive {
+  border-left-color: var(--chrome-active);
 }
 
 .navItem {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: 10px var(--space-5);
-  border-left: 3px solid transparent;
+  gap: 7px;
+  padding: 12px 24px 12px 21px;
   color: var(--chrome-text);
-  font-weight: 500;
 }
 
-.navItem:hover {
+.navItem:hover,
+.navChild:hover {
   color: var(--chrome-active);
   text-decoration: none;
 }
 
 .active {
-  border-left-color: var(--chrome-active);
   color: var(--chrome-active);
 }
 
-.groupActive {
-  background: var(--chrome-bg-raised);
+.parentActive {
+  background: var(--sidebar-active-bg);
 }
 
 .navChild {
   display: block;
-  padding: 6px var(--space-5) 6px 54px;
-  border-left: 3px solid transparent;
-  color: var(--chrome-text-muted);
-  font-size: var(--text-sm);
-}
-
-.navChild:hover {
+  padding: 10px 24px 10px 46px;
   color: var(--chrome-text);
-  text-decoration: none;
 }
 
 .childActive {
-  border-left-color: var(--chrome-active);
   color: var(--chrome-active);
 }
 
@@ -118,9 +114,13 @@
   overflow-y: auto;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 768px) {
   .shell {
     grid-template-columns: 1fr;
+  }
+
+  .header {
+    padding: 0 var(--space-2);
   }
 
   .menuButton {

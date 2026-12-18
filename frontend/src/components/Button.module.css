@@ -1,48 +1,50 @@
+/* Radarr Button: default / primary / danger. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 34px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border);
+  min-height: 35px;
+  padding: 6px 16px;
+  border: 1px solid var(--button-border);
   border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  color: var(--text);
+  background: var(--button-bg);
+  color: var(--button-text);
   font: inherit;
-  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition:
-    background 120ms,
-    border-color 120ms;
 }
 
 .button:hover:not(:disabled) {
-  border-color: var(--accent);
+  background: var(--button-hover-bg);
+  border-color: var(--button-hover-border);
 }
 
 .button:disabled {
-  opacity: 0.55;
+  opacity: 0.65;
   cursor: not-allowed;
 }
 
 .primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--button-primary-bg);
+  border-color: var(--button-primary-border);
   color: var(--accent-contrast);
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--button-primary-hover-bg);
+  border-color: var(--button-primary-hover-bg);
 }
 
 .danger {
-  color: var(--danger);
+  background: #f05050;
+  border-color: #f04b4b;
+  color: #ffffff;
 }
 
 .danger:hover:not(:disabled) {
-  border-color: var(--danger);
+  background: #ee3d3d;
+  border-color: #ec2626;
 }
 
 .spinner {

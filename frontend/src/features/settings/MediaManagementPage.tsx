@@ -37,7 +37,7 @@ export function MediaManagementPage() {
       <Section legend="Root Folders">
         <p className={styles.intro}>
           Folders where Pagearr stores your library. In Docker, use the path inside the container
-          (for example <code>/books</code>), not the path on the host.
+          (for example <code>/data/media/books</code>), not the path on the host.
         </p>
         {remove.error && <Alert kind="danger">{remove.error.message}</Alert>}
         <Table columns={['Path', 'Media', 'Free Space', 'Total Space', '']}>
@@ -178,7 +178,7 @@ function AddRootFolderModal({ onClose }: { onClose: () => void }) {
           <TextInput
             id={id}
             value={path}
-            placeholder={`/${mediaType === 'book' ? 'books' : mediaType === 'audiobook' ? 'audiobooks' : 'podcasts'}`}
+            placeholder={`/data/media/${mediaType === 'book' ? 'books' : mediaType === 'audiobook' ? 'audiobooks' : 'podcasts'}`}
             onChange={(e) => setPath(e.target.value)}
           />
         )}

@@ -33,10 +33,7 @@ services:
       - TZ=Europe/Oslo
     volumes:
       - ./config:/config
-      - /data/media/podcasts:/podcasts
-      - /data/media/books:/books
-      - /data/media/audiobooks:/audiobooks
-      - /data/downloads:/downloads   # same path as in your download client
+      - /data:/data   # media and downloads, same path as in your download client
     ports:
       - "8585:8585"
     restart: unless-stopped
@@ -57,10 +54,7 @@ docker run -d --name pagearr \
   -e TZ=Europe/Oslo \
   -p 8585:8585 \
   -v "$(pwd)/config:/config" \
-  -v /data/media/podcasts:/podcasts \
-  -v /data/media/books:/books \
-  -v /data/media/audiobooks:/audiobooks \
-  -v /data/downloads:/downloads \
+  -v /data:/data \
   --restart unless-stopped \
   --stop-timeout 30 \
   aceboyden/pagearr:beta
@@ -85,9 +79,7 @@ Or fill in **Add Container** by hand with these values:
 | Repository | `aceboyden/pagearr:beta` |
 | Port | host `8585` to container `8585` |
 | Path | `/config` to `/mnt/user/appdata/pagearr` |
-| Path | `/podcasts` to your podcast share, e.g. `/mnt/user/media/podcasts` |
-| Path | `/books` and `/audiobooks` to your book shares |
-| Path | `/downloads` to your download client's download folder (same container path as in the client) |
+| Path | `/data` to your data share, e.g. `/mnt/user/data/` (the same `/data` your download client and Radarr/Sonarr use) |
 | Variable | `TZ` = your time zone |
 | Extra parameters | `--user 99:100` (Unraid's `nobody:users`) |
 
@@ -105,7 +97,8 @@ the libraries, and `user` set to the UID:GID of the account that owns them.
 1. Open `http://<host>:8585`.
 2. Create the login account when asked.
 3. Add root folders under **Settings > Media Management**, using the container paths
-   (`/podcasts`, `/books`, `/audiobooks`).
+   (for example `/data/media/books`, `/data/media/audiobooks`, `/data/media/podcasts`). Create the
+   folders first if they do not exist.
 4. Podcasts: **Podcasts > Add New**, search by name (Apple's podcast directory) or paste an RSS URL.
 5. Books and audiobooks: add an indexer under **Settings > Indexers** (Prowlarr is easiest: URL
    like `http://prowlarr:9696` and its API key) and a download client under
@@ -123,8 +116,8 @@ by format), notifications, login and API key, and system status, tasks, logs and
 When a download finishes, Pagearr reads it from the path the download client reports. That path
 must exist inside the Pagearr container:
 
-- Easiest: mount the download folder at the **same** container path in both containers
-  (e.g. `/downloads`).
+- Easiest: mount the same `/data` folder in Pagearr and the download client (as in the
+  examples), so downloads have the same path in both, like `/data/torrents/books`.
 - Different paths: add a **Remote Path Mapping** under **Settings > Download Clients**
   (host as in the client settings, the client's path, and the same folder as Pagearr sees it).
 - Pagearr hardlinks the file into the library when downloads and library are on the same
@@ -139,8 +132,8 @@ folders.
 
 - `/config` must be writable by that user, e.g. `chown -R 1000:1000 ./config`.
 - Library folders must be writable by that user too, or downloads fail.
-- Inside Pagearr always use the **container** path (`/podcasts`), never the host path
-  (`/data/media/podcasts`).
+- Inside Pagearr always use the **container** path (`/data/media/books`), never the host path
+  (`/mnt/user/data/media/books`).
 
 `/config` contains `pagearr.db`, `logs/`, `Backups/`, `MediaCover/` and `keys/`.
 

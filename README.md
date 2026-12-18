@@ -70,10 +70,7 @@ services:
       - TZ=Europe/Oslo
     volumes:
       - ./config:/config
-      - /data/media/podcasts:/podcasts
-      - /data/media/books:/books
-      - /data/media/audiobooks:/audiobooks
-      - /data/downloads:/downloads   # same path as in your download client
+      - /data:/data   # media and downloads, same path as in your download client
     ports:
       - "8585:8585"
     restart: unless-stopped
@@ -83,7 +80,7 @@ services:
 Or with `docker run`:
 
 ```sh
-docker run -d --name pagearr --user 1000:1000 -e TZ=Europe/Oslo -p 8585:8585 -v "$(pwd)/config:/config" -v /data/media/podcasts:/podcasts -v /data/media/books:/books -v /data/media/audiobooks:/audiobooks -v /data/downloads:/downloads --restart unless-stopped --stop-timeout 30 aceboyden/pagearr:beta
+docker run -d --name pagearr --user 1000:1000 -e TZ=Europe/Oslo -p 8585:8585 -v "$(pwd)/config:/config" -v /data:/data --restart unless-stopped --stop-timeout 30 aceboyden/pagearr:beta
 ```
 
 Then open `http://<host>:8585`. Full guide (Unraid, permissions, PostgreSQL, upgrading, backup):

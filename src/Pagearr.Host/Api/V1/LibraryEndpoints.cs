@@ -150,7 +150,8 @@ internal static class LibraryEndpoints
                 return Results.NotFound();
             }
 
-            context.Response.Headers.CacheControl = "private, max-age=86400";
+            // Revalidate every time (cheap 304): ids are reused after a restore or a new database, and covers change on refresh.
+            context.Response.Headers.CacheControl = "private, no-cache";
             return Results.File(file, MediaCoverService.ContentTypes.GetValueOrDefault(Path.GetExtension(file), "application/octet-stream"),
                 lastModified: File.GetLastWriteTimeUtc(file));
         });

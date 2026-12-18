@@ -103,9 +103,16 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
 
         var editions = (await GetJsonAsync($"{baseUrl}/works/{Uri.EscapeDataString(id)}/editions.json?limit=50", cancellationToken))?["entries"]?.AsArray() ?? [];
         var isbns = editions.SelectMany(e => Strings(e?["isbn_13"])).Concat(editions.SelectMany(e => Strings(e?["isbn_10"]))).Distinct().Take(10).ToList();
-        var language = editions.Select(e => e?["languages"]?.AsArray().FirstOrDefault()?["key"]?.GetValue<string>()?.Replace("/languages/", "")).FirstOrDefault(l => l is not null);
+        // The language most editions are in, not whichever edition Open Library lists first (gave "spa" for Sapiens).
+        var language = editions.Select(e => e?["languages"]?.AsArray().FirstOrDefault()?["key"]?.GetValue<string>()?.Replace("/languages/", ""))
+            .Where(l => l is not null).GroupBy(l => l).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
         var cover = work["covers"]?.AsArray().FirstOrDefault()?.GetValue<long>();
         var year = YearRegex().Match(work["first_publish_date"]?.GetValue<string>() ?? "");
+        if (!year.Success)
+        {
+            // Many works have no first_publish_date; the oldest edition is the best guess.
+            year = editions.Select(e => YearRegex().Match(e?["publish_date"]?.GetValue<string>() ?? "")).Where(m => m.Success).MinBy(m => m.Value) ?? year;
+        }
         return new BookMetadata(
             foreignId,
             work["title"]?.GetValue<string>() ?? id,

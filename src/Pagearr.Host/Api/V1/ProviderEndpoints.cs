@@ -199,6 +199,25 @@ internal static class BookEndpoints
 
         api.MapGet("/qualityprofile", (BookService books) => books.Profiles());
 
+        api.MapGet("/language", () => ReleaseLanguage.Names.Select(l => new { Code = l.Key, l.Value }));
+
+        api.MapGet("/releaseprofile", (ReleaseProfileService profiles) => profiles.All());
+
+        api.MapPost("/releaseprofile", (ReleaseProfileInput input, ReleaseProfileService profiles) =>
+        {
+            var (profile, errors) = profiles.Save(null, input);
+            return profile is null ? Results.ValidationProblem(errors!) : Results.Created($"/api/v1/releaseprofile/{profile.Id}", profile);
+        });
+
+        api.MapPut("/releaseprofile/{id:int}", (int id, ReleaseProfileInput input, ReleaseProfileService profiles) =>
+        {
+            var (profile, errors) = profiles.Save(id, input);
+            return profile is not null ? Results.Ok(profile) : errors is not null ? Results.ValidationProblem(errors) : Results.NotFound();
+        });
+
+        api.MapDelete("/releaseprofile/{id:int}", (int id, ReleaseProfileService profiles) =>
+            profiles.Delete(id) ? Results.NoContent() : Results.NotFound());
+
         api.MapGet("/qualityprofile/formats", () => BookService.KnownFormats.ToDictionary(k => k.Key.ToString().ToLowerInvariant(), k => k.Value));
 
         api.MapPost("/qualityprofile", (QualityProfileInput input, BookService books) =>

@@ -26,6 +26,7 @@ public sealed partial class ReleaseService(
     NotificationService notifications,
     IHttpClientFactory http,
     ConfigRepository config,
+    ReleaseProfileService releaseProfiles,
     ILogger<ReleaseService> logger)
 {
     private static readonly string[] StopWords = ["the", "a", "an", "and", "of", "en", "et", "og", "i", "der", "die", "das", "le", "la"];
@@ -108,6 +109,7 @@ public sealed partial class ReleaseService(
         var currentRank = book.Format is { } f ? profile.Rank(f) : int.MaxValue;
         var cutoffRank = profile.Rank(profile.Cutoff);
         var options = config.IndexerOptions();
+        var filters = releaseProfiles.All();
 
         return [.. releases.Select(release =>
         {
@@ -123,6 +125,14 @@ public sealed partial class ReleaseService(
             {
                 rejections.Add("The title does not match the book or author.");
             }
+
+            var language = ReleaseLanguage.Detect(release.Title);
+            if (profile.Language != "any" && language != profile.Language)
+            {
+                rejections.Add($"Language is {ReleaseLanguage.Names.GetValueOrDefault(language, language)}, the profile wants {ReleaseLanguage.Names.GetValueOrDefault(profile.Language, profile.Language)}.");
+            }
+
+            rejections.AddRange(ReleaseProfileService.Check(filters, release, book.MediaType));
 
             var sizeMb = release.Size / 1024d / 1024d;
             if (release.Size > 0 && profile.MaxSizeMb is { } max && sizeMb > max)

@@ -90,6 +90,9 @@ public sealed record QualityProfile
 
     public bool UpgradeAllowed { get; init; }
 
+    /// <summary>ISO 639-1 code, or "any" (Radarr's profile language).</summary>
+    public string Language { get; init; } = "any";
+
     public int? MinSizeMb { get; init; }
 
     public int? MaxSizeMb { get; init; }
@@ -104,7 +107,7 @@ public sealed record AddBookRequest(string? ForeignId, MediaType MediaType, int 
 
 public sealed record UpdateBookRequest(bool Monitored, int QualityProfileId);
 
-public sealed record QualityProfileInput(string? Name, MediaType MediaType, string? Formats, string? Cutoff, bool UpgradeAllowed, int? MinSizeMb, int? MaxSizeMb);
+public sealed record QualityProfileInput(string? Name, MediaType MediaType, string? Formats, string? Cutoff, bool UpgradeAllowed, int? MinSizeMb, int? MaxSizeMb, string? Language = null);
 
 /// <summary>Books and audiobooks: one row per work and media type, so the same work can be both.</summary>
 public sealed class BookService(
@@ -363,6 +366,12 @@ public sealed class BookService(
             errors["maxSizeMb"] = ["Sizes must be positive and the minimum not above the maximum."];
         }
 
+        var language = string.IsNullOrWhiteSpace(input.Language) ? "any" : input.Language.Trim().ToLowerInvariant();
+        if (!ReleaseLanguage.Names.ContainsKey(language))
+        {
+            errors["language"] = ["Choose a language from the list."];
+        }
+
         if (errors.Count > 0)
         {
             return (null, errors);
@@ -372,6 +381,7 @@ public sealed class BookService(
         var args = new
         {
             id,
+            language,
             name = input.Name!.Trim(),
             mediaType = (int)input.MediaType,
             formats = string.Join(',', formats),
@@ -384,11 +394,11 @@ public sealed class BookService(
         {
             id = id is null
                 ? connection.ExecuteScalar<int>(
-                    "INSERT INTO \"QualityProfiles\" (\"Name\", \"MediaType\", \"Formats\", \"Cutoff\", \"UpgradeAllowed\", \"MinSizeMb\", \"MaxSizeMb\") " +
-                    "VALUES (@name, @mediaType, @formats, @cutoff, @UpgradeAllowed, @MinSizeMb, @MaxSizeMb) RETURNING \"Id\"", args)
+                    "INSERT INTO \"QualityProfiles\" (\"Name\", \"MediaType\", \"Formats\", \"Cutoff\", \"UpgradeAllowed\", \"MinSizeMb\", \"MaxSizeMb\", \"Language\") " +
+                    "VALUES (@name, @mediaType, @formats, @cutoff, @UpgradeAllowed, @MinSizeMb, @MaxSizeMb, @language) RETURNING \"Id\"", args)
                 : connection.Execute(
                     "UPDATE \"QualityProfiles\" SET \"Name\" = @name, \"Formats\" = @formats, \"Cutoff\" = @cutoff, \"UpgradeAllowed\" = @UpgradeAllowed, " +
-                    "\"MinSizeMb\" = @MinSizeMb, \"MaxSizeMb\" = @MaxSizeMb WHERE \"Id\" = @id", args) == 1 ? id : null;
+                    "\"MinSizeMb\" = @MinSizeMb, \"MaxSizeMb\" = @MaxSizeMb, \"Language\" = @language WHERE \"Id\" = @id", args) == 1 ? id : null;
         }
         catch (System.Data.Common.DbException)
         {

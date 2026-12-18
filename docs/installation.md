@@ -100,7 +100,7 @@ the libraries, and `user` set to the UID:GID of the account that owns them.
 4. Podcasts: **Podcasts > Add New**, search by name (Apple's podcast directory) or paste an RSS URL.
 5. Books and audiobooks: add an indexer under **Settings > Indexers** (Prowlarr is easiest: URL
    like `http://prowlarr:9696` and its API key) and a download client under
-   **Settings > Download Clients** (qBittorrent or SABnzbd), press **Test** on both, then
+   **Settings > Download Clients** (for example qBittorrent, Transmission, Deluge, SABnzbd or NZBGet), press **Test** on both, then
    **Books > Add New**. Pagearr searches every 6 hours, or press **Search** on a book.
 
 The API key is under **Settings > General** and is sent in the `X-Api-Key` header.
@@ -176,3 +176,21 @@ again. Database migrations run automatically at start. Take a backup first.
 - Won't start or can't save: see [Folders and permissions](#folders-and-permissions).
 - Slow or unclean stop: keep `stop_grace_period: 30s` so Pagearr can shut down gracefully.
 - Podcast not found: try pasting the RSS URL instead of searching.
+
+## Login and single sign-on
+
+**Settings > General > Security** chooses how Pagearr asks for a login:
+
+- **Forms**: Pagearr's own login page (default).
+- **Basic**: the browser's login popup. Useful for simple scripts.
+- **OIDC**: sign in through an identity provider such as Authentik, Keycloak or Authelia.
+  Create an OAuth2/OpenID client there with the redirect URI shown in Pagearr
+  (`https://<your-pagearr>/signin-oidc`), then enter the issuer URL, client ID and client
+  secret. Behind a reverse proxy, set **Application URL** to the public address. The password
+  login stays available as a fallback.
+- **External**: no login in Pagearr. Only use this when a reverse proxy protects every route
+  and Pagearr cannot be reached any other way.
+
+**Authentication Required: Disabled for Local Addresses** skips the login for requests from
+your own network (127.0.0.1, 10.x, 172.16-31.x, 192.168.x). Requests that come through a reverse
+proxy always need a login. Other apps use the API key in either case.

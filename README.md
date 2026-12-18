@@ -8,7 +8,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 
 > **Status: early development.** Podcasts, books and audiobooks work end to end: search Open
 > Library or a podcast directory, add to the library, search Prowlarr/Torznab/Newznab indexers,
-> send releases to qBittorrent or SABnzbd, and import finished downloads into your root folders.
+> send releases to your download client, and import finished downloads into your root folders.
 > Expect rough edges and breaking changes until the first release.
 > Expect rough edges and keep a backup.
 
@@ -18,7 +18,8 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 - Podcasts: RSS feeds, automatic episode downloads, retention
 - Books and audiobooks: Open Library metadata, quality profiles with format preferences and
   upgrades, manual and automatic search with rejection reasons, blocklist
-- Indexers: Prowlarr, Torznab, Newznab. Download clients: qBittorrent, SABnzbd
+- Indexers: Prowlarr, Torznab, Newznab (with presets for common usenet indexers). Download clients: qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Torrent Blackhole, Usenet Blackhole
+- Login: Forms, Basic, OIDC single sign-on (Authentik, Keycloak, Authelia …) or External (reverse proxy), optionally not required for local addresses
 - Import with hardlinks when possible, remote path mappings, health checks
 - Notifications: Discord, Telegram, webhook
 - Arr-style settings, REST API with API key and OpenAPI document, backups

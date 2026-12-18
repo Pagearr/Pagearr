@@ -111,6 +111,10 @@ What works today: podcasts (feeds refreshed hourly, new episodes downloaded auto
 retention), books and audiobooks (Open Library metadata, search, download, import and upgrades
 by format), notifications, login and API key, and system status, tasks, logs and backup.
 
+## Importing an existing library
+
+Already have books or audiobooks on disk? Add the folder as a root folder, then open **Books** or **Audiobooks** → **Library Import**. Pagearr lists every folder that is not in the library yet (`Author/Title` or just `Title`), looks up a match for each one, and imports the ones you tick. The files stay where they are; nothing is moved or renamed.
+
 ## Importing downloads
 
 When a download finishes, Pagearr reads it from the path the download client reports. That path

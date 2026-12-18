@@ -6,6 +6,7 @@ import { HistoryPage, QueuePage } from '../features/activity/ActivityPages'
 import { CalendarPage } from '../features/media/MediaPages'
 import { BlocklistPage, RemotePathMappings } from '../features/activity/BookActivity'
 import { AddBookPage } from '../features/books/AddBookPage'
+import { ImportLibraryPage } from '../features/books/ImportLibraryPage'
 import { BookDetailPage } from '../features/books/BookDetailPage'
 import { BooksLibraryPage } from '../features/books/BooksLibraryPage'
 import { ProfilesPage } from '../features/settings/ProfilesPage'
@@ -50,9 +51,11 @@ export function App() {
         <Route index element={<Navigate to="/podcasts" replace />} />
         <Route path="books" element={<BooksLibraryPage mediaType="book" />} />
         <Route path="books/add" element={<AddBookPage mediaType="book" />} />
+        <Route path="books/import" element={<ImportLibraryPage mediaType="book" />} />
         <Route path="books/:id" element={<BookDetailPage />} />
         <Route path="audiobooks" element={<BooksLibraryPage mediaType="audiobook" />} />
         <Route path="audiobooks/add" element={<AddBookPage mediaType="audiobook" />} />
+        <Route path="audiobooks/import" element={<ImportLibraryPage mediaType="audiobook" />} />
         <Route path="audiobooks/:id" element={<BookDetailPage />} />
         <Route path="podcasts" element={<PodcastsPage />} />
         <Route path="podcasts/add" element={<AddPodcastPage />} />

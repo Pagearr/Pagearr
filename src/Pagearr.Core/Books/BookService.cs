@@ -103,14 +103,18 @@ public sealed record QualityProfile
     public int Rank(string? format) => format is not null && FormatList.ToList().IndexOf(format.ToLowerInvariant()) is >= 0 and var i ? i : int.MaxValue;
 }
 
-public sealed record AddBookRequest(string? ForeignId, MediaType MediaType, int RootFolderId, int QualityProfileId, bool Monitored, bool SearchNow);
+/// <param name="ExistingPath">Library import: use this folder (inside the root folder) as is and register its files.</param>
+public sealed record AddBookRequest(string? ForeignId, MediaType MediaType, int RootFolderId, int QualityProfileId, bool Monitored, bool SearchNow, string? ExistingPath = null);
+
+/// <summary>A folder in a root folder that no book points to (Sonarr: unmapped folder).</summary>
+public sealed record UnmappedFolder(string Path, string RelativePath, string Author, string Title, int FileCount, long Size);
 
 public sealed record UpdateBookRequest(bool Monitored, int QualityProfileId);
 
 public sealed record QualityProfileInput(string? Name, MediaType MediaType, string? Formats, string? Cutoff, bool UpgradeAllowed, int? MinSizeMb, int? MaxSizeMb, string? Language = null);
 
 /// <summary>Books and audiobooks: one row per work and media type, so the same work can be both.</summary>
-public sealed class BookService(
+public sealed partial class BookService(
     DbConnectionFactory db,
     MetadataService metadata,
     RootFolderService rootFolders,
@@ -185,6 +189,23 @@ public sealed class BookService(
             return (null, $"'{existing.Title}' is already in your library.");
         }
 
+        string? existingFolder = null;
+        if (!string.IsNullOrWhiteSpace(request.ExistingPath))
+        {
+            var relative = Path.GetRelativePath(root.Path, request.ExistingPath);
+            var candidate = relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? string.Empty : FileNames.Inside(root.Path, relative);
+            if (candidate.Length == 0 || !Directory.Exists(candidate))
+            {
+                return (null, $"'{request.ExistingPath}' is not a folder inside '{root.Path}'.");
+            }
+
+            existingFolder = candidate;
+            if (All().Any(b => string.Equals(b.Path, candidate, StringComparison.Ordinal)))
+            {
+                return (null, $"'{candidate}' already belongs to a book.");
+            }
+        }
+
         var (meta, metaError) = await metadata.GetAsync(request.ForeignId, cancellationToken);
         if (meta is null)
         {
@@ -192,8 +213,16 @@ public sealed class BookService(
         }
 
         var authorMeta = meta.Authors.FirstOrDefault() ?? new AuthorMetadata(string.Empty, "Unknown Author");
-        var folder = FileNames.Inside(root.Path, FileNames.Clean(authorMeta.Name, "Unknown Author"),
-            FileNames.Clean(meta.Year is { } y ? $"{meta.Title} ({y})" : meta.Title, "Untitled"));
+        string folder;
+        if (existingFolder is not null)
+        {
+            folder = existingFolder;
+        }
+        else
+        {
+            folder = FileNames.Inside(root.Path, FileNames.Clean(authorMeta.Name, "Unknown Author"),
+                FileNames.Clean(meta.Year is { } y ? $"{meta.Title} ({y})" : meta.Title, "Untitled"));
+        }
 
         int id;
         using (var connection = db.Open())
@@ -227,6 +256,11 @@ public sealed class BookService(
                 },
                 transaction);
             transaction.Commit();
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ExistingPath) && Get(id) is { } imported)
+        {
+            ReplaceFiles(imported, ScanFiles(folder, request.MediaType));
         }
 
         await covers.SaveAsync(request.MediaType, id, meta.CoverUrl, cancellationToken);
@@ -320,6 +354,76 @@ public sealed class BookService(
             TryDeleteFile(book, file.Path);
         }
     }
+
+    /// <summary>Media files of the type in a folder (recursive), as library import registers them.</summary>
+    public static IReadOnlyList<(string Path, long Size, string Format)> ScanFiles(string folder, MediaType mediaType)
+    {
+        var formats = KnownFormats.GetValueOrDefault(mediaType) ?? [];
+        return [.. new DirectoryInfo(folder).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
+            .Where(f => !f.Name.StartsWith('.') && formats.Contains(f.Extension.TrimStart('.').ToLowerInvariant()))
+            .OrderBy(f => f.FullName, StringComparer.Ordinal)
+            .Select(f => (f.FullName, f.Length, f.Extension.TrimStart('.').ToLowerInvariant()))];
+    }
+
+    /// <summary>
+    /// Folders in a root folder that hold media but belong to no book, like Sonarr's library import.
+    /// Layout Author/Title is read as author and title; a folder with media directly under the root is a title.
+    /// </summary>
+    public IReadOnlyList<UnmappedFolder> Unmapped(int rootFolderId)
+    {
+        var root = rootFolders.Get(rootFolderId);
+        if (root is null || root.MediaType is not (MediaType.Book or MediaType.Audiobook) || !Directory.Exists(root.Path))
+        {
+            return [];
+        }
+
+        var mapped = All().Select(b => b.Path).ToHashSet(StringComparer.Ordinal);
+        var result = new List<UnmappedFolder>();
+        foreach (var top in Visible(root.Path))
+        {
+            if (mapped.Contains(top.FullName))
+            {
+                continue;
+            }
+
+            var direct = top.EnumerateFiles().Any(f => BookFormat(f.Name, root.MediaType));
+            var children = Visible(top.FullName).ToList();
+            if (direct || children.Count == 0)
+            {
+                Add(top, string.Empty, top.Name);
+                continue;
+            }
+
+            foreach (var child in children.Where(c => !mapped.Contains(c.FullName)))
+            {
+                Add(child, top.Name, child.Name);
+            }
+        }
+
+        return [.. result.OrderBy(r => r.RelativePath, StringComparer.OrdinalIgnoreCase)];
+
+        void Add(DirectoryInfo folder, string author, string title)
+        {
+            var files = ScanFiles(folder.FullName, root.MediaType);
+            if (files.Count > 0)
+            {
+                result.Add(new UnmappedFolder(folder.FullName, Path.GetRelativePath(root.Path, folder.FullName), author, CleanTitle(title), files.Count, files.Sum(f => f.Size)));
+            }
+        }
+    }
+
+    private static IEnumerable<DirectoryInfo> Visible(string path) =>
+        new DirectoryInfo(path).EnumerateDirectories().Where(d => !d.Name.StartsWith('.'));
+
+    private static bool BookFormat(string name, MediaType mediaType) =>
+        KnownFormats.GetValueOrDefault(mediaType)?.Contains(Path.GetExtension(name).TrimStart('.').ToLowerInvariant()) == true;
+
+    /// <summary>"The Martian (2014) (Unabridged)" -> "The Martian", for the metadata search.</summary>
+    public static string CleanTitle(string folderName) =>
+        TitleNoise().Replace(folderName, " ").Trim(' ', '-', '_', '.');
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"[\(\[]\s*(\d{4}|unabridged|abridged|retail|epub|mp3|m4b|audiobook)\s*[\)\]]|\s{2,}", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex TitleNoise();
 
     internal void MarkSearched(int id)
     {

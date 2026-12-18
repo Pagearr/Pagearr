@@ -149,6 +149,8 @@ internal static class BookEndpoints
             return book is null ? LibraryEndpoints.Validation("book", error!) : Results.Created($"/api/v1/book/{book.Id}", book);
         });
 
+        api.MapGet("/book/unmapped", (int rootFolderId, BookService books) => books.Unmapped(rootFolderId));
+
         api.MapGet("/book/{id:int}", (int id, BookService books) => books.Get(id) is { } b ? Results.Ok(b) : Results.NotFound());
 
         api.MapPut("/book/{id:int}", (int id, UpdateBookRequest request, BookService books) =>

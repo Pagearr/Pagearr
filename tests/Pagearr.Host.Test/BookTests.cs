@@ -13,6 +13,67 @@ namespace Pagearr.Host.Test;
 public class BookTests
 {
     [Test]
+    public async Task Imports_existing_library_folders_in_place()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-lib-").FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(library, "J. R. R. Tolkien", "The Hobbit (1937) (Unabridged)")).FullName;
+        File.WriteAllText(Path.Combine(folder, "part1.mp3"), "a");
+        File.WriteAllText(Path.Combine(folder, "part2.mp3"), "bb");
+        File.WriteAllText(Path.Combine(folder, "cover.jpg"), "x");
+        Directory.CreateDirectory(Path.Combine(library, ".hidden-staging", "x"));
+
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary())));
+        var client = await PodcastTests.SignedIn(app);
+        var root = await client.PostAsJsonAsync("/api/v1/rootfolder", new { path = library, mediaType = 2 });
+        var rootId = (await root.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        var unmapped = await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/unmapped?rootFolderId={rootId}");
+        Assert.That(unmapped.GetArrayLength(), Is.EqualTo(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(unmapped[0].GetProperty("author").GetString(), Is.EqualTo("J. R. R. Tolkien"));
+            Assert.That(unmapped[0].GetProperty("title").GetString(), Is.EqualTo("The Hobbit"));
+            Assert.That(unmapped[0].GetProperty("fileCount").GetInt32(), Is.EqualTo(2));
+        });
+
+        var profiles = await client.GetFromJsonAsync<JsonElement>("/api/v1/qualityprofile");
+        var audio = profiles.EnumerateArray().First(p => p.GetProperty("mediaType").GetString() == "audiobook").GetProperty("id").GetInt32();
+        var add = await client.PostAsJsonAsync("/api/v1/book", new
+        {
+            foreignId = "openlibrary:OL1W",
+            mediaType = "audiobook",
+            rootFolderId = rootId,
+            qualityProfileId = audio,
+            monitored = true,
+            searchNow = false,
+            existingPath = folder,
+        });
+        Assert.That(add.StatusCode, Is.EqualTo(HttpStatusCode.Created), await add.Content.ReadAsStringAsync());
+        var book = await add.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Multiple(() =>
+        {
+            Assert.That(book.GetProperty("path").GetString(), Is.EqualTo(folder));
+            Assert.That(book.GetProperty("fileCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(File.Exists(Path.Combine(folder, "part1.mp3")), Is.True);
+        });
+        Assert.That((await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/unmapped?rootFolderId={rootId}")).GetArrayLength(), Is.Zero);
+
+        var outside = await client.PostAsJsonAsync("/api/v1/book", new
+        {
+            foreignId = "openlibrary:OL2W",
+            mediaType = "audiobook",
+            rootFolderId = rootId,
+            qualityProfileId = audio,
+            monitored = true,
+            searchNow = false,
+            existingPath = Path.GetTempPath(),
+        });
+        Assert.That(await outside.Content.ReadAsStringAsync(), Does.Contain("is not a folder inside"));
+    }
+
+    [Test]
     public async Task Adds_book_searches_grabs_and_imports()
     {
         var downloads = Directory.CreateTempSubdirectory("pagearr-dl-").FullName;

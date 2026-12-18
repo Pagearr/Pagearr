@@ -1,4 +1,4 @@
-import { BookOpen, Headphones, Plus } from 'lucide-react'
+import { BookOpen, FolderInput, Headphones, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Alert } from '../../components/Alert'
@@ -34,11 +34,18 @@ export function BooksLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
     <Page
       title={plural}
       toolbar={
-        <ToolbarButton
-          icon={<Plus size={20} />}
-          label="Add New"
-          onClick={() => navigate(`${route}/add`)}
-        />
+        <>
+          <ToolbarButton
+            icon={<Plus size={20} />}
+            label="Add New"
+            onClick={() => navigate(`${route}/add`)}
+          />
+          <ToolbarButton
+            icon={<FolderInput size={20} />}
+            label="Library Import"
+            onClick={() => navigate(`${route}/import`)}
+          />
+        </>
       }
     >
       {books.error && <Alert kind="danger">{books.error.message}</Alert>}
@@ -65,6 +72,9 @@ export function BooksLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
             onClick={() => navigate(`${route}/add`)}
           >
             Add {mediaLabels[mediaType].singular}
+          </Button>{' '}
+          <Button icon={<FolderInput size={16} />} onClick={() => navigate(`${route}/import`)}>
+            Import existing {plural.toLowerCase()}
           </Button>
         </EmptyState>
       )}

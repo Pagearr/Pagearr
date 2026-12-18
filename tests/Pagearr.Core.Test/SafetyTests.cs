@@ -47,5 +47,6 @@ public class SafetyTests
     [TestCase("X-Api-Key: abc123", ExpectedResult = "X-Api-Key: (removed)")]
     [TestCase("{\"password\":\"hunter2\"}", ExpectedResult = "{\"password\":\"(removed)\"}")]
     [TestCase("https://user:secret@host/feed", ExpectedResult = "https://user:(removed)@host/feed")]
+    [TestCase("Overriding address(es) 'http://*:8080'", ExpectedResult = "Overriding address(es) 'http://*:8080'")]
     public string Cleanses_secrets(string message) => LogCleanser.Cleanse(message);
 }

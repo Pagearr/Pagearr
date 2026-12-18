@@ -10,6 +10,7 @@ import { FormGroup, TextInput } from '../../components/Form'
 import { Page, Section } from '../../components/Page'
 import { AuthSettingsSection } from './AuthSettings'
 import styles from './Settings.module.css'
+import { copyText } from '../../utils/clipboard'
 import { settingsSections } from './settingsSections'
 
 export function SettingsIndexPage() {
@@ -44,7 +45,7 @@ export function GeneralSettingsPage() {
 
   const copy = async () => {
     if (!host.data) return
-    await navigator.clipboard.writeText(host.data.apiKey)
+    if (!(await copyText(host.data.apiKey))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }

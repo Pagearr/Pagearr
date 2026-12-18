@@ -36,8 +36,10 @@ COPY --from=backend /app ./
 COPY --from=frontend /src/frontend/dist ./wwwroot
 # Empty /config owned by the app user, so a new named volume is writable.
 COPY --from=backend --chown=1654:1654 /config /config
+# ASPNETCORE_HTTP_PORTS from the base image is cleared: Pagearr binds PAGEARR_PORT itself.
 ENV PAGEARR_CONFIG_DIR=/config \
-    PAGEARR_PORT=8585
+    PAGEARR_PORT=8585 \
+    ASPNETCORE_HTTP_PORTS=
 VOLUME /config
 EXPOSE 8585
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \

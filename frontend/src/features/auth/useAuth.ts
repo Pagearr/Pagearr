@@ -27,11 +27,15 @@ export function useLogout() {
     onSuccess: () => {
       // Drop cached data from the session, then show the login page.
       client.removeQueries({ predicate: (query) => query.queryKey[0] !== authKey[0] })
-      client.setQueryData<AuthStatus>(authKey, {
+      client.setQueryData<AuthStatus>(authKey, (old) => ({
         setupRequired: false,
+        method: 'forms',
+        oidcEnabled: false,
+        oidcButtonLabel: null,
+        ...old,
         authenticated: false,
         username: null,
-      })
+      }))
     },
   })
 }

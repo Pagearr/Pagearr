@@ -8,6 +8,7 @@ import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { FormGroup, TextInput } from '../../components/Form'
 import { Page, Section } from '../../components/Page'
+import { AuthSettingsSection } from './AuthSettings'
 import styles from './Settings.module.css'
 import { settingsSections } from './settingsSections'
 
@@ -63,12 +64,6 @@ export function GeneralSettingsPage() {
       <Section legend="Security">
         {host.error && <Alert kind="danger">Could not load settings: {host.error.message}</Alert>}
         <FormGroup
-          label="Authentication"
-          help="A login page protects the web interface. The API needs the API key or a signed-in session."
-        >
-          {(id) => <TextInput id={id} readOnly value="Forms (login page)" />}
-        </FormGroup>
-        <FormGroup
           label="API Key"
           help="Used by Prowlarr, dashboards and scripts. Send it in the X-Api-Key header."
           error={reset.error?.message}
@@ -102,6 +97,7 @@ export function GeneralSettingsPage() {
             </div>
           )}
         </FormGroup>
+        <AuthSettingsSection />
       </Section>
     </Page>
   )

@@ -1,0 +1,133 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { api, ApiError, put } from '../../api/client'
+import { Alert } from '../../components/Alert'
+import { Button } from '../../components/Button'
+import { CheckInput, FormGroup, TextInput } from '../../components/Form'
+import type { DownloadClientOptions, IndexerOptions } from './providerTypes'
+import styles from './Providers.module.css'
+
+/** Loads /config/{name}, then renders the form once data is there. */
+function useConfig<T>(name: string) {
+  return useQuery({ queryKey: ['config', name], queryFn: () => api<T>(`/config/${name}`) })
+}
+
+function useSaveConfig<T>(name: string, draft: T) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => put<T>(`/config/${name}`, draft),
+    onSuccess: (data) => client.setQueryData(['config', name], data),
+  })
+}
+
+function SaveBar({
+  save,
+}: {
+  save: { isPending: boolean; isSuccess: boolean; error: Error | null; mutate: () => void }
+}) {
+  return (
+    <>
+      {save.error && <Alert kind="danger">{save.error.message}</Alert>}
+      <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
+        Save
+      </Button>
+      {save.isSuccess && ' Saved'}
+    </>
+  )
+}
+
+export function IndexerOptionsSection() {
+  const q = useConfig<IndexerOptions>('indexer')
+  if (q.error) return <Alert kind="danger">{q.error.message}</Alert>
+  return q.data ? <IndexerOptionsForm initial={q.data} /> : null
+}
+
+function IndexerOptionsForm({ initial }: { initial: IndexerOptions }) {
+  const [draft, setDraft] = useState(initial)
+  const save = useSaveConfig('indexer', draft)
+  const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
+  const num = (key: keyof IndexerOptions, label: string, help: string) => (
+    <FormGroup
+      label={label}
+      help={help}
+      error={
+        Object.entries(fieldErrors).find(([k]) => k.toLowerCase() === key.toLowerCase())?.[1]?.[0]
+      }
+    >
+      {(id) => (
+        <TextInput
+          id={id}
+          type="number"
+          min={0}
+          value={draft[key]}
+          onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })}
+        />
+      )}
+    </FormGroup>
+  )
+  return (
+    <section className={styles.options}>
+      <h3 className={styles.heading}>Options</h3>
+      {num(
+        'minimumAgeMinutes',
+        'Minimum Age (minutes)',
+        'Usenet only: Minimum age in minutes of NZBs before they are grabbed. Use this to give new releases time to propagate to your usenet provider.',
+      )}
+      {num(
+        'retentionDays',
+        'Retention (days)',
+        'Usenet only: Set to zero to set for unlimited retention',
+      )}
+      {num(
+        'maximumSizeMb',
+        'Maximum Size (MB)',
+        'Maximum size for a release to be grabbed in MB. Set to zero to set to unlimited.',
+      )}
+      <SaveBar save={save} />
+    </section>
+  )
+}
+
+export function DownloadClientOptionsSection() {
+  const q = useConfig<DownloadClientOptions>('downloadclient')
+  if (q.error) return <Alert kind="danger">{q.error.message}</Alert>
+  return q.data ? <DownloadClientOptionsForm initial={q.data} /> : null
+}
+
+function DownloadClientOptionsForm({ initial }: { initial: DownloadClientOptions }) {
+  const [draft, setDraft] = useState(initial)
+  const save = useSaveConfig('downloadclient', draft)
+  return (
+    <section className={styles.options}>
+      <h3 className={styles.heading}>Completed Download Handling</h3>
+      <FormGroup
+        label="Enable"
+        help="Automatically import completed downloads from download client"
+      >
+        {() => (
+          <CheckInput
+            label="Enable"
+            checked={draft.enableCompletedDownloadHandling}
+            onChange={(e) =>
+              setDraft({ ...draft, enableCompletedDownloadHandling: e.target.checked })
+            }
+          />
+        )}
+      </FormGroup>
+      <h3 className={styles.heading}>Failed Download Handling</h3>
+      <FormGroup
+        label="Redownload"
+        help="Automatically search for and attempt to download a different release"
+      >
+        {() => (
+          <CheckInput
+            label="Redownload"
+            checked={draft.autoRedownloadFailed}
+            onChange={(e) => setDraft({ ...draft, autoRedownloadFailed: e.target.checked })}
+          />
+        )}
+      </FormGroup>
+      <SaveBar save={save} />
+    </section>
+  )
+}

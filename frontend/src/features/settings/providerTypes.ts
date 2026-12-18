@@ -24,6 +24,15 @@ export type ProviderResource = {
   lastError: string | null
   disabledUntil: string | null
   fields: FieldSchema[]
+  protocol: 'usenet' | 'torrent' | null
+  enableAutomaticSearch: boolean
+  enableInteractiveSearch: boolean
+  /** 0 = any download client. */
+  downloadClientId: number
+  removeCompletedDownloads: boolean
+  removeFailedDownloads: boolean
+  /** Only present in /schema results. */
+  presets?: { name: string; fields: FieldSchema[] }[]
 }
 
 export type ProviderInput = {
@@ -32,6 +41,26 @@ export type ProviderInput = {
   enabled: boolean
   priority: number
   fields: Record<string, unknown>
+  enableAutomaticSearch?: boolean
+  enableInteractiveSearch?: boolean
+  downloadClientId?: number
+  removeCompletedDownloads?: boolean
+  removeFailedDownloads?: boolean
+}
+
+export type ProviderExtras = Omit<
+  ProviderInput,
+  'name' | 'implementation' | 'enabled' | 'priority' | 'fields'
+>
+
+export type IndexerOptions = {
+  minimumAgeMinutes: number
+  retentionDays: number
+  maximumSizeMb: number
+}
+export type DownloadClientOptions = {
+  enableCompletedDownloadHandling: boolean
+  autoRedownloadFailed: boolean
 }
 
 export type TestResult = { isValid: boolean; message: string | null }

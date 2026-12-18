@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronDown, Plus } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { api, ApiError, del, post, put } from '../../api/client'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
@@ -8,6 +8,7 @@ import { CheckInput, FormGroup, SelectInput, TextInput } from '../../components/
 import { Modal } from '../../components/Modal'
 import { Page } from '../../components/Page'
 import { buildInput, initialValues } from './providerHelpers'
+import { DownloadClientOptionsSection, IndexerOptionsSection } from './OptionsSections'
 import type {
   FieldSchema,
   ProviderInput,
@@ -22,6 +23,19 @@ const titles: Record<ProviderKind, string> = {
   downloadclient: 'Download Clients',
   notification: 'Connect',
   metadata: 'Metadata',
+}
+
+const pickerIntros: Partial<Record<ProviderKind, string>> = {
+  indexer:
+    'Pagearr supports any indexer that uses the Newznab standard, as well as other indexers listed below.',
+  downloadclient: 'Pagearr supports many popular torrent and usenet download clients.',
+}
+
+const addTitles: Record<ProviderKind, string> = {
+  indexer: 'Add Indexer',
+  downloadclient: 'Add Download Client',
+  notification: 'Add Connection',
+  metadata: 'Add Metadata',
 }
 
 const intros: Record<ProviderKind, string> = {
@@ -51,11 +65,21 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
           <button key={p.id} type="button" className={styles.card} onClick={() => setEditing(p)}>
             <span className={styles.name}>{p.name}</span>
             <span className={styles.muted}>{p.implementationName}</span>
-            <span className={styles.muted}>
-              <span className={p.enabled ? styles.enabled : undefined}>
-                {p.enabled ? 'Enabled' : 'Disabled'}
-              </span>
-              {kind !== 'notification' && ` · Priority ${p.priority}`}
+            <span className={styles.labels}>
+              {kind === 'indexer' ? (
+                <>
+                  {p.enableAutomaticSearch && <Label on>Automatic Search</Label>}
+                  {p.enableInteractiveSearch && <Label on>Interactive Search</Label>}
+                  {!p.enableAutomaticSearch && !p.enableInteractiveSearch && (
+                    <Label>Disabled</Label>
+                  )}
+                </>
+              ) : (
+                <Label on={p.enabled}>{p.enabled ? 'Enabled' : 'Disabled'}</Label>
+              )}
+              {kind !== 'notification' && p.priority !== 25 && (
+                <Label>Priority: {p.priority}</Label>
+              )}
             </span>
             {p.lastError && <span className={styles.warn}>{p.lastError}</span>}
             {p.disabledUntil && (
@@ -74,13 +98,15 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
           <Plus size={32} />
         </button>
       </div>
+      {kind === 'indexer' && <IndexerOptionsSection />}
+      {kind === 'downloadclient' && <DownloadClientOptionsSection />}
       {picking && (
         <PickerModal
           kind={kind}
           onClose={() => setPicking(false)}
           onPick={(t) => {
             setPicking(false)
-            setEditing({ ...t, name: t.implementationName })
+            setEditing(t)
           }}
         />
       )}
@@ -96,6 +122,10 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
   )
 }
 
+function Label({ on, children }: { on?: boolean; children: ReactNode }) {
+  return <span className={`${styles.label} ${on ? styles.labelOn : ''}`}>{children}</span>
+}
+
 function PickerModal({
   kind,
   onClose,
@@ -109,22 +139,68 @@ function PickerModal({
     queryKey: ['provider', kind, 'schema'],
     queryFn: () => api<ProviderResource[]>(`/${kind}/schema`),
   })
+  const all = schema.data ?? []
+  const groups: [string, ProviderResource[]][] =
+    kind === 'indexer' || kind === 'downloadclient'
+      ? [
+          ['Usenet', all.filter((t) => t.protocol === 'usenet')],
+          ['Torrents', all.filter((t) => t.protocol === 'torrent')],
+          ['Other', all.filter((t) => t.protocol === null)],
+        ]
+      : [['Other', all]]
   return (
-    <Modal title={`Add ${titles[kind]}`} onClose={onClose}>
+    <Modal title={addTitles[kind]} onClose={onClose}>
       {schema.error && <Alert kind="danger">{schema.error.message}</Alert>}
-      {schema.data?.map((t) => (
-        <div key={t.implementation} className={styles.pickRow}>
-          <button type="button" onClick={() => onPick(t)}>
-            {t.implementationName}
-          </button>
-          {t.infoLink && (
-            <a className={styles.link} href={t.infoLink} target="_blank" rel="noreferrer">
-              More info
-            </a>
+      {pickerIntros[kind] && <p className={styles.intro}>{pickerIntros[kind]}</p>}
+      {groups.map(([heading, items]) =>
+        items.length === 0 ? null : (
+          <div key={heading}>
+            {groups.length > 1 && <h3 className={styles.heading}>{heading}</h3>}
+            <div className={styles.pickGrid}>
+              {items.map((t) => (
+                <PickCard key={t.implementation} t={t} onPick={onPick} />
+              ))}
+            </div>
+          </div>
+        ),
+      )}
+    </Modal>
+  )
+}
+
+function PickCard({ t, onPick }: { t: ProviderResource; onPick: (t: ProviderResource) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={styles.pickCard}>
+      <button type="button" onClick={() => onPick({ ...t, name: t.implementationName })}>
+        {t.implementationName}
+      </button>
+      {t.infoLink && (
+        <a className={styles.link} href={t.infoLink} target="_blank" rel="noreferrer">
+          More info
+        </a>
+      )}
+      {t.presets && t.presets.length > 0 && (
+        <div className={styles.presets}>
+          <Button onClick={() => setOpen(!open)}>
+            Presets <ChevronDown size={14} />
+          </Button>
+          {open && (
+            <div className={styles.presetMenu}>
+              {t.presets.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => onPick({ ...t, name: p.name, fields: p.fields })}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
           )}
         </div>
-      ))}
-    </Modal>
+      )}
+    </div>
   )
 }
 
@@ -142,12 +218,38 @@ function EditModal({
   const [name, setName] = useState(provider.name)
   const [enabled, setEnabled] = useState(provider.enabled)
   const [priority, setPriority] = useState(provider.priority || 25)
+  const [autoSearch, setAutoSearch] = useState(provider.enableAutomaticSearch ?? true)
+  const [interactive, setInteractive] = useState(provider.enableInteractiveSearch ?? true)
+  const [clientId, setClientId] = useState(provider.downloadClientId ?? 0)
+  const [removeCompleted, setRemoveCompleted] = useState(provider.removeCompletedDownloads ?? true)
+  const [removeFailed, setRemoveFailed] = useState(provider.removeFailedDownloads ?? true)
+  const clients = useQuery({
+    queryKey: ['provider', 'downloadclient'],
+    queryFn: () => api<ProviderResource[]>('/downloadclient'),
+    enabled: kind === 'indexer',
+  })
   const [values, setValues] = useState(() => initialValues(provider.fields))
   const [advanced, setAdvanced] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [result, setResult] = useState<TestResult | null>(null)
 
-  const input = (): ProviderInput => buildInput(provider, name, enabled, priority, values)
+  const input = (): ProviderInput =>
+    kind === 'indexer'
+      ? buildInput(provider, name, autoSearch || interactive, priority, values, {
+          enableAutomaticSearch: autoSearch,
+          enableInteractiveSearch: interactive,
+          downloadClientId: clientId,
+        })
+      : buildInput(
+          provider,
+          name,
+          enabled,
+          priority,
+          values,
+          kind === 'downloadclient'
+            ? { removeCompletedDownloads: removeCompleted, removeFailedDownloads: removeFailed }
+            : {},
+        )
   const save = useMutation({
     mutationFn: () => (isNew ? post(`/${kind}`, input()) : put(`/${kind}/${provider.id}`, input())),
     onSuccess: () => {
@@ -176,7 +278,12 @@ function EditModal({
   const fields = [...provider.fields].sort((a, b) => a.order - b.order)
   const isTrigger = (f: FieldSchema) => kind === 'notification' && f.order >= 100
   const visible = fields.filter((f) => advanced || !f.advanced)
-  const hasAdvanced = fields.some((f) => f.advanced)
+  const hasAdvanced = kind !== 'notification' || fields.some((f) => f.advanced)
+  const check = (label: string, value: boolean, set: (v: boolean) => void, help?: string) => (
+    <FormGroup label="" help={help}>
+      {() => <CheckInput label={label} checked={value} onChange={(e) => set(e.target.checked)} />}
+    </FormGroup>
+  )
 
   const renderField = (f: FieldSchema) => {
     const set = (v: unknown) => setValues((s) => ({ ...s, [f.name]: v }))
@@ -271,17 +378,43 @@ function EditModal({
       <FormGroup label="Name" error={fieldError('name')}>
         {(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} />}
       </FormGroup>
-      <FormGroup label="">
-        {() => (
-          <CheckInput
-            label="Enable"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-          />
-        )}
-      </FormGroup>
-      {kind !== 'notification' && (
-        <FormGroup label="Priority" help="1 is used first" error={fieldError('priority')}>
+      {kind === 'indexer' ? (
+        <>
+          {check(
+            'Enable Automatic Search',
+            autoSearch,
+            setAutoSearch,
+            'Will be used when automatic searches are performed via the UI or by Pagearr',
+          )}
+          {check(
+            'Enable Interactive Search',
+            interactive,
+            setInteractive,
+            'Will be used when interactive search is used',
+          )}
+        </>
+      ) : (
+        check('Enable', enabled, setEnabled)
+      )}
+      {visible.filter((f) => !isTrigger(f)).map(renderField)}
+      {visible.some(isTrigger) && (
+        <>
+          <h3 className={styles.heading}>Notification triggers</h3>
+          {visible.filter(isTrigger).map(renderField)}
+        </>
+      )}
+      {advanced && kind !== 'notification' && (
+        <FormGroup
+          label={kind === 'downloadclient' ? 'Client Priority' : 'Indexer Priority'}
+          help={
+            kind === 'downloadclient'
+              ? 'Prioritize multiple Download Clients. Round-Robin is used for clients with the same priority.'
+              : kind === 'indexer'
+                ? 'Indexer Priority from 1 (Highest) to 50 (Lowest). Default: 25. Used when grabbing releases as a tiebreaker for otherwise equal releases, Pagearr will still use all enabled indexers for RSS Sync and Searching'
+                : '1 is used first'
+          }
+          error={fieldError('priority')}
+        >
           {(id) => (
             <TextInput
               id={id}
@@ -294,11 +427,41 @@ function EditModal({
           )}
         </FormGroup>
       )}
-      {visible.filter((f) => !isTrigger(f)).map(renderField)}
-      {visible.some(isTrigger) && (
+      {advanced && kind === 'indexer' && (
+        <FormGroup
+          label="Download Client"
+          help="Specify which download client is used for grabs from this indexer"
+        >
+          {(id) => (
+            <SelectInput
+              id={id}
+              value={clientId}
+              onChange={(e) => setClientId(Number(e.target.value))}
+            >
+              <option value={0}>Any</option>
+              {clients.data?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </SelectInput>
+          )}
+        </FormGroup>
+      )}
+      {kind === 'downloadclient' && (
         <>
-          <h3 className={styles.heading}>Notification triggers</h3>
-          {visible.filter(isTrigger).map(renderField)}
+          {check(
+            'Remove Completed',
+            removeCompleted,
+            setRemoveCompleted,
+            'Remove imported downloads from download client history',
+          )}
+          {check(
+            'Remove Failed',
+            removeFailed,
+            setRemoveFailed,
+            'Remove failed downloads from download client history',
+          )}
         </>
       )}
       {hasAdvanced && (

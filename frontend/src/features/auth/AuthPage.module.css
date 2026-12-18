@@ -46,3 +46,25 @@
   width: 100%;
   margin-top: var(--space-2);
 }
+
+.sso {
+  display: block;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 4px;
+  background: var(--button-primary-bg);
+  color: #fff;
+  text-align: center;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+.sso:hover {
+  background: var(--button-primary-hover-bg);
+}
+
+.or {
+  margin: var(--space-3) 0;
+  text-align: center;
+  opacity: 0.7;
+}

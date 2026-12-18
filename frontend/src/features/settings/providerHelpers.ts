@@ -1,4 +1,4 @@
-import type { FieldSchema, ProviderInput, ProviderResource } from './providerTypes'
+import type { FieldSchema, ProviderExtras, ProviderInput, ProviderResource } from './providerTypes'
 
 export function buildInput(
   p: Pick<ProviderResource, 'implementation' | 'fields'>,
@@ -6,10 +6,11 @@ export function buildInput(
   enabled: boolean,
   priority: number,
   values: Record<string, unknown>,
+  extras: ProviderExtras = {},
 ): ProviderInput {
   const fields: Record<string, unknown> = {}
   for (const f of p.fields) fields[f.name] = values[f.name] ?? f.value
-  return { name, implementation: p.implementation, enabled, priority, fields }
+  return { name, implementation: p.implementation, enabled, priority, fields, ...extras }
 }
 
 export const initialValues = (fields: FieldSchema[]) =>

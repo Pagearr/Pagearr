@@ -2,6 +2,9 @@ export type AuthStatus = {
   setupRequired: boolean
   authenticated: boolean
   username: string | null
+  method: 'forms' | 'basic' | 'oidc' | 'external'
+  oidcEnabled: boolean
+  oidcButtonLabel: string | null
 }
 
 export type SystemStatus = {

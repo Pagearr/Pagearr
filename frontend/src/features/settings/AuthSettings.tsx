@@ -1,0 +1,182 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { api, ApiError, put } from '../../api/client'
+import { Alert } from '../../components/Alert'
+import { Button } from '../../components/Button'
+import { FormGroup, SelectInput, TextInput } from '../../components/Form'
+import { authKey } from '../auth/useAuth'
+
+type AuthSettings = {
+  method: 'forms' | 'basic' | 'oidc' | 'external'
+  required: 'enabled' | 'disabledForLocalAddresses'
+  applicationUrl: string | null
+  oidcAuthority: string | null
+  oidcClientId: string | null
+  oidcClientSecret: string | null
+  oidcScopes: string | null
+  oidcButtonLabel: string | null
+}
+
+/** Settings > General > Security: Sonarr's authentication method and requirement, plus OIDC. */
+export function AuthSettingsSection() {
+  const settings = useQuery({
+    queryKey: ['config', 'auth'],
+    queryFn: () => api<AuthSettings>('/config/auth'),
+  })
+  return settings.data ? (
+    <AuthForm initial={settings.data} />
+  ) : settings.error ? (
+    <Alert kind="danger">{settings.error.message}</Alert>
+  ) : null
+}
+
+function AuthForm({ initial }: { initial: AuthSettings }) {
+  const client = useQueryClient()
+  const [form, setForm] = useState(initial)
+  const [saved, setSaved] = useState(false)
+  const save = useMutation({
+    mutationFn: () => put<AuthSettings>('/config/auth', form),
+    onSuccess: (data) => {
+      client.setQueryData(['config', 'auth'], data)
+      client.invalidateQueries({ queryKey: authKey })
+      setForm(data)
+      setSaved(true)
+    },
+  })
+  const set = <K extends keyof AuthSettings>(key: K, value: AuthSettings[K]) => {
+    setSaved(false)
+    setForm({ ...form, [key]: value })
+  }
+  const error = (field: string) =>
+    save.error instanceof ApiError ? save.error.fieldErrors[field]?.[0] : undefined
+  const origin = (form.applicationUrl || window.location.origin).replace(/\/$/, '')
+
+  return (
+    <>
+      <FormGroup
+        label="Authentication Method"
+        help="Forms shows a login page. Basic uses the browser's login popup. OIDC signs in through your identity provider (Authentik, Keycloak, Authelia …). External leaves login to your reverse proxy."
+      >
+        {(id) => (
+          <SelectInput
+            id={id}
+            value={form.method}
+            onChange={(e) => set('method', e.target.value as AuthSettings['method'])}
+          >
+            <option value="forms">Forms (Login Page)</option>
+            <option value="basic">Basic (Browser Popup)</option>
+            <option value="oidc">OIDC (Single Sign-On)</option>
+            <option value="external">External (Reverse Proxy)</option>
+          </SelectInput>
+        )}
+      </FormGroup>
+      {form.method === 'external' && (
+        <Alert kind="warning">
+          Pagearr will not ask for a login. Only use this when a reverse proxy (for example
+          Authentik forward auth) protects every route, and Pagearr is not reachable any other way.
+        </Alert>
+      )}
+      <FormGroup
+        label="Authentication Required"
+        help="Change which requests authentication is required for. Do not change unless you understand the risks. Requests through a reverse proxy always count as remote."
+      >
+        {(id) => (
+          <SelectInput
+            id={id}
+            value={form.required}
+            onChange={(e) => set('required', e.target.value as AuthSettings['required'])}
+          >
+            <option value="enabled">Enabled</option>
+            <option value="disabledForLocalAddresses">Disabled for Local Addresses</option>
+          </SelectInput>
+        )}
+      </FormGroup>
+      <FormGroup
+        label="Application URL"
+        help="This instance's external URL, e.g. https://pagearr.example.com. Needed for OIDC behind a reverse proxy."
+        error={error('applicationUrl')}
+      >
+        {(id) => (
+          <TextInput
+            id={id}
+            value={form.applicationUrl ?? ''}
+            placeholder={window.location.origin}
+            onChange={(e) => set('applicationUrl', e.target.value)}
+          />
+        )}
+      </FormGroup>
+      {form.method === 'oidc' && (
+        <>
+          <FormGroup
+            label="Issuer URL"
+            help="The provider's issuer, e.g. https://auth.example.com/application/o/pagearr/ for Authentik."
+            error={error('oidcAuthority')}
+          >
+            {(id) => (
+              <TextInput
+                id={id}
+                value={form.oidcAuthority ?? ''}
+                onChange={(e) => set('oidcAuthority', e.target.value)}
+              />
+            )}
+          </FormGroup>
+          <FormGroup label="Client ID" error={error('oidcClientId')}>
+            {(id) => (
+              <TextInput
+                id={id}
+                value={form.oidcClientId ?? ''}
+                onChange={(e) => set('oidcClientId', e.target.value)}
+              />
+            )}
+          </FormGroup>
+          <FormGroup label="Client Secret" error={error('oidcClientSecret')}>
+            {(id) => (
+              <TextInput
+                id={id}
+                type="password"
+                autoComplete="new-password"
+                value={form.oidcClientSecret ?? ''}
+                onChange={(e) => set('oidcClientSecret', e.target.value)}
+              />
+            )}
+          </FormGroup>
+          <FormGroup label="Scopes" help="Space-separated. Default: openid profile email.">
+            {(id) => (
+              <TextInput
+                id={id}
+                value={form.oidcScopes ?? ''}
+                onChange={(e) => set('oidcScopes', e.target.value)}
+              />
+            )}
+          </FormGroup>
+          <FormGroup label="Button Label" help="Text on the login page button.">
+            {(id) => (
+              <TextInput
+                id={id}
+                value={form.oidcButtonLabel ?? ''}
+                placeholder="Sign in with SSO"
+                onChange={(e) => set('oidcButtonLabel', e.target.value)}
+              />
+            )}
+          </FormGroup>
+          <FormGroup
+            label="Redirect URI"
+            help="Add this as the redirect URI in your identity provider. Password login stays available as a fallback."
+          >
+            {(id) => (
+              <TextInput id={id} readOnly className="mono" value={`${origin}/signin-oidc`} />
+            )}
+          </FormGroup>
+        </>
+      )}
+      {save.error &&
+        !(save.error instanceof ApiError && Object.keys(save.error.fieldErrors).length) && (
+          <Alert kind="danger">{save.error.message}</Alert>
+        )}
+      {saved && <Alert kind="success">Saved. The new settings apply right away.</Alert>}
+      <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
+        Save
+      </Button>
+    </>
+  )
+}

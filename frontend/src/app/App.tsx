@@ -41,7 +41,7 @@ export function App() {
     return <p style={{ padding: 24 }}>Cannot reach the Pagearr server: {auth.error.message}</p>
   }
   if (auth.data.setupRequired) return <AuthPage mode="setup" />
-  if (!auth.data.authenticated) return <AuthPage mode="login" />
+  if (!auth.data.authenticated) return <AuthPage mode="login" status={auth.data} />
 
   return (
     <Routes>

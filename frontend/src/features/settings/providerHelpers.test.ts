@@ -27,6 +27,21 @@ describe('provider helpers', () => {
     expect(input.fields).toEqual({ a: 1, b: 'y' })
   })
 
+  it('passes extras through', () => {
+    const input = buildInput(
+      { implementation: 'X', fields: [] },
+      'n',
+      true,
+      25,
+      {},
+      {
+        downloadClientId: 3,
+        enableAutomaticSearch: false,
+      },
+    )
+    expect(input).toMatchObject({ downloadClientId: 3, enableAutomaticSearch: false })
+  })
+
   it('reorders and clamps', () => {
     expect(moveItem(['a', 'b', 'c'], 2, -1)).toEqual(['a', 'c', 'b'])
     expect(moveItem(['a', 'b'], 0, -1)).toEqual(['a', 'b'])

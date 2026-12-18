@@ -118,3 +118,92 @@
 .formatRow > label {
   flex: 1;
 }
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.label {
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--button-hover-bg);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.labelOn {
+  background: color-mix(in srgb, var(--success) 25%, transparent);
+  color: var(--success);
+}
+
+.intro {
+  margin: var(--space-2) 0;
+  color: var(--text-muted);
+}
+
+.pickGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.pickCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.pickCard > button {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickCard > button:hover {
+  color: var(--accent);
+}
+
+.presets {
+  position: relative;
+}
+
+.presetMenu {
+  position: absolute;
+  z-index: 2;
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.presetMenu button {
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.presetMenu button:hover {
+  background: var(--button-hover-bg);
+}
+
+.options {
+  margin-top: var(--space-5);
+}

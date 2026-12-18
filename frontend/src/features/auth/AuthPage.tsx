@@ -4,11 +4,12 @@ import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { TextInput } from '../../components/Form'
 import { LogoMark } from '../../components/Logo'
+import type { AuthStatus } from '../../api/types'
 import { useAuthAction } from './useAuth'
 import styles from './AuthPage.module.css'
 
 /** Login, or first-run setup of the admin account when no user exists yet. */
-export function AuthPage({ mode }: { mode: 'login' | 'setup' }) {
+export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: AuthStatus }) {
   const action = useAuthAction(mode === 'setup' ? '/auth/setup' : '/auth/login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -29,7 +30,26 @@ export function AuthPage({ mode }: { mode: 'login' | 'setup' }) {
     action.mutate({ username, password })
   }
 
+  const oidcError = new URLSearchParams(window.location.search).get('oidcError')
   const error = action.error instanceof ApiError ? action.error : null
+
+  // Basic: the browser asks for the password in its own popup.
+  if (mode === 'login' && status?.method === 'basic') {
+    return (
+      <main className={styles.wrap}>
+        <div className={styles.card}>
+          <div className={styles.brand}>
+            <LogoMark size={48} />
+            <span>Pagearr</span>
+          </div>
+          <p className={styles.lead}>Your browser will ask for the username and password.</p>
+          <a className={styles.sso} href="/api/v1/auth/basic">
+            Sign in
+          </a>
+        </div>
+      </main>
+    )
+  }
   const fieldError = (name: string) => error?.fieldErrors[name]?.[0]
 
   return (
@@ -43,6 +63,18 @@ export function AuthPage({ mode }: { mode: 'login' | 'setup' }) {
           <p className={styles.lead}>Welcome. Create the account you will use to sign in.</p>
         ) : (
           <p className={styles.lead}>Sign in to continue.</p>
+        )}
+
+        {mode === 'login' && oidcError && (
+          <Alert kind="danger">Single sign-on failed: {oidcError}</Alert>
+        )}
+        {mode === 'login' && status?.oidcEnabled && (
+          <>
+            <a className={styles.sso} href="/api/v1/auth/oidc/login">
+              {status.oidcButtonLabel ?? 'Sign in with SSO'}
+            </a>
+            <p className={styles.or}>or sign in with your password</p>
+          </>
         )}
 
         {(localError || (error && Object.keys(error.fieldErrors).length === 0)) && (

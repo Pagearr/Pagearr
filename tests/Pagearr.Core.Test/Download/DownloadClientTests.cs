@@ -59,6 +59,19 @@ public class DownloadClientTests
     }
 
     [Test]
+    public async Task QBittorrentWithoutCredentialsSkipsLogin()
+    {
+        var handler = new FakeHandler(r => r.Path == "/api/v2/auth/login"
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Fails.") }
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") });
+
+        await new QBittorrent(new Factory(handler)).AddAsync(new QBittorrentSettings { Host = "anon-qbit" }, Release("x"), Torrent(), CancellationToken.None);
+
+        Assert.That(handler.Requests.Any(r => r.Path == "/api/v2/auth/login"), Is.False);
+        Assert.That(handler.Requests.Any(r => r.Path == "/api/v2/torrents/add"), Is.True);
+    }
+
+    [Test]
     public async Task QBittorrentAddPassesOptionsAndPrioritises()
     {
         var handler = new FakeHandler(r => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") });
@@ -121,7 +134,7 @@ public class DownloadClientTests
         var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Fails.") });
         var client = new QBittorrent(new Factory(handler));
         var ex = Assert.ThrowsAsync<InvalidOperationException>(() =>
-            client.GetItemsAsync(new QBittorrentSettings(), CancellationToken.None));
+            client.GetItemsAsync(new QBittorrentSettings { Host = "wrong-pw", Username = "u", Password = "bad" }, CancellationToken.None));
         Assert.That(ex!.Message, Is.EqualTo("Wrong username or password."));
     }
 

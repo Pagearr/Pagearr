@@ -276,9 +276,11 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
         var baseUrl = ClientUrl.Base(s.Host, s.Port, s.UseSsl, s.UrlBase);
         var key = $"{baseUrl}|{s.Username}";
         var client = http.CreateClient(ProviderHttp.ClientName);
+        // Like Sonarr: no credentials means qBittorrent bypasses auth for us (localhost or whitelisted subnet).
+        var anonymous = string.IsNullOrWhiteSpace(s.Username) && string.IsNullOrWhiteSpace(s.Password);
         if (!_sessions.TryGetValue(key, out var sid))
         {
-            sid = await LoginAsync(client, s, baseUrl, key, ct);
+            sid = anonymous ? string.Empty : await LoginAsync(client, s, baseUrl, key, ct);
         }
 
         for (var attempt = 0; ; attempt++)
@@ -291,6 +293,11 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
             }
 
             using var res = await client.SendAsync(req, ct);
+            if (res.StatusCode == HttpStatusCode.Forbidden && anonymous)
+            {
+                throw new InvalidOperationException("qBittorrent requires a login. Enter username and password, or allow Pagearr's address under qBittorrent's \"Bypass authentication for clients in whitelisted IP subnets\".");
+            }
+
             if (res.StatusCode == HttpStatusCode.Forbidden && attempt == 0)
             {
                 sid = await LoginAsync(client, s, baseUrl, key, ct);

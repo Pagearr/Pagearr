@@ -32,6 +32,10 @@ Settings are read from environment variables:
 | `PAGEARR_POSTGRES_HOST` | unset (SQLite) | Use PostgreSQL instead of SQLite |
 | `PAGEARR_POSTGRES_PORT` / `_USER` / `_PASSWORD` / `_DATABASE` | `5432` / `pagearr` / empty / `pagearr` | PostgreSQL connection |
 
+On first start Pagearr asks you to create the login account. The API key for other apps and
+scripts is under **Settings → General** and is sent in the `X-Api-Key` header. The OpenAPI
+document is served at `/api/v1/openapi.json` (sign-in or API key required).
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## Docker

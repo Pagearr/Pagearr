@@ -1,0 +1,23 @@
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  margin-bottom: var(--space-4);
+}
+
+.info {
+  border-color: var(--info);
+}
+
+.warning {
+  border-color: var(--warning);
+}
+
+.danger {
+  border-color: var(--danger);
+}
+
+.success {
+  border-color: var(--success);
+}

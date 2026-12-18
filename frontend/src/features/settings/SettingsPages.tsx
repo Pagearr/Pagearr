@@ -1,0 +1,108 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Copy, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { api, post } from '../../api/client'
+import type { HostConfig } from '../../api/types'
+import { Alert } from '../../components/Alert'
+import { Button } from '../../components/Button'
+import { FormGroup, TextInput } from '../../components/Form'
+import { Page, Section } from '../../components/Page'
+import styles from './Settings.module.css'
+import { settingsSections } from './settingsSections'
+
+export function SettingsIndexPage() {
+  return (
+    <Page title="Settings">
+      <div className={styles.index}>
+        {settingsSections.map((s) => (
+          <Link key={s.to} to={s.to} className={styles.indexItem}>
+            <span className={styles.indexTitle}>
+              {s.title}
+              {!s.ready && <span className={styles.badge}>Coming later</span>}
+            </span>
+            <span className={styles.indexText}>{s.text}</span>
+          </Link>
+        ))}
+      </div>
+    </Page>
+  )
+}
+
+export function GeneralSettingsPage() {
+  const client = useQueryClient()
+  const host = useQuery({
+    queryKey: ['config', 'host'],
+    queryFn: () => api<HostConfig>('/config/host'),
+  })
+  const reset = useMutation({
+    mutationFn: () => post<HostConfig>('/config/host/apikey/reset'),
+    onSuccess: (data) => client.setQueryData(['config', 'host'], data),
+  })
+  const [copied, setCopied] = useState(false)
+
+  const copy = async () => {
+    if (!host.data) return
+    await navigator.clipboard.writeText(host.data.apiKey)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  const confirmReset = () => {
+    if (
+      window.confirm(
+        'Generate a new API key? Apps and scripts using the old key will stop working until you update them.',
+      )
+    ) {
+      reset.mutate()
+    }
+  }
+
+  return (
+    <Page title="General">
+      <Section legend="Security">
+        {host.error && <Alert kind="danger">Could not load settings: {host.error.message}</Alert>}
+        <FormGroup
+          label="Authentication"
+          help="A login page protects the web interface. The API needs the API key or a signed-in session."
+        >
+          {(id) => <TextInput id={id} readOnly value="Forms (login page)" />}
+        </FormGroup>
+        <FormGroup
+          label="API Key"
+          help="Used by Prowlarr, dashboards and scripts. Send it in the X-Api-Key header."
+          error={reset.error?.message}
+        >
+          {(id) => (
+            <div className={styles.inline}>
+              <TextInput
+                id={id}
+                readOnly
+                className="mono"
+                value={host.data?.apiKey ?? ''}
+                placeholder="Loading…"
+              />
+              <Button
+                icon={<Copy size={16} />}
+                onClick={copy}
+                disabled={!host.data}
+                title="Copy API key"
+              >
+                {copied ? 'Copied' : 'Copy'}
+              </Button>
+              <Button
+                variant="danger"
+                icon={<RefreshCw size={16} />}
+                onClick={confirmReset}
+                busy={reset.isPending}
+                title="Generate a new API key"
+              >
+                Reset
+              </Button>
+            </div>
+          )}
+        </FormGroup>
+      </Section>
+    </Page>
+  )
+}

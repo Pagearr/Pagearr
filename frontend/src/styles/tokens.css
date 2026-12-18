@@ -1,0 +1,87 @@
+/*
+ * Pagearr design tokens. Header and sidebar stay dark in both themes (Arr convention);
+ * the content area follows the theme.
+ */
+:root {
+  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --header-height: 60px;
+  --sidebar-width: 220px;
+  --toolbar-height: 64px;
+
+  /* Brand */
+  --purple-50: #f5f3ff;
+  --purple-100: #ede9fe;
+  --purple-200: #ddd6fe;
+  --purple-300: #c4b5fd;
+  --purple-400: #a78bfa;
+  --purple-500: #8b5cf6;
+  --purple-600: #7c3aed;
+  --purple-700: #6d28d9;
+  --purple-800: #5b21b6;
+  --purple-900: #4c1d95;
+
+  /* Chrome (always dark) */
+  --chrome-bg: #1b1528;
+  --chrome-bg-raised: #241c36;
+  --chrome-border: #2f2645;
+  --chrome-text: #e7e3f2;
+  --chrome-text-muted: #9c93b5;
+  --chrome-active: var(--purple-400);
+
+  /* Status */
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #38bdf8;
+
+  /* Dark theme (default) */
+  --bg: #120f1b;
+  --surface: #1c1828;
+  --surface-raised: #241f33;
+  --border: #2f2943;
+  --text: #ece9f5;
+  --text-muted: #a39cb8;
+  --accent: var(--purple-500);
+  --accent-hover: var(--purple-400);
+  --accent-contrast: #ffffff;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--purple-400);
+  --input-bg: #15111f;
+
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg: #f4f2f8;
+  --surface: #ffffff;
+  --surface-raised: #faf9fc;
+  --border: #e2ddec;
+  --text: #1d1830;
+  --text-muted: #625a78;
+  --accent: var(--purple-600);
+  --accent-hover: var(--purple-700);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--purple-500);
+  --input-bg: #ffffff;
+
+  color-scheme: light;
+}

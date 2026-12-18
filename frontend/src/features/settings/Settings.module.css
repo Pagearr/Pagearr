@@ -51,3 +51,46 @@
 .inline > input {
   flex: 1;
 }
+
+.intro {
+  margin-top: 0;
+  color: var(--text-muted);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.browser {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  max-height: 300px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.browser button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.browser button:hover {
+  background: var(--button-hover-bg);
+}
+
+.browserHint {
+  padding: 10px;
+  color: var(--text-muted);
+}

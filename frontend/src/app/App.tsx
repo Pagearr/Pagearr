@@ -2,31 +2,24 @@ import { Navigate, Route, Routes } from 'react-router'
 import { NotBuilt } from '../components/NotBuilt'
 import { AuthPage } from '../features/auth/AuthPage'
 import { useAuthStatus } from '../features/auth/useAuth'
+import { HistoryPage, QueuePage } from '../features/activity/ActivityPages'
 import {
   AudiobooksPage,
   BlocklistPage,
   BooksPage,
   CalendarPage,
-  HistoryPage,
-  PodcastsPage,
-  QueuePage,
 } from '../features/media/MediaPages'
+import { AddPodcastPage } from '../features/podcasts/AddPodcastPage'
+import { PodcastDetailPage } from '../features/podcasts/PodcastDetailPage'
+import { PodcastsPage } from '../features/podcasts/PodcastsPage'
+import { MediaManagementPage } from '../features/settings/MediaManagementPage'
+import { BackupPage, LogsPage, TasksPage } from '../features/system/SystemPages'
 import { GeneralSettingsPage, SettingsIndexPage } from '../features/settings/SettingsPages'
 import { settingsSections } from '../features/settings/settingsSections'
 import { StatusPage } from '../features/system/StatusPage'
 import { AppShell } from './AppShell'
 
 const systemPages = [
-  {
-    path: 'tasks',
-    title: 'Tasks',
-    text: 'Scheduled and running tasks will be listed here with the background job system.',
-  },
-  {
-    path: 'backup',
-    title: 'Backup',
-    text: 'Scheduled and manual backups of the database and settings, with restore.',
-  },
   {
     path: 'updates',
     title: 'Updates',
@@ -35,9 +28,8 @@ const systemPages = [
   {
     path: 'events',
     title: 'Events',
-    text: 'Important application events, such as failed imports and provider errors.',
+    text: 'Warnings and errors are in System > Logs for now; a filtered event view comes later.',
   },
-  { path: 'logs', title: 'Logs', text: 'Log files and downloadable diagnostics.' },
 ]
 
 export function App() {
@@ -53,16 +45,19 @@ export function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route index element={<Navigate to="/books" replace />} />
+        <Route index element={<Navigate to="/podcasts" replace />} />
         <Route path="books" element={<BooksPage />} />
         <Route path="audiobooks" element={<AudiobooksPage />} />
         <Route path="podcasts" element={<PodcastsPage />} />
+        <Route path="podcasts/add" element={<AddPodcastPage />} />
+        <Route path="podcasts/:id" element={<PodcastDetailPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="queue" element={<QueuePage />} />
         <Route path="activity/history" element={<HistoryPage />} />
         <Route path="activity/blocklist" element={<BlocklistPage />} />
         <Route path="settings" element={<SettingsIndexPage />} />
         <Route path="settings/general" element={<GeneralSettingsPage />} />
+        <Route path="settings/mediamanagement" element={<MediaManagementPage />} />
         {settingsSections
           .filter((s) => !s.ready)
           .map((s) => (
@@ -73,6 +68,9 @@ export function App() {
             />
           ))}
         <Route path="system/status" element={<StatusPage />} />
+        <Route path="system/tasks" element={<TasksPage />} />
+        <Route path="system/backup" element={<BackupPage />} />
+        <Route path="system/logs" element={<LogsPage />} />
         {systemPages.map((p) => (
           <Route
             key={p.path}

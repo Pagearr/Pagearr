@@ -1,0 +1,45 @@
+import type { ReactNode } from 'react'
+import { useEffect, useRef } from 'react'
+import { X } from 'lucide-react'
+import styles from './Modal.module.css'
+
+/** Arr-style modal on the native dialog element (focus trap and Escape for free). */
+export function Modal({
+  title,
+  onClose,
+  children,
+  footer,
+  wide,
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  footer?: ReactNode
+  wide?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog && !dialog.open) dialog.showModal?.()
+  }, [])
+
+  return (
+    <dialog
+      ref={ref}
+      className={`${styles.modal} ${wide ? styles.wide : ''}`}
+      onClose={onClose}
+      onCancel={onClose}
+      aria-label={title}
+    >
+      <div className={styles.header}>
+        <h2>{title}</h2>
+        <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
+          <X size={18} />
+        </button>
+      </div>
+      <div className={styles.body}>{children}</div>
+      {footer && <div className={styles.footer}>{footer}</div>}
+    </dialog>
+  )
+}

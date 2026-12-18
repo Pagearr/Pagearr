@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../../api/client'
-import type { SystemStatus } from '../../api/types'
+import type { HealthCheck, SystemStatus } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { DescriptionList } from '../../components/Form'
 import { Page, Section } from '../../components/Page'
@@ -14,13 +14,23 @@ export function StatusPage() {
   })
   const s = status.data
   const [now] = useState(() => new Date())
+  const health = useQuery({ queryKey: ['health'], queryFn: () => api<HealthCheck[]>('/health') })
 
   return (
     <Page title="Status">
       <Section legend="Health">
-        <Alert kind="info">
-          Health checks (root folders, download clients, indexers) arrive with those features.
-        </Alert>
+        {health.data?.length === 0 && (
+          <Alert kind="success">No issues with your configuration.</Alert>
+        )}
+        {health.data?.map((h, i) => (
+          <Alert
+            key={i}
+            kind={h.type === 'error' ? 'danger' : h.type === 'warning' ? 'warning' : 'info'}
+          >
+            {h.message}
+            {h.hint && <div>{h.hint}</div>}
+          </Alert>
+        ))}
       </Section>
       <Section legend="About">
         {status.error && <Alert kind="danger">Could not load status: {status.error.message}</Alert>}

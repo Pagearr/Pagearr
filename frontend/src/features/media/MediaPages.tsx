@@ -1,12 +1,4 @@
-import {
-  BookOpen,
-  CalendarDays,
-  Headphones,
-  History,
-  ListOrdered,
-  Podcast,
-  ShieldBan,
-} from 'lucide-react'
+import { BookOpen, CalendarDays, Headphones, ShieldBan } from 'lucide-react'
 import { EmptyState } from '../../components/EmptyState'
 import { Page } from '../../components/Page'
 
@@ -36,45 +28,14 @@ export function AudiobooksPage() {
   )
 }
 
-export function PodcastsPage() {
-  return (
-    <Page title="Podcasts">
-      <EmptyState icon={<Podcast size={28} />} title="No podcasts yet">
-        <p>
-          Subscribing by RSS feed or Podcast Index search is planned as the first complete workflow.
-        </p>
-      </EmptyState>
-    </Page>
-  )
-}
-
 export function CalendarPage() {
   return (
     <Page title="Calendar">
       <EmptyState icon={<CalendarDays size={28} />} title="Nothing scheduled">
         <p>
-          Upcoming book releases and podcast episodes will show here once you monitor something.
+          Upcoming book and audiobook releases will show here when books are supported. Podcasts
+          publish without a schedule.
         </p>
-      </EmptyState>
-    </Page>
-  )
-}
-
-export function QueuePage() {
-  return (
-    <Page title="Queue">
-      <EmptyState icon={<ListOrdered size={28} />} title="Queue is empty">
-        <p>Active downloads from your download clients will show here.</p>
-      </EmptyState>
-    </Page>
-  )
-}
-
-export function HistoryPage() {
-  return (
-    <Page title="History">
-      <EmptyState icon={<History size={28} />} title="No history yet">
-        <p>Grabs, imports, upgrades and failures will be recorded here.</p>
       </EmptyState>
     </Page>
   )

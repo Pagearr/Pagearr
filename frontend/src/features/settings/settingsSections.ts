@@ -2,8 +2,8 @@ export const settingsSections = [
   {
     to: 'mediamanagement',
     title: 'Media Management',
-    text: 'Root folders, naming, importing, hardlinks and file permissions.',
-    ready: false,
+    text: 'Root folders and free space rules.',
+    ready: true,
   },
   {
     to: 'profiles',

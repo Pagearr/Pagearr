@@ -1,17 +1,25 @@
-# Example only. Pagearr is in early development and not usable yet.
+# Pagearr example. See docs/installation.md for details.
 services:
   pagearr:
+    # The registry is private until the first public release.
+    # Alternative that works today: docker build -t pagearr:local .
+    # and then use "image: pagearr:local".
     image: registry.revdal.no/pagearr/pagearr:develop
     container_name: pagearr
     # Run as the owner of your media folders (replaces PUID/PGID).
+    # ./config must be writable by this user: chown -R 1000:1000 ./config
     user: "1000:1000"
     environment:
       - TZ=Etc/UTC
     volumes:
       - ./config:/config
-      # Future library and download folders, for example:
+      # Library folders. Add them in Pagearr under Settings > Media Management
+      # as root folders using the container path (here /podcasts).
+      - /data/media/podcasts:/podcasts
+      # Books and audiobooks are coming:
       # - /data/media/books:/books
-      # - /data/downloads:/downloads
+      # - /data/media/audiobooks:/audiobooks
     ports:
       - "8585:8585"
     restart: unless-stopped
+    stop_grace_period: 30s

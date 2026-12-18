@@ -7,9 +7,12 @@ export function Page({
   title,
   toolbar,
   children,
+  hideTitle,
 }: {
   title: string
   toolbar?: ReactNode
+  /** For pages that show the title in their own header. */
+  hideTitle?: boolean
   children: ReactNode
 }) {
   useEffect(() => {
@@ -20,7 +23,7 @@ export function Page({
     <div className={styles.page}>
       {toolbar && <div className={styles.toolbar}>{toolbar}</div>}
       <div className={styles.content}>
-        <h1 className={styles.title}>{title}</h1>
+        {!hideTitle && <h1 className={styles.title}>{title}</h1>}
         {children}
       </div>
     </div>

@@ -6,7 +6,9 @@ Self-hosted manager and automation for **books, audiobooks and podcasts**, in on
 Inspired by [Sonarr](https://github.com/Sonarr/Sonarr) and [Radarr](https://github.com/Radarr/Radarr),
 and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlarr) in the Arr ecosystem.
 
-> **Status: early development.** Nothing is usable yet. Do not point it at a real library.
+> **Status: early development.** Podcasts are usable today: search by name or paste an RSS URL,
+> feeds refresh hourly and new episodes download automatically. Books and audiobooks are coming.
+> Expect rough edges and keep a backup.
 
 ## Planned
 
@@ -40,11 +42,37 @@ document is served at `/api/v1/openapi.json` (sign-in or API key required).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-## Docker
+## Installation
 
 A multi-arch image (`linux/amd64`, `linux/arm64`) is built from the [Dockerfile](Dockerfile).
-It runs as a non-root user without a shell; set `user:` to the owner of your folders instead of
-PUID/PGID. See [docker-compose.example.yml](docker-compose.example.yml).
+The registry is private until the first public release; until then build it yourself with
+`docker build -t pagearr:local .` and use that image name.
+
+```yaml
+services:
+  pagearr:
+    image: registry.revdal.no/pagearr/pagearr:develop   # or pagearr:local
+    container_name: pagearr
+    user: "1000:1000"   # owner of your media folders (no PUID/PGID)
+    environment:
+      - TZ=Europe/Oslo
+    volumes:
+      - ./config:/config
+      - /data/media/podcasts:/podcasts
+    ports:
+      - "8585:8585"
+    restart: unless-stopped
+    stop_grace_period: 30s
+```
+
+Or with `docker run`:
+
+```sh
+docker run -d --name pagearr --user 1000:1000 -e TZ=Europe/Oslo -p 8585:8585 -v "$(pwd)/config:/config" -v /data/media/podcasts:/podcasts --restart unless-stopped --stop-timeout 30 registry.revdal.no/pagearr/pagearr:develop
+```
+
+Then open `http://<host>:8585`. Full guide (Unraid, permissions, PostgreSQL, upgrading, backup):
+[docs/installation.md](docs/installation.md).
 
 ## AI assistance
 

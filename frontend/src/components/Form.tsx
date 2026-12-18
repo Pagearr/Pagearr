@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from 'react'
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { useId } from 'react'
 import styles from './Form.module.css'
 
@@ -31,6 +31,22 @@ export function FormGroup({
 
 export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={[styles.input, className].filter(Boolean).join(' ')} {...props} />
+}
+
+export function SelectInput({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className={[styles.input, className].filter(Boolean).join(' ')} {...props} />
+}
+
+export function CheckInput({
+  label,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  return (
+    <label className={styles.check}>
+      <input type="checkbox" {...props} />
+      {label}
+    </label>
+  )
 }
 
 export function DescriptionList({ items }: { items: [string, ReactNode][] }) {

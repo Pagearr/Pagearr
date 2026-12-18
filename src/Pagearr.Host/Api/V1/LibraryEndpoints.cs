@@ -31,7 +31,7 @@ internal static class LibraryEndpoints
             return error is null ? Results.Created($"/api/v1/rootfolder/{folder!.Id}", folder) : Validation("path", error);
         });
 
-        api.MapDelete("/rootfolder/{id:int}", (int id, RootFolderService folders, PodcastService podcasts) =>
+        api.MapDelete("/rootfolder/{id:int}", (int id, RootFolderService folders, PodcastService podcasts, Pagearr.Core.Books.BookService books) =>
         {
             var folder = folders.Get(id);
             if (folder is null)
@@ -39,9 +39,10 @@ internal static class LibraryEndpoints
                 return Results.NotFound();
             }
 
-            var used = podcasts.All().Count(p => p.Path.StartsWith(folder.Path + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+            var used = podcasts.All().Count(p => p.Path.StartsWith(folder.Path + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                + books.All().Count(b => b.Path.StartsWith(folder.Path + Path.DirectorySeparatorChar, StringComparison.Ordinal));
             return used > 0
-                ? Validation("rootFolder", $"{used} podcast(s) are stored in this folder. Delete them first.")
+                ? Validation("rootFolder", $"{used} item(s) in the library are stored in this folder. Delete them first.")
                 : folders.Delete(id) ? Results.NoContent() : Results.NotFound();
         });
 

@@ -152,6 +152,20 @@ internal static class BookEndpoints
         api.MapDelete("/queue/book/{id:int}", async (int id, bool? removeFromClient, bool? blocklist, DownloadTracker tracker, CancellationToken ct) =>
             await tracker.RemoveAsync(id, removeFromClient != false, blocklist == true, ct) ? Results.Ok() : Results.NotFound());
 
+        api.MapGet("/remotepathmapping", (DownloadTracker tracker) => tracker.Mappings());
+
+        api.MapPost("/remotepathmapping", (RemotePathMapping input, DownloadTracker tracker) =>
+        {
+            var (mapping, error) = tracker.AddMapping(input.Host, input.RemotePath, input.LocalPath);
+            return mapping is null ? LibraryEndpoints.Validation("localPath", error!) : Results.Created($"/api/v1/remotepathmapping/{mapping.Id}", mapping);
+        });
+
+        api.MapDelete("/remotepathmapping/{id:int}", (int id, DownloadTracker tracker) => tracker.DeleteMapping(id) ? Results.Ok() : Results.NotFound());
+
+        api.MapGet("/blocklist", (DownloadTracker tracker) => tracker.BlocklistItems());
+
+        api.MapDelete("/blocklist/{id:int}", (int id, DownloadTracker tracker) => tracker.DeleteBlocklistItem(id) ? Results.Ok() : Results.NotFound());
+
         api.MapGet("/qualityprofile", (BookService books) => books.Profiles());
 
         api.MapGet("/qualityprofile/formats", () => BookService.KnownFormats.ToDictionary(k => k.Key.ToString().ToLowerInvariant(), k => k.Value));

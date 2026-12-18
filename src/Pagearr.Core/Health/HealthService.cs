@@ -1,6 +1,8 @@
 using Pagearr.Core.Backup;
+using Pagearr.Core.Books;
 using Pagearr.Core.Configuration;
 using Pagearr.Core.Podcasts;
+using Pagearr.Core.Providers;
 using Pagearr.Core.RootFolders;
 
 namespace Pagearr.Core.Health;
@@ -17,7 +19,14 @@ public enum HealthLevel
 public sealed record HealthCheckResult(string Source, HealthLevel Type, string Message, string? Hint);
 
 /// <summary>Problems the user should fix, shown on System > Status. Checks run on request; they are cheap.</summary>
-public sealed class HealthService(RootFolderService rootFolders, PodcastService podcasts, BackupService backups, ConfigRepository config)
+public sealed class HealthService(
+    RootFolderService rootFolders,
+    PodcastService podcasts,
+    BackupService backups,
+    ConfigRepository config,
+    ProviderService providers,
+    BookService books,
+    DownloadTracker downloads)
 {
     public IReadOnlyList<HealthCheckResult> Check()
     {
@@ -64,6 +73,35 @@ public sealed class HealthService(RootFolderService rootFolders, PodcastService 
         {
             results.Add(new("DownloadCheck", HealthLevel.Warning, $"{stuck} episode(s) failed to download three times or more.",
                 "See Activity > History for the reason. Pagearr keeps retrying once a day."));
+        }
+
+        var wanted = books.All().Where(b => b.Monitored).ToList();
+        if (wanted.Count > 0 && providers.Available(ProviderKind.Indexer).Count == 0)
+        {
+            results.Add(new("IndexerCheck", HealthLevel.Warning, "No indexer is enabled, so Pagearr cannot search for books.",
+                "Add Prowlarr or a Torznab/Newznab indexer under Settings > Indexers."));
+        }
+
+        if (wanted.Count > 0 && providers.Available(ProviderKind.DownloadClient).Count == 0)
+        {
+            results.Add(new("DownloadClientCheck", HealthLevel.Warning, "No download client is enabled.",
+                "Add qBittorrent or SABnzbd under Settings > Download Clients."));
+        }
+
+        foreach (var kind in Enum.GetValues<ProviderKind>())
+        {
+            foreach (var provider in providers.All(kind).Where(p => p.Enabled && p.DisabledUntil > DateTime.UtcNow))
+            {
+                results.Add(new($"{kind}StatusCheck", HealthLevel.Warning,
+                    $"{provider.Name} is unavailable: {provider.LastError}", "Pagearr tries again later. Check its settings and press Test."));
+            }
+        }
+
+        var blocked = downloads.Active().Count(d => d.Status == DownloadStatus.ImportBlocked);
+        if (blocked > 0)
+        {
+            results.Add(new("ImportCheck", HealthLevel.Warning, $"{blocked} download(s) could not be imported.",
+                "See Queue for the reason, often a path Pagearr cannot see (Docker volume or remote path mapping)."));
         }
 
         if (!backups.Supported)

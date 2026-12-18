@@ -38,6 +38,34 @@ public sealed record DownloadRecord
     public DateTime? Finished { get; init; }
 }
 
+public sealed record RemotePathMapping
+{
+    public int Id { get; init; }
+
+    public string Host { get; init; } = string.Empty;
+
+    public string RemotePath { get; init; } = string.Empty;
+
+    public string LocalPath { get; init; } = string.Empty;
+}
+
+public sealed record BlocklistItem
+{
+    public int Id { get; init; }
+
+    public int BookId { get; init; }
+
+    public string BookTitle { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    public string? Indexer { get; init; }
+
+    public DateTime Date { get; init; }
+
+    public string? Reason { get; init; }
+}
+
 /// <summary>A tracked book download with live progress from the client, for the Queue page.</summary>
 public sealed record BookQueueItem(
     int Id,
@@ -127,6 +155,51 @@ public sealed class DownloadTracker(
 
         SetStatus(download.Id, DownloadStatus.Removed, null);
         return true;
+    }
+
+    public IReadOnlyList<RemotePathMapping> Mappings()
+    {
+        using var connection = db.Open();
+        return [.. connection.Query<RemotePathMapping>("SELECT * FROM \"RemotePathMappings\" ORDER BY \"Host\", \"RemotePath\"")];
+    }
+
+    public (RemotePathMapping? Mapping, string? Error) AddMapping(string? host, string? remotePath, string? localPath)
+    {
+        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(remotePath) || string.IsNullOrWhiteSpace(localPath))
+        {
+            return (null, "Host, remote path and local path are required.");
+        }
+
+        if (!System.IO.Path.IsPathFullyQualified(localPath) || !Directory.Exists(localPath))
+        {
+            return (null, $"Pagearr cannot see the local path {localPath}.");
+        }
+
+        using var connection = db.Open();
+        var id = connection.ExecuteScalar<int>(
+            "INSERT INTO \"RemotePathMappings\" (\"Host\", \"RemotePath\", \"LocalPath\") VALUES (@host, @remotePath, @localPath) RETURNING \"Id\"",
+            new { host = host.Trim(), remotePath = remotePath.Trim(), localPath = localPath.Trim() });
+        return (Mappings().First(m => m.Id == id), null);
+    }
+
+    public bool DeleteMapping(int id)
+    {
+        using var connection = db.Open();
+        return connection.Execute("DELETE FROM \"RemotePathMappings\" WHERE \"Id\" = @id", new { id }) == 1;
+    }
+
+    public IReadOnlyList<BlocklistItem> BlocklistItems()
+    {
+        using var connection = db.Open();
+        return [.. connection.Query<BlocklistItem>(
+            "SELECT l.\"Id\", l.\"BookId\", b.\"Title\" AS \"BookTitle\", l.\"Title\", l.\"Indexer\", l.\"Date\", l.\"Reason\" FROM \"Blocklist\" l JOIN \"Books\" b ON b.\"Id\" = l.\"BookId\" ORDER BY l.\"Date\" DESC")
+            .Select(i => i with { Date = DateTime.SpecifyKind(i.Date, DateTimeKind.Utc) })];
+    }
+
+    public bool DeleteBlocklistItem(int id)
+    {
+        using var connection = db.Open();
+        return connection.Execute("DELETE FROM \"Blocklist\" WHERE \"Id\" = @id", new { id }) == 1;
     }
 
     public async Task CheckAsync(CancellationToken cancellationToken)

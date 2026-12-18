@@ -30,13 +30,16 @@ public sealed class TransmissionSettings : IDownloadClientSettings
     [Field(7, "Category", HelpText = "Adding a category specific to Pagearr avoids conflicts with unrelated downloads. Creates a [category] subdirectory in the output directory and sets it as label.")]
     public string Category { get; set; } = "pagearr";
 
-    [Field(8, "Directory", Advanced = true, HelpText = "Optional location to put downloads in, leave blank to use the default Transmission location")]
+    [Field(8, "Audiobook Category", HelpText = "Optional. Category for audiobooks, so they download to their own folder. Empty uses Category.")]
+    public string AudiobookCategory { get; set; } = string.Empty;
+
+    [Field(9, "Directory", Advanced = true, HelpText = "Optional location to put downloads in, leave blank to use the default Transmission location")]
     public string Directory { get; set; } = string.Empty;
 
-    [Field(9, "Priority", Type = FieldType.Select, SelectOptions = ["0:Last", "1:First"], HelpText = "Priority to use when grabbing")]
+    [Field(10, "Priority", Type = FieldType.Select, SelectOptions = ["0:Last", "1:First"], HelpText = "Priority to use when grabbing")]
     public string Priority { get; set; } = "0";
 
-    [Field(10, "Add Paused", Type = FieldType.Checkbox)]
+    [Field(11, "Add Paused", Type = FieldType.Checkbox)]
     public bool AddPaused { get; set; }
 
     public IEnumerable<(string Field, string Message)> Validate()
@@ -75,9 +78,10 @@ public sealed class Transmission(IHttpClientFactory http) : Provider<Transmissio
             args["filename"] = release.DownloadUrl;
         }
 
-        if (!string.IsNullOrWhiteSpace(s.Category))
+        var category = ((IDownloadClientSettings)s).CategoryFor(release.MediaType);
+        if (!string.IsNullOrWhiteSpace(category))
         {
-            args["labels"] = new[] { s.Category };
+            args["labels"] = new[] { category };
             var root = s.Directory.Trim();
             if (root.Length == 0)
             {
@@ -86,7 +90,7 @@ public sealed class Transmission(IHttpClientFactory http) : Provider<Transmissio
 
             if (root.Length > 0)
             {
-                args["download-dir"] = root.TrimEnd('/', '\\') + "/" + s.Category;
+                args["download-dir"] = root.TrimEnd('/', '\\') + "/" + category;
             }
         }
         else if (s.Directory.Trim().Length > 0)
@@ -145,9 +149,10 @@ public sealed class Transmission(IHttpClientFactory http) : Provider<Transmissio
             var labels = t.TryGetProperty("labels", out var l) && l.ValueKind == JsonValueKind.Array
                 ? l.EnumerateArray().Select(x => x.GetString()).ToList()
                 : [];
-            var inCategory = labels.Contains(s.Category, StringComparer.OrdinalIgnoreCase)
-                || dir.Replace('\\', '/').TrimEnd('/').EndsWith("/" + s.Category, StringComparison.OrdinalIgnoreCase);
-            if (!inCategory)
+            var category = ((IDownloadClientSettings)s).AllCategories.FirstOrDefault(c =>
+                labels.Contains(c, StringComparer.OrdinalIgnoreCase)
+                || dir.Replace('\\', '/').TrimEnd('/').EndsWith("/" + c, StringComparison.OrdinalIgnoreCase));
+            if (category is null)
             {
                 continue;
             }
@@ -161,7 +166,7 @@ public sealed class Transmission(IHttpClientFactory http) : Provider<Transmissio
             items.Add(new DownloadClientItem(
                 (Str(t, "hashString") ?? string.Empty).ToLowerInvariant(),
                 name,
-                s.Category,
+                category,
                 Long(t, "totalSize"),
                 Long(t, "leftUntilDone"),
                 mapped,

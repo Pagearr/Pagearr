@@ -208,6 +208,51 @@ public class DownloadClientTests
         Assert.That(msg, Is.EqualTo("SABnzbd rejected the API key."));
     }
 
+    [Test]
+    public async Task QBittorrentUsesAudiobookCategoryForAudiobooks()
+    {
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") });
+        var client = new QBittorrent(new Factory(handler));
+        var settings = new QBittorrentSettings { Category = "ebooks", AudiobookCategory = "audiobooks" };
+
+        await client.AddAsync(settings, Release("x") with { MediaType = Pagearr.Common.MediaType.Audiobook }, Torrent(), CancellationToken.None);
+        await client.AddAsync(settings, Release("x") with { MediaType = Pagearr.Common.MediaType.Book }, Torrent(), CancellationToken.None);
+
+        var adds = handler.Requests.Where(r => r.Path == "/api/v2/torrents/add").ToList();
+        Assert.That(adds[0].Body, Does.Contain("audiobooks"));
+        Assert.That(adds[1].Body, Does.Contain("ebooks").And.Not.Contain("audiobooks"));
+    }
+
+    [Test]
+    public async Task QBittorrentGetItemsQueriesBothCategories()
+    {
+        var handler = new FakeHandler(r => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(r.Path == "/api/v2/torrents/info" ? "[]" : "Ok.") });
+        await new QBittorrent(new Factory(handler)).GetItemsAsync(new QBittorrentSettings { Category = "ebooks", AudiobookCategory = "audiobooks" }, CancellationToken.None);
+
+        var queries = handler.Requests.Where(r => r.Path == "/api/v2/torrents/info").Select(r => r.Query).ToList();
+        Assert.That(queries, Has.Count.EqualTo(2));
+        Assert.That(queries[0], Does.Contain("category=ebooks"));
+        Assert.That(queries[1], Does.Contain("category=audiobooks"));
+    }
+
+    [Test]
+    public async Task SabnzbdUsesAudiobookCategoryAndTracksBoth()
+    {
+        const string queue = """{"queue":{"slots":[{"nzo_id":"q1","filename":"A","cat":"ebooks","mb":"1","mbleft":"1","status":"Downloading"},{"nzo_id":"q2","filename":"B","cat":"audiobooks","mb":"1","mbleft":"1","status":"Downloading"},{"nzo_id":"q3","filename":"C","cat":"tv","mb":"1","mbleft":"1","status":"Downloading"}]}}""";
+        var handler = new FakeHandler(r => Json(r.Query.Contains("mode=queue") ? queue : r.Query.Contains("mode=history") ? """{"history":{"slots":[]}}""" : """{"status":true,"nzo_ids":["x"]}"""));
+        var client = new Sabnzbd(new Factory(handler));
+        var settings = new SabnzbdSettings { ApiKey = "k", Category = "ebooks", AudiobookCategory = "audiobooks" };
+
+        await client.AddAsync(settings, Release("x", DownloadProtocol.Usenet) with { MediaType = Pagearr.Common.MediaType.Audiobook }, [1], CancellationToken.None);
+        await client.AddAsync(settings, Release("x", DownloadProtocol.Usenet) with { MediaType = Pagearr.Common.MediaType.Book }, [1], CancellationToken.None);
+        var items = await client.GetItemsAsync(settings, CancellationToken.None);
+
+        var adds = handler.Requests.Where(r => r.Query.Contains("mode=addfile")).ToList();
+        Assert.That(adds[0].Query, Does.Contain("cat=audiobooks"));
+        Assert.That(adds[1].Query, Does.Contain("cat=ebooks"));
+        Assert.That(items.Select(i => i.DownloadId), Is.EqualTo(new[] { "q1", "q2" }));
+    }
+
     private static HttpResponseMessage Json(string json) =>
         new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 

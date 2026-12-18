@@ -123,6 +123,17 @@ must exist inside the Pagearr container:
 - Pagearr hardlinks the file into the library when downloads and library are on the same
   filesystem and the same mount, otherwise it copies. Torrents keep seeding either way.
 - If an import fails, **Queue** shows the reason and **System > Status** shows a warning.
+- Separate folders for ebooks and audiobooks: set **Category** (e.g. `ebooks`) and **Audiobook
+  Category** (e.g. `audiobooks`) on the download client, and give those categories their own save
+  paths in the client (e.g. `/data/torrents/ebooks` and `/data/torrents/audiobooks`).
+
+A layout that works well with Sonarr, Radarr and Audiobookshelf:
+
+```text
+/data/media/ebooks        /data/torrents/ebooks        /data/usenet/complete/ebooks
+/data/media/audiobooks    /data/torrents/audiobooks    /data/usenet/complete/audiobooks
+/data/media/podcasts
+```
 
 ## Folders and permissions
 

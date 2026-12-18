@@ -26,6 +26,8 @@ public sealed class TorrentBlackholeSettings : IDownloadClientSettings
 
     public string Category => string.Empty;
 
+    public string AudiobookCategory => string.Empty;
+
     public IEnumerable<(string Field, string Message)> Validate() =>
         BlackholeFiles.ValidateFolders((nameof(TorrentFolder), TorrentFolder), (nameof(WatchFolder), WatchFolder));
 }
@@ -39,6 +41,8 @@ public sealed class UsenetBlackholeSettings : IDownloadClientSettings
     public string WatchFolder { get; set; } = string.Empty;
 
     public string Category => string.Empty;
+
+    public string AudiobookCategory => string.Empty;
 
     public IEnumerable<(string Field, string Message)> Validate() =>
         BlackholeFiles.ValidateFolders((nameof(NzbFolder), NzbFolder), (nameof(WatchFolder), WatchFolder));

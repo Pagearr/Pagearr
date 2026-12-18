@@ -29,22 +29,25 @@ public sealed class QBittorrentSettings : IDownloadClientSettings
     [Field(6, "Category", HelpText = "Adding a category specific to Pagearr avoids conflicts with unrelated non-Pagearr downloads. Using a category is optional, but strongly recommended.")]
     public string Category { get; set; } = "pagearr";
 
-    [Field(7, "Post-Import Category", Advanced = true, HelpText = "Category for Pagearr to set after it has imported the download. Pagearr will not remove torrents in that category even if seeding finished. Leave blank to keep same category.")]
+    [Field(7, "Audiobook Category", HelpText = "Optional. Category for audiobooks, so they download to their own folder. Empty uses Category.")]
+    public string AudiobookCategory { get; set; } = string.Empty;
+
+    [Field(8, "Post-Import Category", Advanced = true, HelpText = "Category for Pagearr to set after it has imported the download. Pagearr will not remove torrents in that category even if seeding finished. Leave blank to keep same category.")]
     public string PostImportCategory { get; set; } = string.Empty;
 
-    [Field(8, "Priority", Type = FieldType.Select, SelectOptions = ["0:Last", "1:First"], HelpText = "Priority to use when grabbing")]
+    [Field(9, "Priority", Type = FieldType.Select, SelectOptions = ["0:Last", "1:First"], HelpText = "Priority to use when grabbing")]
     public int Priority { get; set; }
 
-    [Field(9, "Initial State", Type = FieldType.Select, SelectOptions = ["0:Start", "1:Force Start", "2:Pause"], HelpText = "Initial state for torrents added to qBittorrent. Note that Forced Torrents do not abide by seed restrictions")]
+    [Field(10, "Initial State", Type = FieldType.Select, SelectOptions = ["0:Start", "1:Force Start", "2:Pause"], HelpText = "Initial state for torrents added to qBittorrent. Note that Forced Torrents do not abide by seed restrictions")]
     public int InitialState { get; set; }
 
-    [Field(10, "Sequential Order", Type = FieldType.Checkbox, HelpText = "Download in sequential order (qBittorrent 4.1.0+)")]
+    [Field(11, "Sequential Order", Type = FieldType.Checkbox, HelpText = "Download in sequential order (qBittorrent 4.1.0+)")]
     public bool SequentialOrder { get; set; }
 
-    [Field(11, "First and Last First", Type = FieldType.Checkbox, HelpText = "Download first and last pieces first (qBittorrent 4.1.0+)")]
+    [Field(12, "First and Last First", Type = FieldType.Checkbox, HelpText = "Download first and last pieces first (qBittorrent 4.1.0+)")]
     public bool FirstAndLast { get; set; }
 
-    [Field(12, "Content Layout", Type = FieldType.Select, SelectOptions = ["0:Default", "1:Original", "2:Create subfolder"], HelpText = "Whether to use qBittorrent's configured content layout, the original layout from the torrent or always create a subfolder (qBittorrent 4.3.2+)")]
+    [Field(13, "Content Layout", Type = FieldType.Select, SelectOptions = ["0:Default", "1:Original", "2:Create subfolder"], HelpText = "Whether to use qBittorrent's configured content layout, the original layout from the torrent or always create a subfolder (qBittorrent 4.3.2+)")]
     public int ContentLayout { get; set; }
 
     public IEnumerable<(string Field, string Message)> Validate()
@@ -78,7 +81,7 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
     public async Task<string> AddAsync(IProviderSettings settings, ReleaseInfo release, byte[]? file, CancellationToken cancellationToken)
     {
         var s = (QBittorrentSettings)settings;
-        var fields = new List<KeyValuePair<string, string>> { new("category", s.Category) };
+        var fields = new List<KeyValuePair<string, string>> { new("category", ((IDownloadClientSettings)s).CategoryFor(release.MediaType)) };
         if (s.InitialState == 2)
         {
             // qBittorrent 4.x uses "paused", 5.x renamed it to "stopped".
@@ -158,7 +161,7 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
     public async Task MarkImportedAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken)
     {
         var s = (QBittorrentSettings)settings;
-        if (s.PostImportCategory.Length == 0 || s.PostImportCategory == s.Category)
+        if (s.PostImportCategory.Length == 0 || ((IDownloadClientSettings)s).AllCategories.Contains(s.PostImportCategory))
         {
             return;
         }
@@ -187,8 +190,8 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
     public async Task<IReadOnlyList<DownloadClientItem>> GetItemsAsync(IProviderSettings settings, CancellationToken cancellationToken)
     {
         var s = (QBittorrentSettings)settings;
-        var categories = new List<string> { s.Category };
-        if (s.PostImportCategory.Length > 0 && s.PostImportCategory != s.Category)
+        var categories = new List<string>(((IDownloadClientSettings)s).AllCategories);
+        if (s.PostImportCategory.Length > 0 && !categories.Contains(s.PostImportCategory))
         {
             categories.Add(s.PostImportCategory);
         }
@@ -236,11 +239,11 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
             await SendAsync(settings, HttpMethod.Get, "/api/v2/app/version", null, cancellationToken);
             var cats = await SendAsync(settings, HttpMethod.Get, "/api/v2/torrents/categories", null, cancellationToken);
             using var doc = JsonDocument.Parse(cats);
-            if (!doc.RootElement.TryGetProperty(settings.Category, out _))
+            foreach (var category in ((IDownloadClientSettings)settings).AllCategories.Where(c => !doc.RootElement.TryGetProperty(c, out _)))
             {
                 await SendAsync(settings, HttpMethod.Post, "/api/v2/torrents/createCategory", () => new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["category"] = settings.Category,
+                    ["category"] = category,
                 }), cancellationToken);
             }
 

@@ -30,7 +30,10 @@ public sealed class SabnzbdSettings : IDownloadClientSettings
     [Field(7, "Category", HelpText = "Pagearr only tracks downloads in this category")]
     public string Category { get; set; } = "pagearr";
 
-    [Field(8, "Priority", Type = FieldType.Select, SelectOptions = ["-100:Default", "-2:Paused", "-1:Low", "0:Normal", "1:High", "2:Force"], HelpText = "Priority to use when grabbing")]
+    [Field(8, "Audiobook Category", HelpText = "Optional. Category for audiobooks, so they download to their own folder. Empty uses Category.")]
+    public string AudiobookCategory { get; set; } = string.Empty;
+
+    [Field(9, "Priority", Type = FieldType.Select, SelectOptions = ["-100:Default", "-2:Paused", "-1:Low", "0:Normal", "1:High", "2:Force"], HelpText = "Priority to use when grabbing")]
     public int Priority { get; set; } = -100;
 
     public IEnumerable<(string Field, string Message)> Validate()
@@ -68,7 +71,7 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
         }
 
         var name = string.Concat(release.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)) + ".nzb";
-        using var doc = await ApiAsync(s, $"mode=addfile&cat={Uri.EscapeDataString(s.Category)}{(s.Priority != -100 ? $"&priority={s.Priority}" : string.Empty)}", () =>
+        using var doc = await ApiAsync(s, $"mode=addfile&cat={Uri.EscapeDataString(((IDownloadClientSettings)s).CategoryFor(release.MediaType))}{(s.Priority != -100 ? $"&priority={s.Priority}" : string.Empty)}", () =>
         {
             var form = new MultipartFormDataContent();
             var part = new ByteArrayContent(file);
@@ -93,7 +96,7 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
         {
             foreach (var slot in Slots(q.RootElement, "queue"))
             {
-                if (!SameCategory(Str(slot, "cat"), s.Category))
+                if (!IsOurs(s, Str(slot, "cat")))
                 {
                     continue;
                 }
@@ -120,7 +123,7 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
         {
             foreach (var slot in Slots(h.RootElement, "history"))
             {
-                if (!SameCategory(Str(slot, "category"), s.Category))
+                if (!IsOurs(s, Str(slot, "category")))
                 {
                     continue;
                 }
@@ -180,7 +183,8 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
             ? slots.EnumerateArray()
             : [];
 
-    private static bool SameCategory(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static bool IsOurs(SabnzbdSettings s, string? category) =>
+        ((IDownloadClientSettings)s).AllCategories.Any(c => string.Equals(category, c, StringComparison.OrdinalIgnoreCase));
 
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

@@ -29,10 +29,13 @@ public sealed class NzbgetSettings : IDownloadClientSettings
     [Field(7, "Category", HelpText = "Pagearr only tracks downloads in this category")]
     public string Category { get; set; } = "pagearr";
 
-    [Field(8, "Priority", Type = FieldType.Select, SelectOptions = ["-100:Very Low", "-50:Low", "0:Normal", "50:High", "100:Very High", "900:Force"])]
+    [Field(8, "Audiobook Category", HelpText = "Optional. Category for audiobooks, so they download to their own folder. Empty uses Category.")]
+    public string AudiobookCategory { get; set; } = string.Empty;
+
+    [Field(9, "Priority", Type = FieldType.Select, SelectOptions = ["-100:Very Low", "-50:Low", "0:Normal", "50:High", "100:Very High", "900:Force"])]
     public int Priority { get; set; }
 
-    [Field(9, "Add Paused", Type = FieldType.Checkbox)]
+    [Field(10, "Add Paused", Type = FieldType.Checkbox)]
     public bool AddPaused { get; set; }
 
     public IEnumerable<(string Field, string Message)> Validate()
@@ -71,7 +74,7 @@ public sealed class Nzbget(IHttpClientFactory http) : Provider<NzbgetSettings>, 
 
         using var doc = await RpcAsync(s, "append",
         [
-            release.Title + ".nzb", Convert.ToBase64String(file), s.Category, s.Priority, false, s.AddPaused, string.Empty, 0, "SCORE",
+            release.Title + ".nzb", Convert.ToBase64String(file), ((IDownloadClientSettings)s).CategoryFor(release.MediaType), s.Priority, false, s.AddPaused, string.Empty, 0, "SCORE",
             new[] { new Dictionary<string, string> { ["*Unpack:"] = "yes" } },
         ], cancellationToken);
         var id = doc.RootElement.ValueKind == JsonValueKind.Number ? doc.RootElement.GetInt32() : 0;
@@ -84,7 +87,7 @@ public sealed class Nzbget(IHttpClientFactory http) : Provider<NzbgetSettings>, 
         var items = new List<DownloadClientItem>();
         using (var q = await RpcAsync(s, "listgroups", [0], cancellationToken))
         {
-            foreach (var e in Entries(q.RootElement).Where(e => SameCategory(Str(e, "Category"), s.Category)))
+            foreach (var e in Entries(q.RootElement).Where(e => IsOurs(s, Str(e, "Category"))))
             {
                 var status = Str(e, "Status") ?? string.Empty;
                 items.Add(new DownloadClientItem(
@@ -106,7 +109,7 @@ public sealed class Nzbget(IHttpClientFactory http) : Provider<NzbgetSettings>, 
 
         using (var h = await RpcAsync(s, "history", [false], cancellationToken))
         {
-            foreach (var e in Entries(h.RootElement).Where(e => SameCategory(Str(e, "Category"), s.Category)))
+            foreach (var e in Entries(h.RootElement).Where(e => IsOurs(s, Str(e, "Category"))))
             {
                 var status = Str(e, "Status") ?? string.Empty;
                 var ok = status.StartsWith("SUCCESS", StringComparison.OrdinalIgnoreCase);
@@ -155,10 +158,12 @@ public sealed class Nzbget(IHttpClientFactory http) : Provider<NzbgetSettings>, 
         {
             using var v = await RpcAsync(settings, "version", [], cancellationToken);
             using var c = await RpcAsync(settings, "config", [], cancellationToken);
-            var exists = Entries(c.RootElement).Any(e =>
-                Str(e, "Name") is { } n && n.StartsWith("Category", StringComparison.OrdinalIgnoreCase) && n.EndsWith(".Name", StringComparison.OrdinalIgnoreCase)
-                && SameCategory(Str(e, "Value"), settings.Category));
-            return exists ? null : $"Category '{settings.Category}' does not exist in NZBGet. Add it under Settings > Categories.";
+            var names = Entries(c.RootElement)
+                .Where(e => Str(e, "Name") is { } n && n.StartsWith("Category", StringComparison.OrdinalIgnoreCase) && n.EndsWith(".Name", StringComparison.OrdinalIgnoreCase))
+                .Select(e => Str(e, "Value"))
+                .ToList();
+            var missing = ((IDownloadClientSettings)settings).AllCategories.FirstOrDefault(cat => !names.Contains(cat, StringComparer.OrdinalIgnoreCase));
+            return missing is null ? null : $"Category '{missing}' does not exist in NZBGet. Add it under Settings > Categories.";
         }
         catch (InvalidOperationException ex)
         {
@@ -169,7 +174,8 @@ public sealed class Nzbget(IHttpClientFactory http) : Provider<NzbgetSettings>, 
     private static IEnumerable<JsonElement> Entries(JsonElement root) =>
         root.ValueKind == JsonValueKind.Array ? root.EnumerateArray() : [];
 
-    private static bool SameCategory(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static bool IsOurs(NzbgetSettings s, string? category) =>
+        ((IDownloadClientSettings)s).AllCategories.Any(c => string.Equals(category, c, StringComparison.OrdinalIgnoreCase));
 
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

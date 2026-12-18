@@ -25,13 +25,16 @@ public sealed class DelugeSettings : IDownloadClientSettings
     [Field(6, "Category", HelpText = "Adding a category specific to Pagearr avoids conflicts with unrelated downloads. Requires the Label plugin.")]
     public string Category { get; set; } = "pagearr";
 
-    [Field(7, "Post-Import Category", Advanced = true, HelpText = "Category for Pagearr to set after it has imported the download. Leave blank to disable.")]
+    [Field(7, "Audiobook Category", HelpText = "Optional. Category for audiobooks, so they download to their own folder. Empty uses Category.")]
+    public string AudiobookCategory { get; set; } = string.Empty;
+
+    [Field(8, "Post-Import Category", Advanced = true, HelpText = "Category for Pagearr to set after it has imported the download. Leave blank to disable.")]
     public string PostImportCategory { get; set; } = string.Empty;
 
-    [Field(8, "Priority", Type = FieldType.Select, SelectOptions = ["0:Last", "1:First"], HelpText = "Priority to use when grabbing")]
+    [Field(9, "Priority", Type = FieldType.Select, SelectOptions = ["0:Last", "1:First"], HelpText = "Priority to use when grabbing")]
     public string Priority { get; set; } = "0";
 
-    [Field(9, "Add Paused", Type = FieldType.Checkbox)]
+    [Field(10, "Add Paused", Type = FieldType.Checkbox)]
     public bool AddPaused { get; set; }
 
     public IEnumerable<(string Field, string Message)> Validate()
@@ -82,9 +85,10 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
 
         hash = (hash ?? fallback).ToLowerInvariant();
 
-        if (!string.IsNullOrWhiteSpace(s.Category))
+        var category = ((IDownloadClientSettings)s).CategoryFor(release.MediaType);
+        if (!string.IsNullOrWhiteSpace(category))
         {
-            await SetLabelAsync(s, hash, s.Category, cancellationToken);
+            await SetLabelAsync(s, hash, category, cancellationToken);
         }
 
         if (s.Priority == "1")
@@ -104,7 +108,8 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
     {
         var s = (DelugeSettings)settings;
         var filter = new Dictionary<string, object?>();
-        if (!string.IsNullOrWhiteSpace(s.Category))
+        var categories = ((IDownloadClientSettings)s).AllCategories;
+        if (categories.Count == 1 && !string.IsNullOrWhiteSpace(s.Category))
         {
             filter["label"] = s.Category.ToLowerInvariant();
         }
@@ -119,6 +124,11 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
         foreach (var prop in torrents.EnumerateObject())
         {
             var t = prop.Value;
+            if (categories.Count > 1 && !categories.Contains(Str(t, "label") ?? string.Empty, StringComparer.OrdinalIgnoreCase))
+            {
+                continue; // two labels: the Deluge filter takes only one, so filter here
+            }
+
             var state = Str(t, "state") ?? string.Empty;
             var finished = t.TryGetProperty("is_finished", out var f) && f.ValueKind == JsonValueKind.True;
             var total = Long(t, "total_size");

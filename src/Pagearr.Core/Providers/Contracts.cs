@@ -78,6 +78,9 @@ public sealed record ReleaseInfo
 
     /// <summary>Minimum seeders from the indexer settings; releases below are rejected.</summary>
     public int MinimumSeeders { get; init; } = 1;
+
+    /// <summary>Media type of the item the release was grabbed for; download clients pick their category by it.</summary>
+    public MediaType? MediaType { get; init; }
 }
 
 /// <param name="Query">Free-text query, normally "Author Title".</param>
@@ -148,6 +151,16 @@ public interface IDownloadClient : IProvider
 public interface IDownloadClientSettings : IProviderSettings
 {
     string Category { get; }
+
+    /// <summary>Optional category for audiobooks; empty uses <see cref="Category"/>.</summary>
+    string AudiobookCategory { get; }
+
+    string CategoryFor(MediaType? mediaType) =>
+        mediaType == MediaType.Audiobook && !string.IsNullOrWhiteSpace(AudiobookCategory) ? AudiobookCategory : Category;
+
+    /// <summary>Every category Pagearr tracks (without post-import).</summary>
+    IReadOnlyList<string> AllCategories =>
+        string.IsNullOrWhiteSpace(AudiobookCategory) || string.Equals(AudiobookCategory, Category, StringComparison.OrdinalIgnoreCase) ? [Category] : [Category, AudiobookCategory];
 }
 
 // ----- Notifications -----

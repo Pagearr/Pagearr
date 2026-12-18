@@ -246,7 +246,7 @@ public sealed partial class ReleaseService(
                 file = await FetchAsync(release.DownloadUrl, cancellationToken);
             }
 
-            var downloadId = await client.Provider.AddAsync(client.Settings, release, file, cancellationToken);
+            var downloadId = await client.Provider.AddAsync(client.Settings, release with { MediaType = book.MediaType }, file, cancellationToken);
             providers.RecordSuccess(client.Definition);
             using (var connection = db.Open())
             {

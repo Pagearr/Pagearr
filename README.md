@@ -57,13 +57,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 ## Installation
 
 A multi-arch image (`linux/amd64`, `linux/arm64`) is built from the [Dockerfile](Dockerfile).
-The registry is private until the first public release; until then build it yourself with
-`docker build -t pagearr:local .` and use that image name.
+The image is on Docker Hub: [`aceboyden/pagearr`](https://hub.docker.com/r/aceboyden/pagearr) (`:beta` during the beta,
+or a fixed version like `:0.1.0-beta.1`), for `linux/amd64` and `linux/arm64`.
 
 ```yaml
 services:
   pagearr:
-    image: registry.revdal.no/pagearr/pagearr:develop   # or pagearr:local
+    image: aceboyden/pagearr:beta
     container_name: pagearr
     user: "1000:1000"   # owner of your media folders (no PUID/PGID)
     environment:
@@ -83,7 +83,7 @@ services:
 Or with `docker run`:
 
 ```sh
-docker run -d --name pagearr --user 1000:1000 -e TZ=Europe/Oslo -p 8585:8585 -v "$(pwd)/config:/config" -v /data/media/podcasts:/podcasts -v /data/media/books:/books -v /data/media/audiobooks:/audiobooks -v /data/downloads:/downloads --restart unless-stopped --stop-timeout 30 registry.revdal.no/pagearr/pagearr:develop
+docker run -d --name pagearr --user 1000:1000 -e TZ=Europe/Oslo -p 8585:8585 -v "$(pwd)/config:/config" -v /data/media/podcasts:/podcasts -v /data/media/books:/books -v /data/media/audiobooks:/audiobooks -v /data/downloads:/downloads --restart unless-stopped --stop-timeout 30 aceboyden/pagearr:beta
 ```
 
 Then open `http://<host>:8585`. Full guide (Unraid, permissions, PostgreSQL, upgrading, backup):

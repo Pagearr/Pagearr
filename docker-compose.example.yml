@@ -1,10 +1,8 @@
 # Pagearr example. See docs/installation.md for details.
 services:
   pagearr:
-    # The registry is private until the first public release.
-    # Alternative that works today: docker build -t pagearr:local .
-    # and then use "image: pagearr:local".
-    image: registry.revdal.no/pagearr/pagearr:develop
+    # :beta follows the newest beta; pin a version (e.g. :0.1.0-beta.1) to upgrade on your own schedule.
+    image: aceboyden/pagearr:beta
     container_name: pagearr
     # Run as the owner of your media folders (replaces PUID/PGID).
     # ./config must be writable by this user: chown -R 1000:1000 ./config

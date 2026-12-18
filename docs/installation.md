@@ -6,19 +6,17 @@ Pagearr runs as a single Docker container. The web UI listens on port 8585.
 
 - Docker (with Compose for the compose route), on `linux/amd64` or `linux/arm64`
 - A folder for Pagearr's data (`/config`) and a folder for each library you want to manage
-- The image: `registry.revdal.no/pagearr/pagearr:develop`, built by GitLab CI on every push to `main`
+- The image: [`aceboyden/pagearr`](https://hub.docker.com/r/aceboyden/pagearr)
 
-The registry is **private until the first public release**, so pulling the image needs access
-to it. Until then you can build it yourself from the repository root:
+Image tags:
 
-```sh
-docker build -t pagearr:local .
-```
+| Tag | What it is |
+|---|---|
+| `:beta` | Newest beta (what to use now) |
+| `:0.1.0-beta.1` | A fixed version; pin this if you want to upgrade on your own schedule |
+| `:latest`, `:X.Y` | Stable releases (none yet) |
 
-Then use `pagearr:local` as the image name in the examples below.
-
-After the first public release, release tags `vX.Y.Z` produce the tags `:X.Y.Z`, `:X.Y` and
-`:latest`, and public images and an Unraid Community Applications listing follow.
+Pagearr is in **beta**: back up `/config` before upgrading.
 
 ## Docker Compose
 
@@ -28,7 +26,7 @@ Save as `docker-compose.yml` (also available as
 ```yaml
 services:
   pagearr:
-    image: registry.revdal.no/pagearr/pagearr:develop   # or pagearr:local
+    image: aceboyden/pagearr:beta
     container_name: pagearr
     user: "1000:1000"
     environment:
@@ -65,16 +63,20 @@ docker run -d --name pagearr \
   -v /data/downloads:/downloads \
   --restart unless-stopped \
   --stop-timeout 30 \
-  registry.revdal.no/pagearr/pagearr:develop
+  aceboyden/pagearr:beta
 ```
 
 ## Unraid
 
-For now, use the Docker tab and **Add Container** with these values:
+Easiest: in the Docker tab, under **Template repositories**, add
+`https://github.com/Pagearr/unraid-templates` and save. Then **Add Container**, pick **Pagearr** in the
+template list and adjust the paths. The template already sets `--user 99:100`.
+
+Or fill in **Add Container** by hand with these values:
 
 | Field | Value |
 |---|---|
-| Repository | `registry.revdal.no/pagearr/pagearr:develop` |
+| Repository | `aceboyden/pagearr:beta` |
 | Port | host `8585` to container `8585` |
 | Path | `/config` to `/mnt/user/appdata/pagearr` |
 | Path | `/podcasts` to your podcast share, e.g. `/mnt/user/media/podcasts` |
@@ -83,7 +85,8 @@ For now, use the Docker tab and **Add Container** with these values:
 | Variable | `TZ` = your time zone |
 | Extra parameters | `--user 99:100` (Unraid's `nobody:users`) |
 
-A Community Applications listing (install from the Apps page) comes with the public release.
+A listing on the Apps page (Community Applications) is planned; until then, use the
+template repository above.
 
 ## Synology and other platforms
 

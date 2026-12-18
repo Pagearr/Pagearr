@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Search, Trash2, UserSearch } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError, del, put } from '../../api/client'
 import { Alert } from '../../components/Alert'
@@ -37,6 +37,14 @@ export function BookDetailPage() {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [manual, setManual] = useState(false)
+
+  // When a download for this book leaves the queue (imported or failed), reload the book and its files.
+  const active = queue.data?.filter((q) => q.bookId === id).length ?? 0
+  const previous = useRef(active)
+  useEffect(() => {
+    if (active < previous.current) void client.invalidateQueries({ queryKey: booksKey })
+    previous.current = active
+  }, [active, client])
 
   const deleteFile = useMutation({
     mutationFn: (fileId: number) => del(`/bookfile/${fileId}`),
@@ -94,7 +102,7 @@ export function BookDetailPage() {
     >
       <div className={styles.header}>
         <BookCover
-          src={bookCoverUrl(b.mediaType, b.id)}
+          src={bookCoverUrl(b.mediaType, b.id, b.added)}
           title={b.title}
           size={160}
           mediaType={b.mediaType}
@@ -116,7 +124,7 @@ export function BookDetailPage() {
             {b.series && <Label>{b.series}</Label>}
             {b.language && <Label>{b.language}</Label>}
             {b.isbn && <Label>ISBN {b.isbn}</Label>}
-            <Label>{formatBytes(b.sizeOnDisk)}</Label>
+            {b.sizeOnDisk > 0 && <Label>{formatBytes(b.sizeOnDisk)}</Label>}
             <Label>{profiles.data?.find((p) => p.id === b.qualityProfileId)?.name ?? '-'}</Label>
             <span className={styles.pathLabel} title={b.path}>
               <Label>{b.path}</Label>

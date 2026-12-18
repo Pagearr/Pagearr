@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { formatBytes, formatDuration, formatInterval } from './format'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { formatBytes, formatDate, formatDateTime, formatDuration, formatInterval } from './format'
+import { saveUiPrefs } from './uiPrefs'
 
 describe('format', () => {
   it('formats bytes', () => {
@@ -15,5 +16,19 @@ describe('format', () => {
     expect(formatInterval(15)).toBe('15 minutes')
     expect(formatInterval(60)).toBe('1 hour')
     expect(formatInterval(10080)).toBe('7 days')
+  })
+})
+
+describe('ui date preferences', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('formats dates with the chosen short date and time format', () => {
+    const value = new Date(2026, 11, 3, 17, 5).toISOString()
+    saveUiPrefs({ shortDate: 'DD/MM/YYYY', timeFormat: '24' })
+    expect(formatDate(value)).toBe('03/12/2026')
+    expect(formatDateTime(value)).toBe('03/12/2026, 17:05')
+    saveUiPrefs({ shortDate: 'YYYY-MM-DD', timeFormat: '12' })
+    expect(formatDate(value)).toBe('2026-12-03')
+    expect(formatDateTime(value)).toMatch(/^2026-12-03, 0?5:05\s?PM$/i)
   })
 })

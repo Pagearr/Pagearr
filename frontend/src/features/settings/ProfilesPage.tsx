@@ -8,8 +8,9 @@ import { CheckInput, FormGroup, SelectInput, TextInput } from '../../components/
 import { Modal } from '../../components/Modal'
 import { Page, Section } from '../../components/Page'
 import { moveItem, toggleFormat } from './providerHelpers'
-import type { MediaKind, QualityProfile, QualityProfileInput } from './providerTypes'
+import type { Language, MediaKind, QualityProfile, QualityProfileInput } from './providerTypes'
 import styles from './Providers.module.css'
+import { ReleaseProfiles } from './ReleaseProfiles'
 
 type Formats = Record<MediaKind, string[]>
 const split = (s: string) => s.split(',').filter(Boolean)
@@ -33,6 +34,7 @@ export function ProfilesPage() {
     upgradeAllowed: true,
     minSizeMb: null,
     maxSizeMb: null,
+    language: 'any',
   })
 
   return (
@@ -62,6 +64,9 @@ export function ProfilesPage() {
                         {f}
                       </span>
                     ))}
+                    {p.language !== 'any' && (
+                      <span className={styles.tag}>{p.language.toUpperCase()}</span>
+                    )}
                   </span>
                 </button>
               ))}
@@ -82,8 +87,10 @@ export function ProfilesPage() {
           profile={editing}
           known={formats.data[editing.mediaType]}
           onClose={() => setEditing(null)}
+          onClone={(p) => setEditing({ ...p, id: 0, name: `${p.name} - Copy` })}
         />
       )}
+      <ReleaseProfiles />
     </Page>
   )
 }
@@ -92,11 +99,18 @@ function ProfileModal({
   profile,
   known,
   onClose,
+  onClone,
 }: {
   profile: QualityProfile
   known: string[]
   onClose: () => void
+  onClone: (p: QualityProfile) => void
 }) {
+  const languages = useQuery({
+    queryKey: ['language'],
+    queryFn: () => api<Language[]>('/language'),
+  })
+  const [language, setLanguage] = useState(profile.language)
   const client = useQueryClient()
   const isNew = profile.id === 0
   const [name, setName] = useState(profile.name)
@@ -129,6 +143,7 @@ function ProfileModal({
         upgradeAllowed: upgrade,
         minSizeMb: min,
         maxSizeMb: max,
+        language,
       }
       return isNew ? post('/qualityprofile', body) : put(`/qualityprofile/${profile.id}`, body)
     },
@@ -139,7 +154,9 @@ function ProfileModal({
     onSuccess: done,
   })
   const error = save.error ?? remove.error
-  const nameError = error instanceof ApiError ? error.fieldErrors.name?.[0] : undefined
+  const fieldError = (f: string) =>
+    error instanceof ApiError ? error.fieldErrors[f]?.[0] : undefined
+  const nameError = fieldError('name')
   const num = (v: string) => (v === '' ? null : Number(v))
 
   return (
@@ -163,6 +180,24 @@ function ProfileModal({
                 </Button>
               ))}
           </div>
+          {!isNew && (
+            <Button
+              onClick={() =>
+                onClone({
+                  ...profile,
+                  name,
+                  formats: selected.join(','),
+                  cutoff,
+                  upgradeAllowed: upgrade,
+                  minSizeMb: min,
+                  maxSizeMb: max,
+                  language,
+                })
+              }
+            >
+              Clone
+            </Button>
+          )}
           <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"
@@ -231,6 +266,21 @@ function ProfileModal({
             checked={upgrade}
             onChange={(e) => setUpgrade(e.target.checked)}
           />
+        )}
+      </FormGroup>
+      <FormGroup
+        label="Language"
+        help="Language for releases. Any accepts every language; otherwise releases in other languages are rejected. Releases without a language word in the title count as English."
+        error={fieldError('language')}
+      >
+        {(id) => (
+          <SelectInput id={id} value={language} onChange={(e) => setLanguage(e.target.value)}>
+            {(languages.data ?? [{ code: language, value: language }]).map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.value}
+              </option>
+            ))}
+          </SelectInput>
         )}
       </FormGroup>
       <FormGroup label="Min size (MB)">

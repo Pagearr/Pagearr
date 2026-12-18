@@ -72,7 +72,7 @@ export function BooksLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
         {shown?.map((b) => (
           <Link key={b.id} to={`${route}/${b.id}`} className={styles.poster}>
             <BookCover
-              src={bookCoverUrl(mediaType, b.id)}
+              src={bookCoverUrl(mediaType, b.id, b.added)}
               title={b.title}
               size={170}
               mediaType={mediaType}

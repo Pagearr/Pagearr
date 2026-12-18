@@ -17,6 +17,7 @@ import { MediaManagementPage } from '../features/settings/MediaManagementPage'
 import { BackupPage, LogsPage, TasksPage } from '../features/system/SystemPages'
 import { GeneralSettingsPage, SettingsIndexPage } from '../features/settings/SettingsPages'
 import { settingsSections } from '../features/settings/settingsSections'
+import { UiSettingsPage } from '../features/settings/UiSettingsPage'
 import { StatusPage } from '../features/system/StatusPage'
 import { AppShell } from './AppShell'
 
@@ -75,6 +76,7 @@ export function App() {
             </>
           }
         />
+        <Route path="settings/ui" element={<UiSettingsPage />} />
         <Route path="settings/connect" element={<ProviderSettingsPage kind="notification" />} />
         {settingsSections
           .filter((s) => !s.ready)

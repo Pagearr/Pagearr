@@ -109,6 +109,14 @@
   font-weight: 600;
 }
 
+.good {
+  background: color-mix(in srgb, var(--success, #27c24c) 25%, transparent);
+}
+
+.bad {
+  background: color-mix(in srgb, var(--danger, #f05050) 25%, transparent);
+}
+
 .formatRow {
   display: flex;
   align-items: center;

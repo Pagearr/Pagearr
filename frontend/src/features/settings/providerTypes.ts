@@ -77,6 +77,24 @@ export type QualityProfile = {
   upgradeAllowed: boolean
   minSizeMb: number | null
   maxSizeMb: number | null
+  /** "any" or an ISO 639-1 code. */
+  language: string
 }
 
 export type QualityProfileInput = Omit<QualityProfile, 'id'>
+
+export type Language = { code: string; value: string }
+
+export type ReleaseProfile = {
+  id: number
+  name: string
+  enabled: boolean
+  /** Comma-separated terms; /like this/ is a regex. */
+  required: string
+  ignored: string
+  mediaType: MediaKind | null
+  /** 0 = all indexers. */
+  indexerId: number
+}
+
+export type ReleaseProfileInput = Omit<ReleaseProfile, 'id'>

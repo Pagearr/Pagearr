@@ -17,9 +17,9 @@ type MediaManagement = { minimumFreeSpaceMb: number }
 type FileSystem = { parent: string | null; directories: { name: string; path: string }[] }
 
 const mediaLabels: Record<MediaType, string> = {
+  book: 'Books',
+  audiobook: 'Audiobooks',
   podcast: 'Podcasts',
-  book: 'Books (coming)',
-  audiobook: 'Audiobooks (coming)',
 }
 
 export function MediaManagementPage() {
@@ -37,7 +37,7 @@ export function MediaManagementPage() {
       <Section legend="Root Folders">
         <p className={styles.intro}>
           Folders where Pagearr stores your library. In Docker, use the path inside the container
-          (for example <code>/podcasts</code>), not the path on the host.
+          (for example <code>/books</code>), not the path on the host.
         </p>
         {remove.error && <Alert kind="danger">{remove.error.message}</Alert>}
         <Table columns={['Path', 'Media', 'Free Space', 'Total Space', '']}>
@@ -124,7 +124,7 @@ function FileManagementSection() {
 
 function AddRootFolderModal({ onClose }: { onClose: () => void }) {
   const [path, setPath] = useState('')
-  const [mediaType, setMediaType] = useState<MediaType>('podcast')
+  const [mediaType, setMediaType] = useState<MediaType>('book')
   const client = useQueryClient()
   const listing = useQuery({
     queryKey: ['filesystem', path],
@@ -165,7 +165,11 @@ function AddRootFolderModal({ onClose }: { onClose: () => void }) {
             value={mediaType}
             onChange={(e) => setMediaType(e.target.value as MediaType)}
           >
-            <option value="podcast">Podcasts</option>
+            {(Object.keys(mediaLabels) as MediaType[]).map((type) => (
+              <option key={type} value={type}>
+                {mediaLabels[type]}
+              </option>
+            ))}
           </SelectInput>
         )}
       </FormGroup>
@@ -174,7 +178,7 @@ function AddRootFolderModal({ onClose }: { onClose: () => void }) {
           <TextInput
             id={id}
             value={path}
-            placeholder="/podcasts"
+            placeholder={`/${mediaType === 'book' ? 'books' : mediaType === 'audiobook' ? 'audiobooks' : 'podcasts'}`}
             onChange={(e) => setPath(e.target.value)}
           />
         )}

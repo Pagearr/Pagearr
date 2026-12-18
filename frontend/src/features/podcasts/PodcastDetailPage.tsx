@@ -82,7 +82,7 @@ export function PodcastDetailPage() {
       }
     >
       <div className={styles.header}>
-        <Cover src={coverUrl(p.id)} title={p.title} size={220} />
+        <Cover src={coverUrl(p.id, p.added)} title={p.title} size={220} />
         <div className={styles.headerText}>
           <h1>{p.title}</h1>
           {p.author && <div className={styles.muted}>{p.author}</div>}

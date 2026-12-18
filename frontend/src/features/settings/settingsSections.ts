@@ -36,5 +36,5 @@ export const settingsSections = [
     ready: true,
   },
   { to: 'general', title: 'General', text: 'Security, API key and host settings.', ready: true },
-  { to: 'ui', title: 'UI', text: 'Theme, dates and display preferences.', ready: false },
+  { to: 'ui', title: 'UI', text: 'Theme, dates and display preferences.', ready: true },
 ]

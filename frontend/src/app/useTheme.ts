@@ -17,5 +17,5 @@ export function useTheme() {
     localStorage.setItem(storageKey, theme)
   }, [theme])
 
-  return { theme, toggle: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) }
+  return { theme, setTheme, toggle: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) }
 }

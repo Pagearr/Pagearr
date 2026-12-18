@@ -51,7 +51,7 @@ export function PodcastsPage() {
       <div className={styles.grid}>
         {podcasts.data?.map((p) => (
           <Link key={p.id} to={`/podcasts/${p.id}`} className={styles.poster}>
-            <Cover src={coverUrl(p.id)} title={p.title} size={170} />
+            <Cover src={coverUrl(p.id, p.added)} title={p.title} size={170} />
             <div
               className={styles.posterBar}
               data-state={p.lastRefreshError ? 'error' : p.monitored ? 'ok' : 'off'}

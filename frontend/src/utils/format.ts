@@ -1,3 +1,5 @@
+import { loadUiPrefs } from './uiPrefs'
+
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes == null) return '-'
   const units = ['B', 'KB', 'MB', 'GB', 'TB']
@@ -10,12 +12,37 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`
 }
 
+const pad = (n: number) => String(n).padStart(2, '0')
+
 export function formatDate(value: string | null | undefined): string {
-  return value ? new Date(value).toLocaleDateString() : '-'
+  if (!value) return '-'
+  const d = new Date(value)
+  const [day, month, year] = [pad(d.getDate()), pad(d.getMonth() + 1), d.getFullYear()]
+  switch (loadUiPrefs().shortDate) {
+    case 'DD/MM/YYYY':
+      return `${day}/${month}/${year}`
+    case 'MM/DD/YYYY':
+      return `${month}/${day}/${year}`
+    case 'YYYY-MM-DD':
+      return `${year}-${month}-${day}`
+    default:
+      return d.toLocaleDateString()
+  }
+}
+
+export function formatTime(value: string): string {
+  const d = new Date(value)
+  const format = loadUiPrefs().timeFormat
+  if (format === 'locale') return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString(format === '24' ? 'en-GB' : 'en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: format === '12',
+  })
 }
 
 export function formatDateTime(value: string | null | undefined): string {
-  return value ? new Date(value).toLocaleString() : '-'
+  return value ? `${formatDate(value)}, ${formatTime(value)}` : '-'
 }
 
 export function formatDuration(seconds: number | null | undefined): string {

@@ -28,4 +28,5 @@ export const useEpisodes = (id: number, podcast?: Podcast) =>
 export const useRootFolders = () =>
   useQuery({ queryKey: ['rootfolders'], queryFn: () => api<RootFolder[]>('/rootfolder') })
 
-export const coverUrl = (id: number) => `/api/v1/mediacover/podcast/${id}`
+export const coverUrl = (id: number, version: string) =>
+  `/api/v1/mediacover/podcast/${id}?v=${encodeURIComponent(version)}`

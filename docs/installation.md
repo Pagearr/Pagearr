@@ -68,9 +68,15 @@ docker run -d --name pagearr \
 
 ## Unraid
 
-Easiest: in the Docker tab, under **Template repositories**, add
-`https://github.com/Pagearr/unraid-templates` and save. Then **Add Container**, pick **Pagearr** in the
-template list and adjust the paths. The template already sets `--user 99:100`.
+Easiest: open the Unraid terminal (the `>_` icon top right) and run
+
+```sh
+wget -O /boot/config/plugins/dockerMan/templates-user/my-Pagearr.xml \
+  https://raw.githubusercontent.com/Pagearr/unraid-templates/main/templates/pagearr.xml
+```
+
+Then in the Docker tab click **Add Container**, pick **Pagearr** under **Template** and adjust the
+paths. The template already sets `--user 99:100`.
 
 Or fill in **Add Container** by hand with these values:
 

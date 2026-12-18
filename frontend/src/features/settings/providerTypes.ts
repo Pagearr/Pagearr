@@ -1,0 +1,53 @@
+export type ProviderKind = 'indexer' | 'downloadclient' | 'notification' | 'metadata'
+
+export type FieldSchema = {
+  order: number
+  name: string
+  label: string
+  type: 'textbox' | 'password' | 'number' | 'checkbox' | 'select' | 'url'
+  value: unknown
+  helpText: string | null
+  advanced: boolean
+  required: boolean
+  selectOptions: { value: string | number; label: string }[] | null
+  placeholder: string | null
+}
+
+export type ProviderResource = {
+  id: number
+  name: string
+  implementation: string
+  implementationName: string
+  infoLink: string | null
+  enabled: boolean
+  priority: number
+  lastError: string | null
+  disabledUntil: string | null
+  fields: FieldSchema[]
+}
+
+export type ProviderInput = {
+  name: string
+  implementation: string
+  enabled: boolean
+  priority: number
+  fields: Record<string, unknown>
+}
+
+export type TestResult = { isValid: boolean; message: string | null }
+
+export type MediaKind = 'book' | 'audiobook'
+
+export type QualityProfile = {
+  id: number
+  name: string
+  mediaType: MediaKind
+  /** Comma-separated, most preferred first. */
+  formats: string
+  cutoff: string
+  upgradeAllowed: boolean
+  minSizeMb: number | null
+  maxSizeMb: number | null
+}
+
+export type QualityProfileInput = Omit<QualityProfile, 'id'>

@@ -14,11 +14,14 @@ services:
     volumes:
       - ./config:/config
       # Library folders. Add them in Pagearr under Settings > Media Management
-      # as root folders using the container path (here /podcasts).
+      # as root folders using the container path (/podcasts, /books, /audiobooks).
       - /data/media/podcasts:/podcasts
-      # Books and audiobooks are coming:
-      # - /data/media/books:/books
-      # - /data/media/audiobooks:/audiobooks
+      - /data/media/books:/books
+      - /data/media/audiobooks:/audiobooks
+      # The download client's download folder, at the SAME path the client uses,
+      # so Pagearr can import finished downloads. For hardlinks instead of copies,
+      # mount one parent folder (e.g. /data:/data) in both containers instead.
+      - /data/downloads:/downloads
     ports:
       - "8585:8585"
     restart: unless-stopped

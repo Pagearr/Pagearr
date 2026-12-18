@@ -3,12 +3,13 @@ import { NotBuilt } from '../components/NotBuilt'
 import { AuthPage } from '../features/auth/AuthPage'
 import { useAuthStatus } from '../features/auth/useAuth'
 import { HistoryPage, QueuePage } from '../features/activity/ActivityPages'
-import {
-  AudiobooksPage,
-  BlocklistPage,
-  BooksPage,
-  CalendarPage,
-} from '../features/media/MediaPages'
+import { CalendarPage } from '../features/media/MediaPages'
+import { BlocklistPage, RemotePathMappings } from '../features/activity/BookActivity'
+import { AddBookPage } from '../features/books/AddBookPage'
+import { BookDetailPage } from '../features/books/BookDetailPage'
+import { BooksLibraryPage } from '../features/books/BooksLibraryPage'
+import { ProfilesPage } from '../features/settings/ProfilesPage'
+import { ProviderSettingsPage } from '../features/settings/ProviderSettingsPage'
 import { AddPodcastPage } from '../features/podcasts/AddPodcastPage'
 import { PodcastDetailPage } from '../features/podcasts/PodcastDetailPage'
 import { PodcastsPage } from '../features/podcasts/PodcastsPage'
@@ -46,8 +47,12 @@ export function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/podcasts" replace />} />
-        <Route path="books" element={<BooksPage />} />
-        <Route path="audiobooks" element={<AudiobooksPage />} />
+        <Route path="books" element={<BooksLibraryPage mediaType="book" />} />
+        <Route path="books/add" element={<AddBookPage mediaType="book" />} />
+        <Route path="books/:id" element={<BookDetailPage />} />
+        <Route path="audiobooks" element={<BooksLibraryPage mediaType="audiobook" />} />
+        <Route path="audiobooks/add" element={<AddBookPage mediaType="audiobook" />} />
+        <Route path="audiobooks/:id" element={<BookDetailPage />} />
         <Route path="podcasts" element={<PodcastsPage />} />
         <Route path="podcasts/add" element={<AddPodcastPage />} />
         <Route path="podcasts/:id" element={<PodcastDetailPage />} />
@@ -58,6 +63,19 @@ export function App() {
         <Route path="settings" element={<SettingsIndexPage />} />
         <Route path="settings/general" element={<GeneralSettingsPage />} />
         <Route path="settings/mediamanagement" element={<MediaManagementPage />} />
+        <Route path="settings/profiles" element={<ProfilesPage />} />
+        <Route path="settings/metadata" element={<ProviderSettingsPage kind="metadata" />} />
+        <Route path="settings/indexers" element={<ProviderSettingsPage kind="indexer" />} />
+        <Route
+          path="settings/downloadclients"
+          element={
+            <>
+              <ProviderSettingsPage kind="downloadclient" />
+              <RemotePathMappings />
+            </>
+          }
+        />
+        <Route path="settings/connect" element={<ProviderSettingsPage kind="notification" />} />
         {settingsSections
           .filter((s) => !s.ready)
           .map((s) => (

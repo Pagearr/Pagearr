@@ -1,3 +1,4 @@
+import { BookQueueTable } from '../books/BookQueueTable'
 import { useQuery } from '@tanstack/react-query'
 import { History as HistoryIcon, ListOrdered } from 'lucide-react'
 import { useState } from 'react'
@@ -20,9 +21,12 @@ export function QueuePage() {
 
   return (
     <Page title="Queue">
+      <h2>Books and audiobooks</h2>
+      <BookQueueTable />
+      <h2 style={{ marginTop: 32 }}>Podcasts</h2>
       {queue.error && <Alert kind="danger">{queue.error.message}</Alert>}
       {queue.data?.length === 0 && (
-        <EmptyState icon={<ListOrdered size={28} />} title="Queue is empty">
+        <EmptyState icon={<ListOrdered size={28} />} title="No podcast downloads">
           <p>Monitored episodes that are waiting or downloading show here.</p>
         </EmptyState>
       )}

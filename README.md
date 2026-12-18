@@ -6,16 +6,27 @@ Self-hosted manager and automation for **books, audiobooks and podcasts**, in on
 Inspired by [Sonarr](https://github.com/Sonarr/Sonarr) and [Radarr](https://github.com/Radarr/Radarr),
 and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlarr) in the Arr ecosystem.
 
-> **Status: early development.** Podcasts are usable today: search by name or paste an RSS URL,
-> feeds refresh hourly and new episodes download automatically. Books and audiobooks are coming.
+> **Status: early development.** Podcasts, books and audiobooks work end to end: search Open
+> Library or a podcast directory, add to the library, search Prowlarr/Torznab/Newznab indexers,
+> send releases to qBittorrent or SABnzbd, and import finished downloads into your root folders.
+> Expect rough edges and breaking changes until the first release.
 > Expect rough edges and keep a backup.
+
+## Features
+
+- Books, audiobooks and podcasts as sections of one app, with one database, API and container
+- Podcasts: RSS feeds, automatic episode downloads, retention
+- Books and audiobooks: Open Library metadata, quality profiles with format preferences and
+  upgrades, manual and automatic search with rejection reasons, blocklist
+- Indexers: Prowlarr, Torznab, Newznab. Download clients: qBittorrent, SABnzbd
+- Import with hardlinks when possible, remote path mappings, health checks
+- Notifications: Discord, Telegram, webhook
+- Arr-style settings, REST API with API key and OpenAPI document, backups
 
 ## Planned
 
-- Books, audiobooks and podcasts as sections of one app, with one database, API and container
-- Pluggable metadata providers (Open Library, Hardcover, Google Books, Audnexus, Podcast Index, RSS)
-- Prowlarr, Newznab/Torznab indexers and download clients (qBittorrent, SABnzbd, more later)
-- Root folders, quality profiles, renaming, library import and an Arr-style settings experience
+- More metadata providers (Hardcover, Google Books, Audnexus, Podcast Index)
+- Importing existing libraries, renaming options, author and series monitoring, calendar
 
 ## Development
 
@@ -59,6 +70,9 @@ services:
     volumes:
       - ./config:/config
       - /data/media/podcasts:/podcasts
+      - /data/media/books:/books
+      - /data/media/audiobooks:/audiobooks
+      - /data/downloads:/downloads   # same path as in your download client
     ports:
       - "8585:8585"
     restart: unless-stopped
@@ -68,7 +82,7 @@ services:
 Or with `docker run`:
 
 ```sh
-docker run -d --name pagearr --user 1000:1000 -e TZ=Europe/Oslo -p 8585:8585 -v "$(pwd)/config:/config" -v /data/media/podcasts:/podcasts --restart unless-stopped --stop-timeout 30 registry.revdal.no/pagearr/pagearr:develop
+docker run -d --name pagearr --user 1000:1000 -e TZ=Europe/Oslo -p 8585:8585 -v "$(pwd)/config:/config" -v /data/media/podcasts:/podcasts -v /data/media/books:/books -v /data/media/audiobooks:/audiobooks -v /data/downloads:/downloads --restart unless-stopped --stop-timeout 30 registry.revdal.no/pagearr/pagearr:develop
 ```
 
 Then open `http://<host>:8585`. Full guide (Unraid, permissions, PostgreSQL, upgrading, backup):

@@ -1,0 +1,120 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-3);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 90px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card:hover {
+  border-color: var(--accent);
+}
+
+.add {
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border);
+  background: none;
+  color: var(--text-muted);
+}
+
+.name {
+  color: var(--heading);
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.warn {
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.enabled {
+  color: var(--success);
+}
+
+.heading {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--heading);
+  font-size: var(--text-lg);
+}
+
+.link {
+  margin-left: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.pickRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.pickRow button {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pickRow button:hover {
+  color: var(--accent);
+}
+
+.footerSpacer {
+  margin-right: auto;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.tag {
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--button-hover-bg);
+  font-size: var(--text-xs);
+}
+
+.cutoff {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.formatRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.formatRow > label {
+  flex: 1;
+}

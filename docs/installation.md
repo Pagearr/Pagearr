@@ -36,6 +36,9 @@ services:
     volumes:
       - ./config:/config
       - /data/media/podcasts:/podcasts
+      - /data/media/books:/books
+      - /data/media/audiobooks:/audiobooks
+      - /data/downloads:/downloads   # same path as in your download client
     ports:
       - "8585:8585"
     restart: unless-stopped
@@ -57,6 +60,9 @@ docker run -d --name pagearr \
   -p 8585:8585 \
   -v "$(pwd)/config:/config" \
   -v /data/media/podcasts:/podcasts \
+  -v /data/media/books:/books \
+  -v /data/media/audiobooks:/audiobooks \
+  -v /data/downloads:/downloads \
   --restart unless-stopped \
   --stop-timeout 30 \
   registry.revdal.no/pagearr/pagearr:develop
@@ -72,6 +78,8 @@ For now, use the Docker tab and **Add Container** with these values:
 | Port | host `8585` to container `8585` |
 | Path | `/config` to `/mnt/user/appdata/pagearr` |
 | Path | `/podcasts` to your podcast share, e.g. `/mnt/user/media/podcasts` |
+| Path | `/books` and `/audiobooks` to your book shares |
+| Path | `/downloads` to your download client's download folder (same container path as in the client) |
 | Variable | `TZ` = your time zone |
 | Extra parameters | `--user 99:100` (Unraid's `nobody:users`) |
 
@@ -87,15 +95,32 @@ the libraries, and `user` set to the UID:GID of the account that owns them.
 
 1. Open `http://<host>:8585`.
 2. Create the login account when asked.
-3. Add a root folder under **Settings > Media Management**, using the container path
-   (e.g. `/podcasts`).
-4. Add a podcast: search by name (Apple's podcast directory) or paste an RSS URL.
+3. Add root folders under **Settings > Media Management**, using the container paths
+   (`/podcasts`, `/books`, `/audiobooks`).
+4. Podcasts: **Podcasts > Add New**, search by name (Apple's podcast directory) or paste an RSS URL.
+5. Books and audiobooks: add an indexer under **Settings > Indexers** (Prowlarr is easiest: URL
+   like `http://prowlarr:9696` and its API key) and a download client under
+   **Settings > Download Clients** (qBittorrent or SABnzbd), press **Test** on both, then
+   **Books > Add New**. Pagearr searches every 6 hours, or press **Search** on a book.
 
 The API key is under **Settings > General** and is sent in the `X-Api-Key` header.
 
-What works today: podcasts (feeds refreshed hourly, new episodes downloaded automatically into
-the root folder, retention keeps the newest N episodes), login and API key, and system status,
-tasks, logs and backup. Books and audiobooks are coming.
+What works today: podcasts (feeds refreshed hourly, new episodes downloaded automatically,
+retention), books and audiobooks (Open Library metadata, search, download, import and upgrades
+by format), notifications, login and API key, and system status, tasks, logs and backup.
+
+## Importing downloads
+
+When a download finishes, Pagearr reads it from the path the download client reports. That path
+must exist inside the Pagearr container:
+
+- Easiest: mount the download folder at the **same** container path in both containers
+  (e.g. `/downloads`).
+- Different paths: add a **Remote Path Mapping** under **Settings > Download Clients**
+  (host as in the client settings, the client's path, and the same folder as Pagearr sees it).
+- Pagearr hardlinks the file into the library when downloads and library are on the same
+  filesystem and the same mount, otherwise it copies. Torrents keep seeding either way.
+- If an import fails, **Queue** shows the reason and **System > Status** shows a warning.
 
 ## Folders and permissions
 

@@ -1,0 +1,209 @@
+using System.Net.Http.Headers;
+using Microsoft.Extensions.DependencyInjection;
+using Pagearr.Common;
+
+namespace Pagearr.Core.Providers;
+
+// ----- HTTP -----
+
+/// <summary>
+/// HTTP for integrations the admin configured (Prowlarr, qBittorrent, SABnzbd ...). These often run on
+/// localhost or the LAN, so unlike <see cref="Http.ExternalHttp"/> loopback is allowed. Redirects are not
+/// followed automatically; 60 s timeout per request.
+/// </summary>
+public static class ProviderHttp
+{
+    public const string ClientName = "providers";
+
+    public static void Register(IServiceCollection services) =>
+        services.AddHttpClient(ClientName, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(60);
+                client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Pagearr", BuildInfo.Version.Split('+')[0]));
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                UseCookies = false,
+            });
+}
+
+// ----- Indexers -----
+
+public enum DownloadProtocol
+{
+    Usenet = 1,
+    Torrent = 2,
+}
+
+public sealed record ReleaseInfo
+{
+    public required string Guid { get; init; }
+
+    public required string Title { get; init; }
+
+    /// <summary>http(s) URL of the .torrent/.nzb, or a magnet: link.</summary>
+    public required string DownloadUrl { get; init; }
+
+    public string? InfoUrl { get; init; }
+
+    public long Size { get; init; }
+
+    public DateTime? PublishDate { get; init; }
+
+    public required DownloadProtocol Protocol { get; init; }
+
+    public int? Seeders { get; init; }
+
+    public int? Peers { get; init; }
+
+    public IReadOnlyList<int> Categories { get; init; } = [];
+
+    /// <summary>Indexer name as shown to the user (for Prowlarr: the underlying indexer).</summary>
+    public string Indexer { get; init; } = string.Empty;
+
+    /// <summary>Id of the Pagearr indexer definition that returned the release.</summary>
+    public int IndexerId { get; init; }
+}
+
+/// <param name="Query">Free-text query, normally "Author Title".</param>
+public sealed record SearchCriteria(string Query, string? Author, string? Title, MediaType MediaType);
+
+/// <summary>Newznab/Torznab category numbers used for books.</summary>
+public static class BookCategories
+{
+    public const int Books = 7000;
+    public const int Ebook = 7020;
+    public const int Comics = 7030;
+    public const int Audiobook = 3030;
+
+    public static int[] For(MediaType mediaType) => mediaType == MediaType.Audiobook ? [Audiobook] : [Books, Ebook];
+}
+
+public interface IIndexer : IProvider
+{
+    Task<IReadOnlyList<ReleaseInfo>> SearchAsync(IProviderSettings settings, SearchCriteria criteria, CancellationToken cancellationToken);
+}
+
+// ----- Download clients -----
+
+public enum DownloadItemStatus
+{
+    Queued,
+    Paused,
+    Downloading,
+    Completed,
+    Failed,
+    Warning,
+}
+
+/// <param name="DownloadId">qBittorrent: lower-case info hash. SABnzbd: nzo_id.</param>
+/// <param name="OutputPath">Path as the download client sees it (remote path mappings are applied by Pagearr).</param>
+public sealed record DownloadClientItem(
+    string DownloadId,
+    string Title,
+    string? Category,
+    long TotalSize,
+    long RemainingSize,
+    DownloadItemStatus Status,
+    string? OutputPath,
+    string? Message);
+
+public interface IDownloadClient : IProvider
+{
+    DownloadProtocol Protocol { get; }
+
+    /// <summary>
+    /// Sends a release. <paramref name="file"/> is the .torrent/.nzb content fetched by Pagearr, or null for magnet links.
+    /// Returns the client's download id.
+    /// </summary>
+    Task<string> AddAsync(IProviderSettings settings, ReleaseInfo release, byte[]? file, CancellationToken cancellationToken);
+
+    /// <summary>Items in Pagearr's category only.</summary>
+    Task<IReadOnlyList<DownloadClientItem>> GetItemsAsync(IProviderSettings settings, CancellationToken cancellationToken);
+
+    Task RemoveAsync(IProviderSettings settings, string downloadId, bool deleteData, CancellationToken cancellationToken);
+}
+
+/// <summary>Shared by download client settings: the category Pagearr uses and tracks.</summary>
+public interface IDownloadClientSettings : IProviderSettings
+{
+    string Category { get; }
+
+    bool RemoveCompletedDownloads { get; }
+}
+
+// ----- Notifications -----
+
+public enum NotificationEvent
+{
+    Grab,
+    Import,
+    DownloadFailed,
+    HealthIssue,
+    Added,
+}
+
+public sealed record NotificationMessage(NotificationEvent Event, string Title, string Body);
+
+public interface INotification : IProvider
+{
+    Task SendAsync(IProviderSettings settings, NotificationMessage message, CancellationToken cancellationToken);
+}
+
+/// <summary>Event switches shared by all notification settings (as in Sonarr's Connect).</summary>
+public abstract class NotificationSettingsBase : IProviderSettings
+{
+    [Field(100, "On Grab", Type = FieldType.Checkbox, HelpText = "A release was sent to a download client.")]
+    public bool OnGrab { get; set; } = true;
+
+    [Field(101, "On Import", Type = FieldType.Checkbox, HelpText = "A book, audiobook or episode was imported.")]
+    public bool OnImport { get; set; } = true;
+
+    [Field(102, "On Download Failure", Type = FieldType.Checkbox)]
+    public bool OnDownloadFailed { get; set; } = true;
+
+    [Field(103, "On Health Issue", Type = FieldType.Checkbox)]
+    public bool OnHealthIssue { get; set; }
+
+    [Field(104, "On Added", Type = FieldType.Checkbox, HelpText = "Something new was added to the library.")]
+    public bool OnAdded { get; set; }
+
+    public bool Wants(NotificationEvent e) => e switch
+    {
+        NotificationEvent.Grab => OnGrab,
+        NotificationEvent.Import => OnImport,
+        NotificationEvent.DownloadFailed => OnDownloadFailed,
+        NotificationEvent.HealthIssue => OnHealthIssue,
+        NotificationEvent.Added => OnAdded,
+        _ => false,
+    };
+
+    public virtual IEnumerable<(string Field, string Message)> Validate() => [];
+}
+
+// ----- Metadata -----
+
+public sealed record AuthorMetadata(string ForeignId, string Name);
+
+/// <param name="ForeignId">Provider-prefixed id, e.g. "openlibrary:OL45804W".</param>
+public sealed record BookMetadata(
+    string ForeignId,
+    string Title,
+    IReadOnlyList<AuthorMetadata> Authors,
+    int? Year,
+    IReadOnlyList<string> Isbns,
+    string? Description,
+    string? CoverUrl,
+    string? Language,
+    string? Series,
+    string Source);
+
+public interface IMetadataProvider : IProvider
+{
+    Task<IReadOnlyList<BookMetadata>> SearchAsync(IProviderSettings settings, string term, MediaType mediaType, CancellationToken cancellationToken);
+
+    /// <summary>Full details for an id this provider returned; null when unknown.</summary>
+    Task<BookMetadata?> GetAsync(IProviderSettings settings, string foreignId, CancellationToken cancellationToken);
+}

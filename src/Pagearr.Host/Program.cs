@@ -1,6 +1,7 @@
 using Pagearr.Common;
 using Pagearr.Core.Authentication;
 using Pagearr.Core.Backup;
+using Pagearr.Core.Books;
 using Pagearr.Core.Configuration;
 using Pagearr.Core.Datastore;
 using Pagearr.Core.Health;
@@ -10,6 +11,7 @@ using Pagearr.Core.Http;
 using Pagearr.Core.Jobs;
 using Pagearr.Core.MediaCovers;
 using Pagearr.Core.Podcasts;
+using Pagearr.Core.Providers;
 using Pagearr.Core.RootFolders;
 using Pagearr.Host;
 using Pagearr.Host.Api.V1;
@@ -51,6 +53,20 @@ builder.Services.AddSingleton<PodcastSearchService>();
 builder.Services.AddSingleton<EpisodeDownloader>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<HealthService>();
+ProviderHttp.Register(builder.Services);
+foreach (var type in typeof(IProvider).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IProvider).IsAssignableFrom(t)))
+{
+    builder.Services.AddSingleton(typeof(IProvider), type);
+}
+
+builder.Services.AddSingleton<ProviderService>();
+builder.Services.AddSingleton<MetadataService>();
+builder.Services.AddSingleton<NotificationService>();
+builder.Services.AddSingleton<BookService>();
+builder.Services.AddSingleton<ReleaseService>();
+builder.Services.AddSingleton<DownloadTracker>();
+builder.Services.AddSingleton<IPagearrTask, BookSearchTask>();
+builder.Services.AddSingleton<IPagearrTask, CheckDownloadsTask>();
 builder.Services.AddSingleton<IPagearrTask, RefreshPodcastsTask>();
 builder.Services.AddSingleton<IPagearrTask, DownloadEpisodesTask>();
 builder.Services.AddSingleton<IPagearrTask, BackupTask>();
@@ -79,6 +95,8 @@ api.MapAuthEndpoints();
 api.MapSystemEndpoints();
 api.MapLibraryEndpoints();
 api.MapActivityEndpoints();
+api.MapProviderEndpoints();
+api.MapBookEndpoints();
 api.MapFallback(() => Results.NotFound());
 
 app.MapFallbackToFile("index.html");

@@ -1,0 +1,178 @@
+using Pagearr.Common;
+using Pagearr.Core.Books;
+using Pagearr.Core.Jobs;
+using Pagearr.Core.Providers;
+
+namespace Pagearr.Host.Api.V1;
+
+/// <summary>
+/// /indexer, /downloadclient, /notification and /metadata share one shape, like Sonarr's ProviderControllerBase:
+/// list, schema (one template per implementation), create, update, delete and test.
+/// </summary>
+internal static class ProviderEndpoints
+{
+    public sealed record ProviderResource(
+        int Id,
+        string Name,
+        string Implementation,
+        string ImplementationName,
+        string? InfoLink,
+        bool Enabled,
+        int Priority,
+        string? LastError,
+        DateTime? DisabledUntil,
+        IReadOnlyList<FieldSchema> Fields);
+
+    public sealed record TestResult(bool IsValid, string? Message);
+
+    public static void MapProviderEndpoints(this RouteGroupBuilder api)
+    {
+        Map(api, "/indexer", ProviderKind.Indexer);
+        Map(api, "/downloadclient", ProviderKind.DownloadClient);
+        Map(api, "/notification", ProviderKind.Notification);
+        Map(api, "/metadata", ProviderKind.Metadata);
+    }
+
+    private static void Map(RouteGroupBuilder api, string route, ProviderKind kind)
+    {
+        api.MapGet(route, (ProviderService providers) => providers.All(kind).Select(Resource));
+
+        api.MapGet(route + "/schema", (ProviderService providers) => providers.Implementations(kind).Select(p =>
+            new ProviderResource(0, p.DisplayName, p.Implementation, p.DisplayName, p.InfoLink, true, 25, null, null,
+                ProviderFields.Schema(providers.DefaultSettings(p), maskSecrets: false))));
+
+        api.MapGet(route + "/{id:int}", (int id, ProviderService providers) =>
+            providers.Get(kind, id) is { } d ? Results.Ok(Resource(d)) : Results.NotFound());
+
+        api.MapPost(route, (ProviderInput input, ProviderService providers) =>
+            Validated(() =>
+            {
+                var created = providers.Create(kind, input);
+                return Results.Created($"/api/v1{route}/{created.Id}", Resource(created));
+            }));
+
+        api.MapPut(route + "/{id:int}", (int id, ProviderInput input, ProviderService providers) =>
+            Validated(() => providers.Update(kind, id, input) is { } d ? Results.Ok(Resource(d)) : Results.NotFound()));
+
+        api.MapDelete(route + "/{id:int}", (int id, ProviderService providers) =>
+            providers.Delete(kind, id) ? Results.Ok() : Results.NotFound());
+
+        api.MapPost(route + "/test", async (ProviderInput input, int? id, ProviderService providers, CancellationToken ct) =>
+            await ValidatedAsync(async () =>
+            {
+                var error = await providers.TestAsync(kind, input, id, ct);
+                return Results.Ok(new TestResult(error is null, error));
+            }));
+    }
+
+    private static ProviderResource Resource(ProviderDefinition d) =>
+        new(d.Id, d.Name, d.Implementation, d.Provider.DisplayName, d.Provider.InfoLink, d.Enabled, d.Priority, d.LastError,
+            d.DisabledUntil > DateTime.UtcNow ? d.DisabledUntil : null, ProviderFields.Schema(d.Settings, maskSecrets: true));
+
+    private static IResult Validated(Func<IResult> action)
+    {
+        try
+        {
+            return action();
+        }
+        catch (ProviderValidationException e)
+        {
+            return Results.ValidationProblem(e.Errors.ToDictionary(x => x.Key, x => x.Value), detail: e.Message);
+        }
+    }
+
+    private static async Task<IResult> ValidatedAsync(Func<Task<IResult>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (ProviderValidationException e)
+        {
+            return Results.ValidationProblem(e.Errors.ToDictionary(x => x.Key, x => x.Value), detail: e.Message);
+        }
+    }
+}
+
+/// <summary>Books and audiobooks (same endpoints, filtered by mediaType) and quality profiles.</summary>
+internal static class BookEndpoints
+{
+    public static void MapBookEndpoints(this RouteGroupBuilder api)
+    {
+        api.MapGet("/book", (string? mediaType, BookService books) => books.All(ParseMediaType(mediaType)));
+
+        api.MapGet("/book/lookup", async (string? term, string? mediaType, MetadataService metadata, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(term))
+            {
+                return LibraryEndpoints.Validation("term", "Enter a title, author or ISBN.");
+            }
+
+            var (results, error) = await metadata.SearchAsync(term.Trim(), ParseMediaType(mediaType) ?? MediaType.Book, ct);
+            return error is not null && results.Count == 0 ? LibraryEndpoints.Validation("term", error) : Results.Ok(results);
+        });
+
+        api.MapPost("/book", async (AddBookRequest request, BookService books, CancellationToken ct) =>
+        {
+            var (book, error) = await books.AddAsync(request, ct);
+            return book is null ? LibraryEndpoints.Validation("book", error!) : Results.Created($"/api/v1/book/{book.Id}", book);
+        });
+
+        api.MapGet("/book/{id:int}", (int id, BookService books) => books.Get(id) is { } b ? Results.Ok(b) : Results.NotFound());
+
+        api.MapPut("/book/{id:int}", (int id, UpdateBookRequest request, BookService books) =>
+            books.Update(id, request) is { } b ? Results.Ok(b) : LibraryEndpoints.Validation("qualityProfileId", "Book or profile not found."));
+
+        api.MapDelete("/book/{id:int}", (int id, bool? deleteFiles, BookService books) =>
+            books.Delete(id, deleteFiles == true) ? Results.Ok() : Results.NotFound());
+
+        api.MapGet("/book/{id:int}/files", (int id, BookService books) => books.Files(id));
+
+        api.MapDelete("/bookfile/{id:int}", (int id, BookService books) => books.DeleteFile(id) ? Results.Ok() : Results.NotFound());
+
+        api.MapGet("/release", async (int bookId, BookService books, ReleaseService releases, CancellationToken ct) =>
+        {
+            if (books.Get(bookId) is not { } book)
+            {
+                return Results.NotFound();
+            }
+
+            var (decisions, errors) = await releases.SearchAsync(book, ct);
+            return Results.Ok(new { decisions, errors });
+        });
+
+        api.MapPost("/release", async (GrabRequest request, ReleaseService releases, TaskManager tasks, CancellationToken ct) =>
+        {
+            var error = await releases.GrabAsync(request, ct);
+            return error is null ? Results.Ok() : LibraryEndpoints.Validation("release", error);
+        });
+
+        api.MapGet("/queue/book", (DownloadTracker tracker) => tracker.Queue());
+
+        api.MapDelete("/queue/book/{id:int}", async (int id, bool? removeFromClient, bool? blocklist, DownloadTracker tracker, CancellationToken ct) =>
+            await tracker.RemoveAsync(id, removeFromClient != false, blocklist == true, ct) ? Results.Ok() : Results.NotFound());
+
+        api.MapGet("/qualityprofile", (BookService books) => books.Profiles());
+
+        api.MapGet("/qualityprofile/formats", () => BookService.KnownFormats.ToDictionary(k => k.Key.ToString().ToLowerInvariant(), k => k.Value));
+
+        api.MapPost("/qualityprofile", (QualityProfileInput input, BookService books) =>
+        {
+            var (profile, errors) = books.SaveProfile(null, input);
+            return profile is null ? Results.ValidationProblem(errors!) : Results.Created($"/api/v1/qualityprofile/{profile.Id}", profile);
+        });
+
+        api.MapPut("/qualityprofile/{id:int}", (int id, QualityProfileInput input, BookService books) =>
+        {
+            var (profile, errors) = books.SaveProfile(id, input);
+            return profile is null ? (errors is null ? Results.NotFound() : Results.ValidationProblem(errors)) : Results.Ok(profile);
+        });
+
+        api.MapDelete("/qualityprofile/{id:int}", (int id, BookService books) =>
+            books.DeleteProfile(id) is { } error ? LibraryEndpoints.Validation("qualityProfile", error) : Results.Ok());
+    }
+
+    // Query strings use the same lower-case names as JSON ("book", "audiobook").
+    private static MediaType? ParseMediaType(string? value) =>
+        Enum.TryParse<MediaType>(value, ignoreCase: true, out var type) ? type : null;
+}

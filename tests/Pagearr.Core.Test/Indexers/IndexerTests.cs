@@ -1,0 +1,160 @@
+using System.Net;
+using System.Text;
+using Pagearr.Common;
+using Pagearr.Core.Indexers;
+using Pagearr.Core.Providers;
+
+namespace Pagearr.Core.Test.Indexers;
+
+public class IndexerTests
+{
+    private const string TorznabFeed = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">
+          <channel>
+            <item>
+              <title>Dune (epub)</title>
+              <guid>g1</guid>
+              <comments>https://t.example/details/1</comments>
+              <pubDate>Tue, 10 Jun 2025 04:00:00 +0000</pubDate>
+              <size>1234</size>
+              <torznab:attr name="category" value="7000"/>
+              <torznab:attr name="category" value="7020"/>
+              <torznab:attr name="seeders" value="5"/>
+              <torznab:attr name="peers" value="8"/>
+              <torznab:attr name="magneturl" value="magnet:?xt=urn:btih:abc"/>
+            </item>
+          </channel>
+        </rss>
+        """;
+
+    private const string NewznabFeed = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+          <channel>
+            <item>
+              <title>Dune</title>
+              <guid>g2</guid>
+              <link>https://n.example/getnzb/2.nzb</link>
+              <enclosure url="https://n.example/getnzb/2.nzb" length="999" type="application/x-nzb"/>
+              <newznab:attr name="category" value="3030"/>
+            </item>
+          </channel>
+        </rss>
+        """;
+
+    private static readonly SearchCriteria Book = new("Frank Herbert Dune", null, null, MediaType.Book);
+
+    [Test]
+    public async Task Torznab_parses_seeders_magnet_size_and_categories()
+    {
+        var fake = new Fake(_ => Respond(TorznabFeed));
+        var releases = await new Torznab(fake).SearchAsync(new TorznabSettings { BaseUrl = "http://i:9117/", ApiKey = "k" }, Book, default);
+
+        Assert.That(releases, Has.Count.EqualTo(1));
+        var r = releases[0];
+        Assert.That(r.Title, Is.EqualTo("Dune (epub)"));
+        Assert.That(r.DownloadUrl, Is.EqualTo("magnet:?xt=urn:btih:abc"));
+        Assert.That(r.Size, Is.EqualTo(1234));
+        Assert.That(r.Seeders, Is.EqualTo(5));
+        Assert.That(r.Peers, Is.EqualTo(8));
+        Assert.That(r.Categories, Is.EqualTo(new[] { 7000, 7020 }));
+        Assert.That(r.Protocol, Is.EqualTo(DownloadProtocol.Torrent));
+        Assert.That(r.PublishDate, Is.Not.Null);
+        Assert.That(r.InfoUrl, Is.EqualTo("https://t.example/details/1"));
+        var url = fake.Requests[0].RequestUri!.AbsoluteUri;
+        Assert.That(url, Does.StartWith("http://i:9117/api?t=search&q=Frank%20Herbert%20Dune&cat=7000%2C7020"));
+        Assert.That(url, Does.Contain("apikey=k"));
+    }
+
+    [Test]
+    public async Task Newznab_parses_items_and_uses_audiobook_categories()
+    {
+        var fake = new Fake(_ => Respond(NewznabFeed));
+        var criteria = Book with { MediaType = MediaType.Audiobook };
+        var releases = await new Newznab(fake).SearchAsync(new NewznabSettings { BaseUrl = "http://n" }, criteria, default);
+
+        Assert.That(releases[0].DownloadUrl, Is.EqualTo("https://n.example/getnzb/2.nzb"));
+        Assert.That(releases[0].Size, Is.EqualTo(999));
+        Assert.That(releases[0].Categories, Is.EqualTo(new[] { 3030 }));
+        Assert.That(releases[0].Protocol, Is.EqualTo(DownloadProtocol.Usenet));
+        Assert.That(fake.Requests[0].RequestUri!.Query, Does.Contain("cat=3030"));
+    }
+
+    [Test]
+    public void Indexer_error_element_throws()
+    {
+        var fake = new Fake(_ => Respond("""<error code="100" description="Incorrect user credentials"/>"""));
+        var ex = Assert.ThrowsAsync<HttpRequestException>(() =>
+            new Newznab(fake).SearchAsync(new NewznabSettings { BaseUrl = "http://n" }, Book, default));
+        Assert.That(ex.Message, Is.EqualTo("Indexer error: Incorrect user credentials"));
+    }
+
+    [Test]
+    public async Task Newznab_test_returns_null_for_caps_and_message_for_error()
+    {
+        var ok = new Fake(_ => Respond("<caps><server/></caps>"));
+        Assert.That(await Test(new Newznab(ok), new NewznabSettings { BaseUrl = "http://n" }), Is.Null);
+        Assert.That(ok.Requests[0].RequestUri!.Query, Does.StartWith("?t=caps"));
+
+        var bad = new Fake(_ => Respond("""<error code="100" description="Bad key"/>"""));
+        Assert.That(await Test(new Newznab(bad), new NewznabSettings { BaseUrl = "http://n" }), Does.Contain("Bad key"));
+    }
+
+    [Test]
+    public async Task Prowlarr_parses_json_and_sends_api_key()
+    {
+        const string json = """
+            [
+              {"guid":"p1","title":"Dune","size":42,"publishDate":"2025-06-10T04:00:00Z","downloadUrl":null,"magnetUrl":"magnet:?xt=urn:btih:x",
+               "infoUrl":"https://i/1","indexer":"MyTracker","protocol":"torrent","seeders":3,"leechers":4,"categories":[{"id":7020}]},
+              {"guid":"p2","title":"No link","size":1}
+            ]
+            """;
+        var fake = new Fake(_ => Respond(json));
+        var releases = await new Prowlarr(fake).SearchAsync(new ProwlarrSettings { BaseUrl = "http://p:9696", ApiKey = "secret", IndexerIds = "1, 2" }, Book, default);
+
+        Assert.That(releases, Has.Count.EqualTo(1));
+        var r = releases[0];
+        Assert.That(r.DownloadUrl, Is.EqualTo("magnet:?xt=urn:btih:x"));
+        Assert.That(r.Indexer, Is.EqualTo("MyTracker"));
+        Assert.That(r.Peers, Is.EqualTo(7));
+        Assert.That(r.Categories, Is.EqualTo(new[] { 7020 }));
+        Assert.That(fake.Requests[0].Headers.GetValues("X-Api-Key"), Is.EqualTo(new[] { "secret" }));
+        var url = fake.Requests[0].RequestUri!.AbsoluteUri;
+        Assert.That(url, Does.Contain("categories=7000&categories=7020"));
+        Assert.That(url, Does.Contain("indexerIds=1&indexerIds=2"));
+    }
+
+    [Test]
+    public async Task Prowlarr_audiobook_category_and_test_messages()
+    {
+        var fake = new Fake(_ => Respond("[]"));
+        var settings = new ProwlarrSettings { BaseUrl = "http://p", ApiKey = "k" };
+        await new Prowlarr(fake).SearchAsync(settings, Book with { MediaType = MediaType.Audiobook }, default);
+        Assert.That(fake.Requests[0].RequestUri!.Query, Does.Contain("categories=3030").And.Not.Contain("7000"));
+
+        var denied = new Fake(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        Assert.That(await Test(new Prowlarr(denied), settings), Is.EqualTo("Prowlarr rejected the API key."));
+        var broken = new Fake(_ => new HttpResponseMessage(HttpStatusCode.BadGateway));
+        Assert.That(await Test(new Prowlarr(broken), settings), Does.Contain("502"));
+        Assert.That(await Test(new Prowlarr(new Fake(_ => Respond("{}"))), settings), Is.Null);
+    }
+
+    private static Task<string?> Test(IProvider p, IProviderSettings s) => p.TestAsync(s, default);
+
+    private static HttpResponseMessage Respond(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8) };
+
+    private sealed class Fake(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler, IHttpClientFactory
+    {
+        public List<HttpRequestMessage> Requests { get; } = [];
+
+        public HttpClient CreateClient(string name) => new(this);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Task.FromResult(respond(request));
+        }
+    }
+}

@@ -1,0 +1,457 @@
+using Dapper;
+using Microsoft.Extensions.Logging;
+using Pagearr.Common;
+using Pagearr.Core.Datastore;
+using Pagearr.Core.History;
+using Pagearr.Core.MediaCovers;
+using Pagearr.Core.Providers;
+using Pagearr.Core.RootFolders;
+
+namespace Pagearr.Core.Books;
+
+public sealed record Author
+{
+    public int Id { get; init; }
+
+    public string Name { get; init; } = string.Empty;
+
+    public string? ForeignId { get; init; }
+}
+
+public sealed record Book
+{
+    public int Id { get; init; }
+
+    public int AuthorId { get; init; }
+
+    public string AuthorName { get; init; } = string.Empty;
+
+    public MediaType MediaType { get; init; }
+
+    public string Title { get; init; } = string.Empty;
+
+    public string ForeignId { get; init; } = string.Empty;
+
+    public string? Isbn { get; init; }
+
+    public int? Year { get; init; }
+
+    public string? Description { get; init; }
+
+    public string? Language { get; init; }
+
+    public string? Series { get; init; }
+
+    public string Path { get; init; } = string.Empty;
+
+    public bool Monitored { get; init; }
+
+    public int QualityProfileId { get; init; }
+
+    public DateTime Added { get; init; }
+
+    public DateTime? LastSearch { get; init; }
+
+    public int FileCount { get; init; }
+
+    public long SizeOnDisk { get; init; }
+
+    /// <summary>Best format on disk (lower-case extension), null when missing.</summary>
+    public string? Format { get; init; }
+}
+
+public sealed record BookFile
+{
+    public int Id { get; init; }
+
+    public int BookId { get; init; }
+
+    public string Path { get; init; } = string.Empty;
+
+    public long Size { get; init; }
+
+    public string Format { get; init; } = string.Empty;
+
+    public DateTime DateAdded { get; init; }
+}
+
+public sealed record QualityProfile
+{
+    public int Id { get; init; }
+
+    public string Name { get; init; } = string.Empty;
+
+    public MediaType MediaType { get; init; }
+
+    /// <summary>Allowed formats, most preferred first, comma-separated (e.g. "epub,azw3,mobi,pdf").</summary>
+    public string Formats { get; init; } = string.Empty;
+
+    public string Cutoff { get; init; } = string.Empty;
+
+    public bool UpgradeAllowed { get; init; }
+
+    public int? MinSizeMb { get; init; }
+
+    public int? MaxSizeMb { get; init; }
+
+    public IReadOnlyList<string> FormatList => [.. Formats.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(f => f.ToLowerInvariant())];
+
+    /// <summary>0 is best; int.MaxValue when not allowed.</summary>
+    public int Rank(string? format) => format is not null && FormatList.ToList().IndexOf(format.ToLowerInvariant()) is >= 0 and var i ? i : int.MaxValue;
+}
+
+public sealed record AddBookRequest(string? ForeignId, MediaType MediaType, int RootFolderId, int QualityProfileId, bool Monitored, bool SearchNow);
+
+public sealed record UpdateBookRequest(bool Monitored, int QualityProfileId);
+
+public sealed record QualityProfileInput(string? Name, MediaType MediaType, string? Formats, string? Cutoff, bool UpgradeAllowed, int? MinSizeMb, int? MaxSizeMb);
+
+/// <summary>Books and audiobooks: one row per work and media type, so the same work can be both.</summary>
+public sealed class BookService(
+    DbConnectionFactory db,
+    MetadataService metadata,
+    RootFolderService rootFolders,
+    HistoryService history,
+    MediaCoverService covers,
+    NotificationService notifications,
+    ILogger<BookService> logger)
+{
+    public static readonly IReadOnlyDictionary<MediaType, string[]> KnownFormats = new Dictionary<MediaType, string[]>
+    {
+        [MediaType.Book] = ["epub", "azw3", "azw", "mobi", "pdf", "cbz", "cbr", "djvu", "fb2", "txt"],
+        [MediaType.Audiobook] = ["m4b", "mp3", "m4a", "aac", "flac", "ogg", "opus", "wma"],
+    };
+
+    private const string BookSelect = """
+        SELECT b.*, a."Name" AS "AuthorName",
+               (SELECT COUNT(*) FROM "BookFiles" f WHERE f."BookId" = b."Id") AS "FileCount",
+               (SELECT COALESCE(SUM(f."Size"), 0) FROM "BookFiles" f WHERE f."BookId" = b."Id") AS "SizeOnDisk"
+        FROM "Books" b JOIN "Authors" a ON a."Id" = b."AuthorId"
+        """;
+
+    public IReadOnlyList<Book> All(MediaType? mediaType = null)
+    {
+        using var connection = db.Open();
+        var books = connection.Query<Book>(BookSelect + (mediaType is null ? string.Empty : " WHERE b.\"MediaType\" = @mediaType") + " ORDER BY LOWER(a.\"Name\"), LOWER(b.\"Title\")",
+            new { mediaType = (int?)mediaType }).ToList();
+        var files = connection.Query<BookFile>("SELECT * FROM \"BookFiles\"").ToLookup(f => f.BookId);
+        var profiles = Profiles().ToDictionary(p => p.Id);
+        return [.. books.Select(b => WithFormat(b, files[b.Id], profiles.GetValueOrDefault(b.QualityProfileId)))];
+    }
+
+    public Book? Get(int id) => All().FirstOrDefault(b => b.Id == id);
+
+    public IReadOnlyList<BookFile> Files(int bookId)
+    {
+        using var connection = db.Open();
+        return [.. connection.Query<BookFile>("SELECT * FROM \"BookFiles\" WHERE \"BookId\" = @bookId ORDER BY \"Path\"", new { bookId })
+            .Select(f => f with { DateAdded = DateTime.SpecifyKind(f.DateAdded, DateTimeKind.Utc) })];
+    }
+
+    public async Task<(Book? Book, string? Error)> AddAsync(AddBookRequest request, CancellationToken cancellationToken)
+    {
+        if (request.MediaType is not (MediaType.Book or MediaType.Audiobook))
+        {
+            return (null, "Choose books or audiobooks.");
+        }
+
+        var profile = Profile(request.QualityProfileId);
+        if (profile is null || profile.MediaType != request.MediaType)
+        {
+            return (null, "Choose a profile for this media type.");
+        }
+
+        var root = rootFolders.Get(request.RootFolderId);
+        if (root is null || root.MediaType != request.MediaType)
+        {
+            return (null, $"Choose a root folder for {(request.MediaType == MediaType.Book ? "books" : "audiobooks")}. Add one under Settings > Media Management.");
+        }
+
+        if (!root.Accessible)
+        {
+            return (null, $"Root folder '{root.Path}' is not available.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.ForeignId))
+        {
+            return (null, "Choose a book from the search results.");
+        }
+
+        if (All(request.MediaType).FirstOrDefault(b => b.ForeignId == request.ForeignId) is { } existing)
+        {
+            return (null, $"'{existing.Title}' is already in your library.");
+        }
+
+        var (meta, metaError) = await metadata.GetAsync(request.ForeignId, cancellationToken);
+        if (meta is null)
+        {
+            return (null, metaError ?? "The book was not found at the metadata provider.");
+        }
+
+        var authorMeta = meta.Authors.FirstOrDefault() ?? new AuthorMetadata(string.Empty, "Unknown Author");
+        var folder = FileNames.Inside(root.Path, FileNames.Clean(authorMeta.Name, "Unknown Author"),
+            FileNames.Clean(meta.Year is { } y ? $"{meta.Title} ({y})" : meta.Title, "Untitled"));
+
+        int id;
+        using (var connection = db.Open())
+        using (var transaction = connection.BeginTransaction())
+        {
+            var authorId = FindOrCreateAuthor(connection, transaction, authorMeta);
+            id = connection.ExecuteScalar<int>(
+                """
+                INSERT INTO "Books" ("AuthorId", "MediaType", "Title", "ForeignId", "Isbn", "Year", "Description", "Language", "Series",
+                    "ImageUrl", "Path", "Monitored", "QualityProfileId", "Added")
+                VALUES (@authorId, @mediaType, @Title, @ForeignId, @isbn, @Year, @Description, @Language, @Series, @CoverUrl, @folder,
+                    @Monitored, @QualityProfileId, @now)
+                RETURNING "Id"
+                """,
+                new
+                {
+                    authorId,
+                    mediaType = (int)request.MediaType,
+                    meta.Title,
+                    meta.ForeignId,
+                    isbn = meta.Isbns.FirstOrDefault(),
+                    meta.Year,
+                    meta.Description,
+                    meta.Language,
+                    meta.Series,
+                    meta.CoverUrl,
+                    folder,
+                    request.Monitored,
+                    request.QualityProfileId,
+                    now = DateTime.UtcNow,
+                },
+                transaction);
+            transaction.Commit();
+        }
+
+        await covers.SaveAsync(request.MediaType, id, meta.CoverUrl, cancellationToken);
+        var label = $"{authorMeta.Name} - {meta.Title}";
+        history.Add(HistoryEventType.Added, request.MediaType, label, id);
+        notifications.Notify(NotificationEvent.Added, $"Added {(request.MediaType == MediaType.Book ? "book" : "audiobook")}", label);
+        logger.LogInformation("Added {MediaType} {Label}", request.MediaType, label);
+        return (Get(id), null);
+    }
+
+    public Book? Update(int id, UpdateBookRequest request)
+    {
+        var book = Get(id);
+        var profile = Profile(request.QualityProfileId);
+        if (book is null || profile is null || profile.MediaType != book.MediaType)
+        {
+            return null;
+        }
+
+        using var connection = db.Open();
+        connection.Execute("UPDATE \"Books\" SET \"Monitored\" = @Monitored, \"QualityProfileId\" = @QualityProfileId WHERE \"Id\" = @id",
+            new { id, request.Monitored, request.QualityProfileId });
+        return Get(id);
+    }
+
+    public bool Delete(int id, bool deleteFiles)
+    {
+        var book = Get(id);
+        if (book is null)
+        {
+            return false;
+        }
+
+        if (deleteFiles)
+        {
+            foreach (var file in Files(id))
+            {
+                TryDeleteFile(book, file.Path);
+            }
+
+            TryDeleteEmptyFolder(book.Path);
+        }
+
+        using (var connection = db.Open())
+        {
+            connection.Execute("DELETE FROM \"Books\" WHERE \"Id\" = @id", new { id });
+            connection.Execute("DELETE FROM \"Authors\" WHERE \"Id\" = @AuthorId AND NOT EXISTS (SELECT 1 FROM \"Books\" WHERE \"AuthorId\" = @AuthorId)", new { book.AuthorId });
+        }
+
+        covers.Delete(book.MediaType, id);
+        return true;
+    }
+
+    public bool DeleteFile(int fileId)
+    {
+        using var connection = db.Open();
+        var file = connection.QuerySingleOrDefault<BookFile>("SELECT * FROM \"BookFiles\" WHERE \"Id\" = @fileId", new { fileId });
+        var book = file is null ? null : Get(file.BookId);
+        if (file is null || book is null)
+        {
+            return false;
+        }
+
+        TryDeleteFile(book, file.Path);
+        connection.Execute("DELETE FROM \"BookFiles\" WHERE \"Id\" = @fileId", new { fileId });
+        history.Add(HistoryEventType.FileDeleted, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: file.Path);
+        return true;
+    }
+
+    /// <summary>Replaces the book's files with newly imported ones (an upgrade deletes the old files).</summary>
+    internal void ReplaceFiles(Book book, IReadOnlyList<(string Path, long Size, string Format)> imported)
+    {
+        var old = Files(book.Id);
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var file in old.Where(o => imported.All(i => i.Path != o.Path)))
+        {
+            connection.Execute("DELETE FROM \"BookFiles\" WHERE \"Id\" = @Id", new { file.Id }, transaction);
+        }
+
+        foreach (var (path, size, format) in imported)
+        {
+            connection.Execute("DELETE FROM \"BookFiles\" WHERE \"Path\" = @path", new { path }, transaction);
+            connection.Execute("INSERT INTO \"BookFiles\" (\"BookId\", \"Path\", \"Size\", \"Format\", \"DateAdded\") VALUES (@Id, @path, @size, @format, @now)",
+                new { book.Id, path, size, format, now = DateTime.UtcNow }, transaction);
+        }
+
+        transaction.Commit();
+        foreach (var file in old.Where(o => imported.All(i => i.Path != o.Path)))
+        {
+            TryDeleteFile(book, file.Path);
+        }
+    }
+
+    internal void MarkSearched(int id)
+    {
+        using var connection = db.Open();
+        connection.Execute("UPDATE \"Books\" SET \"LastSearch\" = @now WHERE \"Id\" = @id", new { id, now = DateTime.UtcNow });
+    }
+
+    // ----- Quality profiles -----
+
+    public IReadOnlyList<QualityProfile> Profiles()
+    {
+        using var connection = db.Open();
+        return [.. connection.Query<QualityProfile>("SELECT * FROM \"QualityProfiles\" ORDER BY \"MediaType\", \"Name\"")];
+    }
+
+    public QualityProfile? Profile(int id) => Profiles().FirstOrDefault(p => p.Id == id);
+
+    public (QualityProfile? Profile, Dictionary<string, string[]>? Errors) SaveProfile(int? id, QualityProfileInput input)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var formats = (input.Formats ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(f => f.ToLowerInvariant()).Distinct().ToList();
+        if (string.IsNullOrWhiteSpace(input.Name))
+        {
+            errors["name"] = ["Enter a name."];
+        }
+
+        if (!KnownFormats.TryGetValue(input.MediaType, out var known))
+        {
+            errors["mediaType"] = ["Choose books or audiobooks."];
+        }
+        else if (formats.Count == 0 || formats.Any(f => !known.Contains(f)))
+        {
+            errors["formats"] = [$"Choose one or more of: {string.Join(", ", known)}."];
+        }
+
+        if (input.Cutoff is null || !formats.Contains(input.Cutoff.ToLowerInvariant()))
+        {
+            errors["cutoff"] = ["The cutoff must be one of the allowed formats."];
+        }
+
+        if (input.MinSizeMb is < 0 || input.MaxSizeMb is < 0 || (input.MinSizeMb is { } min && input.MaxSizeMb is { } max && min > max))
+        {
+            errors["maxSizeMb"] = ["Sizes must be positive and the minimum not above the maximum."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return (null, errors);
+        }
+
+        using var connection = db.Open();
+        var args = new
+        {
+            id,
+            name = input.Name!.Trim(),
+            mediaType = (int)input.MediaType,
+            formats = string.Join(',', formats),
+            cutoff = input.Cutoff!.ToLowerInvariant(),
+            input.UpgradeAllowed,
+            input.MinSizeMb,
+            input.MaxSizeMb,
+        };
+        try
+        {
+            id = id is null
+                ? connection.ExecuteScalar<int>(
+                    "INSERT INTO \"QualityProfiles\" (\"Name\", \"MediaType\", \"Formats\", \"Cutoff\", \"UpgradeAllowed\", \"MinSizeMb\", \"MaxSizeMb\") " +
+                    "VALUES (@name, @mediaType, @formats, @cutoff, @UpgradeAllowed, @MinSizeMb, @MaxSizeMb) RETURNING \"Id\"", args)
+                : connection.Execute(
+                    "UPDATE \"QualityProfiles\" SET \"Name\" = @name, \"Formats\" = @formats, \"Cutoff\" = @cutoff, \"UpgradeAllowed\" = @UpgradeAllowed, " +
+                    "\"MinSizeMb\" = @MinSizeMb, \"MaxSizeMb\" = @MaxSizeMb WHERE \"Id\" = @id", args) == 1 ? id : null;
+        }
+        catch (System.Data.Common.DbException)
+        {
+            return (null, new() { ["name"] = ["A profile with this name already exists."] });
+        }
+
+        return (id is { } saved ? Profile(saved) : null, null);
+    }
+
+    public string? DeleteProfile(int id)
+    {
+        using var connection = db.Open();
+        if (connection.ExecuteScalar<int>("SELECT COUNT(*) FROM \"Books\" WHERE \"QualityProfileId\" = @id", new { id }) > 0)
+        {
+            return "The profile is in use by one or more books.";
+        }
+
+        return connection.Execute("DELETE FROM \"QualityProfiles\" WHERE \"Id\" = @id", new { id }) == 1 ? null : "Profile not found.";
+    }
+
+    private static int FindOrCreateAuthor(System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, AuthorMetadata author)
+    {
+        var foreignId = string.IsNullOrEmpty(author.ForeignId) ? null : author.ForeignId;
+        var existing = connection.ExecuteScalar<int?>(
+            foreignId is null
+                ? "SELECT \"Id\" FROM \"Authors\" WHERE \"ForeignId\" IS NULL AND LOWER(\"Name\") = LOWER(@Name)"
+                : "SELECT \"Id\" FROM \"Authors\" WHERE \"ForeignId\" = @foreignId",
+            new { foreignId, author.Name }, transaction);
+        return existing ?? connection.ExecuteScalar<int>(
+            "INSERT INTO \"Authors\" (\"Name\", \"ForeignId\", \"Added\") VALUES (@Name, @foreignId, @now) RETURNING \"Id\"",
+            new { author.Name, foreignId, now = DateTime.UtcNow }, transaction);
+    }
+
+    private static Book WithFormat(Book book, IEnumerable<BookFile> files, QualityProfile? profile) => book with
+    {
+        Added = DateTime.SpecifyKind(book.Added, DateTimeKind.Utc),
+        LastSearch = book.LastSearch is { } s ? DateTime.SpecifyKind(s, DateTimeKind.Utc) : null,
+        Format = files.Select(f => f.Format).OrderBy(f => profile?.Rank(f) ?? 0).FirstOrDefault(),
+    };
+
+    private void TryDeleteFile(Book book, string path)
+    {
+        try
+        {
+            File.Delete(FileNames.Inside(book.Path, System.IO.Path.GetRelativePath(book.Path, path)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            logger.LogWarning("Could not delete {Path}: {Error}", path, e.Message);
+        }
+    }
+
+    private static void TryDeleteEmptyFolder(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+            {
+                Directory.Delete(path);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+}

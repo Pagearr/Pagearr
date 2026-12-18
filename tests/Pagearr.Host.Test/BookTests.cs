@@ -1,0 +1,218 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Pagearr.Core.Datastore;
+using Pagearr.Core.Providers;
+
+namespace Pagearr.Host.Test;
+
+/// <summary>The whole book lifecycle: lookup, add, search, grab, track and import, with fake integrations.</summary>
+public class BookTests
+{
+    [Test]
+    public async Task Adds_book_searches_grabs_and_imports()
+    {
+        var downloads = Directory.CreateTempSubdirectory("pagearr-dl-").FullName;
+        var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
+        File.WriteAllText(Path.Combine(downloads, "The Hobbit - J.R.R. Tolkien.epub"), "epub-content");
+        var fakeClient = new FakeClient(downloads);
+
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary());
+            services.AddSingleton<IProvider, FakeIndexer>();
+            services.AddSingleton<IProvider>(fakeClient);
+        }));
+        var client = await PodcastTests.SignedIn(app);
+
+        var root = await client.PostAsJsonAsync("/api/v1/rootfolder", new { path = library, mediaType = 1 });
+        var rootId = (await root.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        await Create(client, "/api/v1/indexer", "FakeIndexer", "Fake indexer");
+        await Create(client, "/api/v1/downloadclient", "FakeClient", "Fake client");
+
+        var lookup = await client.GetFromJsonAsync<JsonElement>("/api/v1/book/lookup?term=hobbit&mediaType=book");
+        Assert.That(lookup[0].GetProperty("title").GetString(), Is.EqualTo("The Hobbit"));
+
+        var profiles = await client.GetFromJsonAsync<JsonElement>("/api/v1/qualityprofile");
+        var ebook = profiles.EnumerateArray().First(p => p.GetProperty("mediaType").GetString() == "book").GetProperty("id").GetInt32();
+        var add = await client.PostAsJsonAsync("/api/v1/book", new
+        {
+            foreignId = "openlibrary:OL1W",
+            mediaType = "book",
+            rootFolderId = rootId,
+            qualityProfileId = ebook,
+            monitored = true,
+            searchNow = false,
+        });
+        Assert.That(add.StatusCode, Is.EqualTo(HttpStatusCode.Created), await add.Content.ReadAsStringAsync());
+        var bookId = (await add.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        var search = await client.GetFromJsonAsync<JsonElement>($"/api/v1/release?bookId={bookId}");
+        var decisions = search.GetProperty("decisions").EnumerateArray().ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(decisions, Has.Count.EqualTo(3));
+            Assert.That(decisions[0].GetProperty("release").GetProperty("title").GetString(), Does.Contain("EPUB"));
+            Assert.That(decisions[0].GetProperty("rejections").GetArrayLength(), Is.Zero);
+            Assert.That(decisions.Single(d => d.GetProperty("release").GetProperty("title").GetString()!.Contains("Silmarillion")).GetProperty("rejections")[0].GetString(),
+                Does.Contain("does not match"));
+            Assert.That(decisions.Single(d => d.GetProperty("format").GetString() == "flac").GetProperty("rejections")[0].GetString(), Does.Contain("not allowed"));
+        });
+
+        var grab = await client.PostAsJsonAsync("/api/v1/release", new
+        {
+            bookId,
+            guid = decisions[0].GetProperty("release").GetProperty("guid").GetString(),
+            indexerId = decisions[0].GetProperty("release").GetProperty("indexerId").GetInt32(),
+        });
+        Assert.That(grab.StatusCode, Is.EqualTo(HttpStatusCode.OK), await grab.Content.ReadAsStringAsync());
+        Assert.That(fakeClient.Added, Has.Count.EqualTo(1));
+
+        var queue = await client.GetFromJsonAsync<JsonElement>("/api/v1/queue/book");
+        Assert.That(queue.GetArrayLength(), Is.EqualTo(1));
+
+        await client.PostAsJsonAsync("/api/v1/command", new { name = "CheckDownloads" });
+        JsonElement book = default;
+        for (var i = 0; i < 50 && book.ValueKind == JsonValueKind.Undefined | (book.ValueKind == JsonValueKind.Object && book.GetProperty("fileCount").GetInt32() == 0); i++)
+        {
+            await Task.Delay(200);
+            book = await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/{bookId}");
+        }
+
+        var target = Path.Combine(library, "J. R. R. Tolkien", "The Hobbit (1937)", "J. R. R. Tolkien - The Hobbit.epub");
+        Assert.Multiple(() =>
+        {
+            Assert.That(book.GetProperty("fileCount").GetInt32(), Is.EqualTo(1));
+            Assert.That(book.GetProperty("format").GetString(), Is.EqualTo("epub"));
+            Assert.That(File.ReadAllText(target), Is.EqualTo("epub-content"));
+            Assert.That(File.Exists(Path.Combine(downloads, "The Hobbit - J.R.R. Tolkien.epub")), Is.True, "source kept for seeding");
+        });
+
+        // Already at the cutoff: the next search rejects everything.
+        var again = await client.GetFromJsonAsync<JsonElement>($"/api/v1/release?bookId={bookId}");
+        Assert.That(again.GetProperty("decisions").EnumerateArray().All(d => d.GetProperty("rejections").GetArrayLength() > 0), Is.True);
+    }
+
+    [Test]
+    public async Task Provider_secrets_are_masked_and_encrypted()
+    {
+        using var factory = new PagearrFactory();
+        var client = await PodcastTests.SignedIn(factory);
+
+        var schema = await client.GetFromJsonAsync<JsonElement>("/api/v1/downloadclient/schema");
+        Assert.That(schema.EnumerateArray().Select(s => s.GetProperty("implementation").GetString()), Is.SupersetOf(new[] { "QBittorrent", "Sabnzbd" }));
+
+        var create = await client.PostAsJsonAsync("/api/v1/downloadclient", new
+        {
+            name = "SAB",
+            implementation = "Sabnzbd",
+            enabled = true,
+            priority = 1,
+            fields = new { host = "sab", port = 8080, apiKey = "super-secret-key", category = "pagearr" },
+        });
+        Assert.That(create.StatusCode, Is.EqualTo(HttpStatusCode.Created), await create.Content.ReadAsStringAsync());
+        var body = await create.Content.ReadAsStringAsync();
+        Assert.That(body, Does.Not.Contain("super-secret-key"));
+        var id = JsonDocument.Parse(body).RootElement.GetProperty("id").GetInt32();
+
+        // Saving the mask keeps the stored key.
+        var update = await client.PutAsJsonAsync($"/api/v1/downloadclient/{id}", new
+        {
+            name = "SAB",
+            enabled = true,
+            priority = 1,
+            fields = new { apiKey = ProviderFields.SecretPlaceholder, port = 9090 },
+        });
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.OK), await update.Content.ReadAsStringAsync());
+
+        using var scope = factory.Services.CreateScope();
+        using var connection = scope.ServiceProvider.GetRequiredService<DbConnectionFactory>().Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT \"Settings\" FROM \"Providers\" WHERE \"Kind\" = 2";
+        var stored = (string)command.ExecuteScalar()!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored, Does.Not.Contain("super-secret-key"));
+            Assert.That(stored, Does.Contain("enc:"));
+            Assert.That(stored, Does.Contain("9090"));
+        });
+
+        var invalid = await client.PostAsJsonAsync("/api/v1/downloadclient", new { name = "Bad", implementation = "Sabnzbd", enabled = true, fields = new { host = "" } });
+        Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    private static async Task Create(HttpClient client, string route, string implementation, string name)
+    {
+        var response = await client.PostAsJsonAsync(route, new { name, implementation, enabled = true, priority = 1, fields = new { } });
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), await response.Content.ReadAsStringAsync());
+    }
+
+    public sealed class EmptySettings : IProviderSettings;
+
+    private sealed class FakeIndexer : Provider<EmptySettings>, IIndexer
+    {
+        public override ProviderKind Kind => ProviderKind.Indexer;
+
+        public override string DisplayName => "Fake indexer";
+
+        public Task<IReadOnlyList<ReleaseInfo>> SearchAsync(IProviderSettings settings, SearchCriteria criteria, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ReleaseInfo>>(
+            [
+                Release("1", "J.R.R. Tolkien - The Hobbit (1937) [EPUB]"),
+                Release("2", "Tolkien - The Hobbit FLAC"),
+                Release("3", "Tolkien - The Silmarillion EPUB"),
+            ]);
+
+        protected override Task<string?> TestAsync(EmptySettings settings, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+        private static ReleaseInfo Release(string guid, string title) =>
+            new() { Guid = guid, Title = title, DownloadUrl = "magnet:?xt=urn:btih:" + guid, Protocol = DownloadProtocol.Torrent, Seeders = 5, Size = 1_000_000 };
+    }
+
+    private sealed class FakeClient(string downloads) : Provider<EmptySettings>, IDownloadClient
+    {
+        public List<string> Added { get; } = [];
+
+        public override ProviderKind Kind => ProviderKind.DownloadClient;
+
+        public override string DisplayName => "Fake client";
+
+        public DownloadProtocol Protocol => DownloadProtocol.Torrent;
+
+        public Task<string> AddAsync(IProviderSettings settings, ReleaseInfo release, byte[]? file, CancellationToken cancellationToken)
+        {
+            Added.Add(release.Title);
+            return Task.FromResult("hash" + release.Guid);
+        }
+
+        public Task<IReadOnlyList<DownloadClientItem>> GetItemsAsync(IProviderSettings settings, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<DownloadClientItem>>(
+                [.. Added.Select((title, i) => new DownloadClientItem("hash1", title, "pagearr", 100, 0, DownloadItemStatus.Completed, downloads, null))]);
+
+        public Task RemoveAsync(IProviderSettings settings, string downloadId, bool deleteData, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        protected override Task<string?> TestAsync(EmptySettings settings, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+    }
+
+    private sealed class FakeOpenLibrary : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var json = request.RequestUri!.AbsolutePath switch
+            {
+                "/search.json" => """{"numFound":1,"docs":[{"key":"/works/OL1W","title":"The Hobbit","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1937}]}""",
+                "/works/OL1W.json" => """{"title":"The Hobbit","description":"There and back again.","authors":[{"author":{"key":"/authors/OL1A"}}],"first_publish_date":"1937"}""",
+                "/authors/OL1A.json" => """{"name":"J. R. R. Tolkien"}""",
+                "/works/OL1W/editions.json" => """{"entries":[{"isbn_13":["9780261103344"],"languages":[{"key":"/languages/eng"}]}]}""",
+                _ => null,
+            };
+            return Task.FromResult(json is null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
+        }
+    }
+}

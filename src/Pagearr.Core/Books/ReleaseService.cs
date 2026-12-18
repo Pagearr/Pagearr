@@ -1,0 +1,315 @@
+using System.Text.RegularExpressions;
+using Dapper;
+using Microsoft.Extensions.Logging;
+using Pagearr.Common;
+using Pagearr.Core.Datastore;
+using Pagearr.Core.History;
+using Pagearr.Core.Providers;
+
+namespace Pagearr.Core.Books;
+
+/// <summary>A release with the decision about it, as in Sonarr's DownloadDecision: rejected releases say why.</summary>
+public sealed record ReleaseDecision(ReleaseInfo Release, string? Format, IReadOnlyList<string> Rejections)
+{
+    public bool Approved => Rejections.Count == 0;
+}
+
+public sealed record GrabRequest(int BookId, string? Guid, int IndexerId);
+
+/// <summary>Searches indexers for a book, decides which releases are acceptable and sends one to a download client.</summary>
+public sealed partial class ReleaseService(
+    ProviderService providers,
+    BookService books,
+    DbConnectionFactory db,
+    HistoryService history,
+    NotificationService notifications,
+    IHttpClientFactory http,
+    ILogger<ReleaseService> logger)
+{
+    private static readonly string[] StopWords = ["the", "a", "an", "and", "of", "en", "et", "og", "i", "der", "die", "das", "le", "la"];
+    private readonly Dictionary<string, (DateTime At, IReadOnlyList<ReleaseDecision> Decisions)> _cache = [];
+
+    /// <summary>Detects the file format from a release title: explicit extensions or common tags.</summary>
+    public static string? DetectFormat(string title, MediaType mediaType)
+    {
+        var lower = title.ToLowerInvariant();
+        // Own formats first, then the other media type's so an audiobook release for an ebook is rejected by format.
+        foreach (var format in BookService.KnownFormats[mediaType].Concat(BookService.KnownFormats.Where(k => k.Key != mediaType).SelectMany(k => k.Value)))
+        {
+            if (Regex.IsMatch(lower, $@"(^|[^a-z0-9]){format}($|[^a-z0-9])"))
+            {
+                return format;
+            }
+        }
+
+        return mediaType == MediaType.Audiobook && lower.Contains("kbps", StringComparison.Ordinal) ? "mp3" : null;
+    }
+
+    /// <summary>True when every significant word of the book title (and the author's last name) is in the release title.</summary>
+    public static bool Matches(string releaseTitle, string bookTitle, string author)
+    {
+        var release = Words(releaseTitle).ToHashSet();
+        var titleWords = Words(bookTitle.Split(':')[0]).Where(w => !StopWords.Contains(w)).ToList();
+        var lastName = Words(author).LastOrDefault();
+        return titleWords.Count > 0 && titleWords.All(release.Contains) && (lastName is null || release.Contains(lastName));
+    }
+
+    public async Task<(IReadOnlyList<ReleaseDecision> Decisions, IReadOnlyList<string> Errors)> SearchAsync(Book book, CancellationToken cancellationToken)
+    {
+        var profile = books.Profile(book.QualityProfileId) ?? throw new InvalidOperationException("The book has no profile.");
+        var indexers = providers.Available<IIndexer, IProviderSettings>(ProviderKind.Indexer);
+        var errors = new List<string>();
+        if (indexers.Count == 0)
+        {
+            errors.Add("No indexer is enabled. Add one under Settings > Indexers.");
+        }
+
+        var criteria = new SearchCriteria($"{book.AuthorName} {book.Title.Split(':')[0]}", book.AuthorName, book.Title, book.MediaType);
+        var tasks = indexers.Select(async x =>
+        {
+            try
+            {
+                var found = await x.Provider.SearchAsync(x.Settings, criteria, cancellationToken);
+                providers.RecordSuccess(x.Definition);
+                return found.Select(r => r with { IndexerId = x.Definition.Id, Indexer = string.IsNullOrEmpty(r.Indexer) ? x.Definition.Name : r.Indexer });
+            }
+            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException or System.Xml.XmlException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                providers.RecordFailure(x.Definition, e.Message);
+                lock (errors)
+                {
+                    errors.Add($"{x.Definition.Name}: {e.Message}");
+                }
+
+                return [];
+            }
+        });
+        var releases = (await Task.WhenAll(tasks)).SelectMany(r => r).DistinctBy(r => (r.IndexerId, r.Guid)).ToList();
+        var decisions = Decide(book, profile, releases);
+        lock (_cache)
+        {
+            _cache[$"{book.Id}"] = (DateTime.UtcNow, decisions);
+        }
+
+        books.MarkSearched(book.Id);
+        return (decisions, errors);
+    }
+
+    public IReadOnlyList<ReleaseDecision> Decide(Book book, QualityProfile profile, IReadOnlyList<ReleaseInfo> releases)
+    {
+        var blocked = Blocklist(book.Id);
+        var protocols = providers.Available<IDownloadClient, IProviderSettings>(ProviderKind.DownloadClient).Select(c => c.Provider.Protocol).ToHashSet();
+        var currentRank = book.Format is { } f ? profile.Rank(f) : int.MaxValue;
+        var cutoffRank = profile.Rank(profile.Cutoff);
+
+        return [.. releases.Select(release =>
+        {
+            var format = DetectFormat(release.Title, book.MediaType);
+            var rejections = new List<string>();
+            var rank = format is null ? profile.FormatList.Count : profile.Rank(format);
+            if (format is not null && rank == int.MaxValue)
+            {
+                rejections.Add($"{format.ToUpperInvariant()} is not allowed by the profile '{profile.Name}'.");
+            }
+
+            if (!Matches(release.Title, book.Title, book.AuthorName))
+            {
+                rejections.Add("The title does not match the book or author.");
+            }
+
+            var sizeMb = release.Size / 1024d / 1024d;
+            if (release.Size > 0 && profile.MaxSizeMb is { } max && sizeMb > max)
+            {
+                rejections.Add($"Too large: {sizeMb:0} MB (maximum {max} MB).");
+            }
+
+            if (release.Size > 0 && profile.MinSizeMb is { } min && sizeMb < min)
+            {
+                rejections.Add($"Too small: {sizeMb:0.0} MB (minimum {min} MB).");
+            }
+
+            if (release.Protocol == DownloadProtocol.Torrent && release.Seeders == 0)
+            {
+                rejections.Add("No seeders.");
+            }
+
+            if (!protocols.Contains(release.Protocol))
+            {
+                rejections.Add($"No enabled {release.Protocol.ToString().ToLowerInvariant()} download client.");
+            }
+
+            if (blocked.Contains(release.Title))
+            {
+                rejections.Add("Blocklisted after an earlier failed download.");
+            }
+
+            if (book.FileCount > 0)
+            {
+                if (!profile.UpgradeAllowed)
+                {
+                    rejections.Add("Already on disk and upgrades are off.");
+                }
+                else if (currentRank <= cutoffRank)
+                {
+                    rejections.Add($"Already on disk as {book.Format?.ToUpperInvariant()}, which meets the cutoff.");
+                }
+                else if (rank >= currentRank)
+                {
+                    rejections.Add($"Not better than the {book.Format?.ToUpperInvariant()} on disk.");
+                }
+            }
+
+            return new ReleaseDecision(release, format, rejections);
+        })
+        .OrderBy(d => d.Approved ? 0 : 1)
+        .ThenBy(d => d.Format is null ? profile.FormatList.Count : profile.Rank(d.Format))
+        .ThenByDescending(d => d.Release.Seeders ?? 0)
+        .ThenByDescending(d => d.Release.PublishDate)];
+    }
+
+    /// <summary>Grabs a release from the last search result (manual search) by guid.</summary>
+    public async Task<string?> GrabAsync(GrabRequest request, CancellationToken cancellationToken)
+    {
+        var book = books.Get(request.BookId);
+        if (book is null)
+        {
+            return "Book not found.";
+        }
+
+        ReleaseDecision? decision;
+        lock (_cache)
+        {
+            decision = _cache.TryGetValue($"{book.Id}", out var cached) && cached.At > DateTime.UtcNow.AddMinutes(-30)
+                ? cached.Decisions.FirstOrDefault(d => d.Release.Guid == request.Guid && d.Release.IndexerId == request.IndexerId)
+                : null;
+        }
+
+        return decision is null ? "The search result has expired. Search again." : await GrabAsync(book, decision, cancellationToken);
+    }
+
+    public async Task<string?> GrabAsync(Book book, ReleaseDecision decision, CancellationToken cancellationToken)
+    {
+        var release = decision.Release;
+        var client = providers.Available<IDownloadClient, IProviderSettings>(ProviderKind.DownloadClient).FirstOrDefault(c => c.Provider.Protocol == release.Protocol);
+        if (client.Definition is null)
+        {
+            return $"No enabled {release.Protocol.ToString().ToLowerInvariant()} download client.";
+        }
+
+        try
+        {
+            byte[]? file = null;
+            if (!release.DownloadUrl.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
+            {
+                file = await FetchAsync(release.DownloadUrl, cancellationToken);
+            }
+
+            var downloadId = await client.Provider.AddAsync(client.Settings, release, file, cancellationToken);
+            providers.RecordSuccess(client.Definition);
+            using (var connection = db.Open())
+            {
+                connection.Execute(
+                    """
+                    INSERT INTO "Downloads" ("BookId", "DownloadClientId", "DownloadId", "Title", "Indexer", "Protocol", "Format", "Size", "Status", "Grabbed")
+                    VALUES (@bookId, @clientId, @downloadId, @Title, @Indexer, @protocol, @format, @Size, @status, @now)
+                    """,
+                    new
+                    {
+                        bookId = book.Id,
+                        clientId = client.Definition.Id,
+                        downloadId,
+                        release.Title,
+                        release.Indexer,
+                        protocol = (int)release.Protocol,
+                        format = decision.Format,
+                        release.Size,
+                        status = (int)DownloadStatus.Downloading,
+                        now = DateTime.UtcNow,
+                    });
+            }
+
+            history.Add(HistoryEventType.DownloadStarted, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: $"{release.Title} ({release.Indexer} → {client.Definition.Name})");
+            notifications.Notify(NotificationEvent.Grab, "Release grabbed", $"{release.Title}\n{book.AuthorName} - {book.Title}");
+            logger.LogInformation("Grabbed {Release} for {Book} with {Client}", release.Title, book.Title, client.Definition.Name);
+            return null;
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            providers.RecordFailure(client.Definition, e.Message);
+            return $"{client.Definition.Name}: {e.Message}";
+        }
+    }
+
+    /// <summary>Automatic search: grabs the best approved release for monitored books that are missing or below the cutoff.</summary>
+    public async Task SearchMissingAsync(int? bookId, CancellationToken cancellationToken)
+    {
+        var active = ActiveDownloadBookIds();
+        var candidates = books.All()
+            .Where(b => bookId is null ? b.Monitored && (b.LastSearch is null || b.LastSearch < DateTime.UtcNow.AddHours(-12)) : b.Id == bookId)
+            .Where(b => !active.Contains(b.Id))
+            .Where(b => b.FileCount == 0 || (books.Profile(b.QualityProfileId) is { UpgradeAllowed: true } p && p.Rank(b.Format) > p.Rank(p.Cutoff)))
+            .Take(bookId is null ? 20 : 1)
+            .ToList();
+        foreach (var book in candidates)
+        {
+            var (decisions, _) = await SearchAsync(book, cancellationToken);
+            if (decisions.FirstOrDefault(d => d.Approved) is { } best)
+            {
+                await GrabAsync(book, best, cancellationToken);
+            }
+        }
+    }
+
+    public HashSet<int> ActiveDownloadBookIds()
+    {
+        using var connection = db.Open();
+        return [.. connection.Query<int>("SELECT \"BookId\" FROM \"Downloads\" WHERE \"Status\" IN (@a, @b)", new { a = (int)DownloadStatus.Downloading, b = (int)DownloadStatus.ImportPending })];
+    }
+
+    private HashSet<string> Blocklist(int bookId)
+    {
+        using var connection = db.Open();
+        return [.. connection.Query<string>("SELECT \"Title\" FROM \"Blocklist\" WHERE \"BookId\" = @bookId", new { bookId })];
+    }
+
+    private async Task<byte[]> FetchAsync(string url, CancellationToken cancellationToken)
+    {
+        // Indexer links can redirect (Prowlarr proxies) and may end in a magnet link, which the client gets as-is.
+        var client = http.CreateClient(ProviderHttp.ClientName);
+        for (var hop = 0; hop < 5; hop++)
+        {
+            using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
+            {
+                url = new Uri(new Uri(url), location).ToString();
+                if (url.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("The indexer returned a magnet link; use a client that supports magnets.");
+                }
+
+                continue;
+            }
+
+            response.EnsureSuccessStatusCode();
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            return bytes.Length is > 0 and < 20 * 1024 * 1024 ? bytes : throw new InvalidOperationException("The indexer returned an empty or oversized file.");
+        }
+
+        throw new InvalidOperationException("Too many redirects from the indexer.");
+    }
+
+    private static IEnumerable<string> Words(string text) => WordRegex().Matches(text.ToLowerInvariant()).Select(m => m.Value);
+
+    [GeneratedRegex(@"[\p{L}\p{N}]+")]
+    private static partial Regex WordRegex();
+}
+
+public enum DownloadStatus
+{
+    Downloading = 1,
+    ImportPending = 2,
+    Imported = 3,
+    Failed = 4,
+    ImportBlocked = 5,
+    Removed = 6,
+}

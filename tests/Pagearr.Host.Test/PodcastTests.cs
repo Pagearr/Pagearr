@@ -110,7 +110,7 @@ public class PodcastTests
         Assert.That(unknown.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
-    private static async Task<HttpClient> SignedIn<T>(WebApplicationFactory<T> factory)
+    internal static async Task<HttpClient> SignedIn<T>(WebApplicationFactory<T> factory)
         where T : class
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true, AllowAutoRedirect = false });

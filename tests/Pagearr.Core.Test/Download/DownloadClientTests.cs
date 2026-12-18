@@ -1,0 +1,177 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using Pagearr.Core.Download.Clients;
+using Pagearr.Core.Providers;
+
+namespace Pagearr.Core.Test.Download;
+
+public class DownloadClientTests
+{
+    private static readonly byte[] InfoBytes = Encoding.ASCII.GetBytes("d6:lengthi5e4:name3:abc12:piece lengthi16e6:pieces0:e");
+
+    private static byte[] Torrent() =>
+        [.. Encoding.ASCII.GetBytes("d8:announce3:foo4:info"), .. InfoBytes, .. "e"u8.ToArray()];
+
+    private static ReleaseInfo Release(string url, DownloadProtocol p = DownloadProtocol.Torrent) =>
+        new() { Guid = "g", Title = "My/Book", DownloadUrl = url, Protocol = p };
+
+    [Test]
+    public void InfoHashIsSha1OfRawInfoBytes()
+    {
+        var expected = Convert.ToHexStringLower(SHA1.HashData(InfoBytes));
+        Assert.That(TorrentInfo.InfoHash(Torrent()), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void MagnetHashHexAndBase32()
+    {
+        const string hex = "0123456789abcdef0123456789abcdef01234567";
+        Assert.That(TorrentInfo.MagnetHash($"magnet:?xt=urn:btih:{hex.ToUpperInvariant()}&dn=x"), Is.EqualTo(hex));
+        // base32 of 20 zero bytes is 32 'A'; of 0xFF*20 is 32 '7'.
+        Assert.That(TorrentInfo.MagnetHash("magnet:?xt=urn:btih:" + new string('A', 32)), Is.EqualTo(new string('0', 40)));
+        Assert.That(TorrentInfo.MagnetHash("magnet:?xt=urn:btih:" + new string('7', 32)), Is.EqualTo(new string('f', 40)));
+    }
+
+    [Test]
+    public async Task QBittorrentLogsInAndAddsWithCategory()
+    {
+        var handler = new FakeHandler(r =>
+        {
+            if (r.Path == "/api/v2/auth/login")
+            {
+                var res = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") };
+                res.Headers.Add("Set-Cookie", "SID=abc123; HttpOnly; path=/");
+                return res;
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") };
+        });
+        var client = new QBittorrent(new Factory(handler));
+        var settings = new QBittorrentSettings { Username = "u", Password = "p" };
+
+        var id = await client.AddAsync(settings, Release("x"), Torrent(), CancellationToken.None);
+
+        Assert.That(id, Is.EqualTo(Convert.ToHexStringLower(SHA1.HashData(InfoBytes))));
+        var add = handler.Requests.Single(r => r.Path == "/api/v2/torrents/add");
+        Assert.That(add.Cookie, Is.EqualTo("SID=abc123"));
+        Assert.That(add.Body, Does.Contain("name=category").And.Contain("pagearr").And.Contain("release.torrent"));
+    }
+
+    [Test]
+    public void QBittorrentWrongPassword()
+    {
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Fails.") });
+        var client = new QBittorrent(new Factory(handler));
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(() =>
+            client.GetItemsAsync(new QBittorrentSettings(), CancellationToken.None));
+        Assert.That(ex!.Message, Is.EqualTo("Wrong username or password."));
+    }
+
+    [Test]
+    public async Task QBittorrentMapsStates()
+    {
+        const string json = """
+            [{"hash":"AA","name":"a","category":"pagearr","size":10,"amount_left":4,"state":"downloading","content_path":"/d/a"},
+             {"hash":"bb","name":"b","category":"pagearr","size":10,"amount_left":0,"state":"stalledUP","content_path":"/d/b"},
+             {"hash":"cc","name":"c","category":"pagearr","size":10,"amount_left":10,"state":"missingFiles","save_path":"/s"},
+             {"hash":"dd","name":"d","category":"pagearr","size":10,"amount_left":10,"state":"metaDL"},
+             {"hash":"ee","name":"e","category":"pagearr","size":10,"amount_left":10,"state":"pausedDL"}]
+            """;
+        var handler = new FakeHandler(r => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(r.Path == "/api/v2/auth/login" ? "Ok." : json),
+        });
+        var items = await new QBittorrent(new Factory(handler)).GetItemsAsync(new QBittorrentSettings(), CancellationToken.None);
+
+        Assert.That(items.Select(i => i.Status), Is.EqualTo(new[]
+        {
+            DownloadItemStatus.Downloading, DownloadItemStatus.Completed, DownloadItemStatus.Failed, DownloadItemStatus.Queued, DownloadItemStatus.Paused,
+        }));
+        Assert.That(items[0].DownloadId, Is.EqualTo("aa"));
+        Assert.That(items[0].RemainingSize, Is.EqualTo(4));
+        Assert.That(items[2].Message, Is.EqualTo("qBittorrent reports: missingFiles"));
+        Assert.That(items[2].OutputPath, Is.EqualTo("/s"));
+    }
+
+    [Test]
+    public async Task SabnzbdAddFileReturnsNzoId()
+    {
+        var handler = new FakeHandler(_ => Json("""{"status":true,"nzo_ids":["SABnzbd_nzo_x"]}"""));
+        var settings = new SabnzbdSettings { ApiKey = "k" };
+
+        var id = await new Sabnzbd(new Factory(handler)).AddAsync(settings, Release("x", DownloadProtocol.Usenet), [1, 2, 3], CancellationToken.None);
+
+        Assert.That(id, Is.EqualTo("SABnzbd_nzo_x"));
+        var req = handler.Requests.Single();
+        Assert.That(req.Query, Does.Contain("mode=addfile").And.Contain("cat=pagearr").And.Contain("apikey=k"));
+        Assert.That(req.Body, Does.Contain("My_Book.nzb"));
+    }
+
+    [Test]
+    public void SabnzbdAddWithoutFileThrows() =>
+        Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new Sabnzbd(new Factory(new FakeHandler(_ => Json("{}")))).AddAsync(new SabnzbdSettings(), Release("x"), null, CancellationToken.None));
+
+    [Test]
+    public async Task SabnzbdQueueAndHistoryFilteredByCategory()
+    {
+        const string queue = """
+            {"queue":{"slots":[
+                {"nzo_id":"q1","filename":"One","cat":"Pagearr","mb":"2.00","mbleft":"1.00","status":"Downloading"},
+                {"nzo_id":"q2","filename":"Two","cat":"movies","mb":"2.00","mbleft":"1.00","status":"Downloading"},
+                {"nzo_id":"q3","filename":"Three","cat":"pagearr","mb":"1","mbleft":"1","status":"Paused"}]}}
+            """;
+        const string history = """
+            {"history":{"slots":[
+                {"nzo_id":"h1","name":"Done","category":"pagearr","bytes":100,"status":"Completed","storage":"/c/done"},
+                {"nzo_id":"h2","name":"Bad","category":"pagearr","bytes":100,"status":"Failed","fail_message":"boom"},
+                {"nzo_id":"h3","name":"Busy","category":"pagearr","bytes":100,"status":"Extracting"},
+                {"nzo_id":"h4","name":"Other","category":"tv","bytes":100,"status":"Completed"}]}}
+            """;
+        var handler = new FakeHandler(r => Json(r.Query.Contains("mode=queue") ? queue : history));
+        var items = await new Sabnzbd(new Factory(handler)).GetItemsAsync(new SabnzbdSettings { ApiKey = "k" }, CancellationToken.None);
+
+        Assert.That(items.Select(i => i.DownloadId), Is.EqualTo(new[] { "q1", "q3", "h1", "h2", "h3" }));
+        Assert.That(items[0].TotalSize, Is.EqualTo(2 * 1024 * 1024));
+        Assert.That(items[0].RemainingSize, Is.EqualTo(1024 * 1024));
+        Assert.That(items[1].Status, Is.EqualTo(DownloadItemStatus.Paused));
+        Assert.That(items[2], Has.Property("Status").EqualTo(DownloadItemStatus.Completed).And.Property("OutputPath").EqualTo("/c/done"));
+        Assert.That(items[3], Has.Property("Status").EqualTo(DownloadItemStatus.Failed).And.Property("Message").EqualTo("boom"));
+        Assert.That(items[4].Status, Is.EqualTo(DownloadItemStatus.Downloading));
+    }
+
+    [Test]
+    public async Task SabnzbdWrongApiKeyMessage()
+    {
+        var handler = new FakeHandler(r => r.Query.Contains("mode=version")
+            ? Json("""{"version":"4.0"}""")
+            : Json("""{"status":false,"error":"API Key Incorrect"}"""));
+        var msg = await new Sabnzbd(new Factory(handler)).TestAsync(new SabnzbdSettings { ApiKey = "bad" }, CancellationToken.None);
+        Assert.That(msg, Is.EqualTo("SABnzbd rejected the API key."));
+    }
+
+    private static HttpResponseMessage Json(string json) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private sealed record Seen(string Path, string Query, string Body, string? Cookie);
+
+    private sealed class FakeHandler(Func<Seen, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public List<Seen> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+            var cookie = request.Headers.TryGetValues("Cookie", out var c) ? string.Join(';', c) : null;
+            var seen = new Seen(request.RequestUri!.AbsolutePath, request.RequestUri.Query, body, cookie);
+            Requests.Add(seen);
+            return respond(seen);
+        }
+    }
+
+    private sealed class Factory(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+}

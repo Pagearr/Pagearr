@@ -1,0 +1,88 @@
+using Microsoft.Extensions.Logging;
+using Pagearr.Common;
+using Pagearr.Core.Providers;
+
+namespace Pagearr.Core.Books;
+
+/// <summary>Searches the enabled metadata providers in priority order and falls back to the next one on failure.</summary>
+public sealed class MetadataService(ProviderService providers, ILogger<MetadataService> logger)
+{
+    public async Task<(IReadOnlyList<BookMetadata> Results, string? Error)> SearchAsync(string term, MediaType mediaType, CancellationToken cancellationToken)
+    {
+        string? error = null;
+        foreach (var (definition, provider, settings) in providers.Available<IMetadataProvider, IProviderSettings>(ProviderKind.Metadata))
+        {
+            try
+            {
+                var results = await provider.SearchAsync(settings, term, mediaType, cancellationToken);
+                providers.RecordSuccess(definition);
+                if (results.Count > 0)
+                {
+                    return (results, null);
+                }
+            }
+            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                error = $"{definition.Name}: {e.Message}";
+                providers.RecordFailure(definition, e.Message);
+            }
+        }
+
+        return ([], error ?? (providers.Available(ProviderKind.Metadata).Count == 0 ? "No metadata provider is enabled. Add one under Settings > Metadata." : null));
+    }
+
+    public async Task<(BookMetadata? Book, string? Error)> GetAsync(string foreignId, CancellationToken cancellationToken)
+    {
+        foreach (var (definition, provider, settings) in providers.Available<IMetadataProvider, IProviderSettings>(ProviderKind.Metadata))
+        {
+            try
+            {
+                if (await provider.GetAsync(settings, foreignId, cancellationToken) is { } book)
+                {
+                    return (book, null);
+                }
+            }
+            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                logger.LogWarning("{Provider} could not load {Id}: {Error}", definition.Name, foreignId, e.Message);
+                return (null, $"{definition.Name}: {e.Message}");
+            }
+        }
+
+        return (null, null);
+    }
+}
+
+/// <summary>Sends events to every enabled notification that wants them. Never throws: failures are logged and backed off.</summary>
+public sealed class NotificationService(ProviderService providers, ILogger<NotificationService> logger)
+{
+    public void Notify(NotificationEvent e, string title, string body) => _ = SendAllAsync(new NotificationMessage(e, title, body));
+
+    private async Task SendAllAsync(NotificationMessage message)
+    {
+        IReadOnlyList<(ProviderDefinition, INotification, NotificationSettingsBase)> targets;
+        try
+        {
+            targets = providers.Available<INotification, NotificationSettingsBase>(ProviderKind.Notification);
+        }
+        catch (Exception e) when (e is System.Data.Common.DbException or InvalidOperationException)
+        {
+            logger.LogWarning("Could not load notifications: {Error}", e.Message);
+            return;
+        }
+
+        foreach (var (definition, provider, settings) in targets.Where(t => t.Item3.Wants(message.Event)))
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            try
+            {
+                await provider.SendAsync(settings, message, timeout.Token);
+                providers.RecordSuccess(definition);
+            }
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException or InvalidOperationException)
+            {
+                providers.RecordFailure(definition, e.Message);
+            }
+        }
+    }
+}

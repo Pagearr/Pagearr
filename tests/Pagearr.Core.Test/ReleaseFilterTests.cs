@@ -44,4 +44,11 @@ public class ReleaseFilterTests
             Assert.That(ReleaseProfileService.Check(profiles, Release("Dune retail mobi", indexerId: 2), MediaType.Book).Single(), Does.Contain("'mobi'"));
         });
     }
+
+    [TestCase("[NMR] [ The Martian ]-[31/31] \"Andy Weir - The Martian.mp3\" yEnc", true)]
+    [TestCase("[01/12] - \"book.epub\"", true)]
+    [TestCase("Andy Weir - The Martian [2014] [EPUB]", false)]
+    [TestCase("The Martian (2015) [1/1]", false)]
+    public void Detects_single_files_of_usenet_posts(string title, bool part) =>
+        Assert.That(Pagearr.Core.Books.ReleaseService.IsPartOfPost(title), Is.EqualTo(part));
 }

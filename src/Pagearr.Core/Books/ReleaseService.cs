@@ -121,6 +121,11 @@ public sealed partial class ReleaseService(
                 rejections.Add($"{format.ToUpperInvariant()} is not allowed by the profile '{profile.Name}'.");
             }
 
+            if (IsPartOfPost(release.Title))
+            {
+                rejections.Add("One file of a multi-part usenet post, not a complete release.");
+            }
+
             if (!Matches(release.Title, book.Title, book.AuthorName))
             {
                 rejections.Add("The title does not match the book or author.");
@@ -341,6 +346,12 @@ public sealed partial class ReleaseService(
     }
 
     private static IEnumerable<string> Words(string text) => WordRegex().Matches(text.ToLowerInvariant()).Select(m => m.Value);
+
+    public static bool IsPartOfPost(string title) => PartOfPost().IsMatch(title);
+
+    // Usenet file subjects like: [NMR] [ The Martian ]-[31/31] "Andy Weir - The Martian.mp3" yEnc
+    [GeneratedRegex(@"\[\s*\d+\s*/\s*\d+\s*\]\s*-?\s*""")]
+    private static partial Regex PartOfPost();
 
     [GeneratedRegex(@"[\p{L}\p{N}]+")]
     private static partial Regex WordRegex();

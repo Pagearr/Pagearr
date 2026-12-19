@@ -27,8 +27,9 @@ const titles: Record<ProviderKind, string> = {
 
 const pickerIntros: Partial<Record<ProviderKind, string>> = {
   indexer:
-    'Pagearr supports any indexer that uses the Newznab standard, as well as other indexers listed below.',
-  downloadclient: 'Pagearr supports many popular torrent and usenet download clients.',
+    'Pagearr supports any indexer that uses the Newznab standard, as well as other indexers listed below. For more information on the individual indexers, click on the More Info buttons.',
+  downloadclient:
+    'Pagearr supports many popular torrent and usenet download clients. For more information on the individual download clients, click on the More Info buttons.',
 }
 
 const addTitles: Record<ProviderKind, string> = {
@@ -175,40 +176,45 @@ function PickerModal({
 
 function PickCard({ t, onPick }: { t: ProviderResource; onPick: (t: ProviderResource) => void }) {
   const [open, setOpen] = useState(false)
+  const custom = () => onPick({ ...t, name: t.implementationName })
+  const hasPresets = !!t.presets && t.presets.length > 0
   return (
     <div className={styles.pickCard}>
-      <button
-        type="button"
-        className={styles.pickName}
-        onClick={() => onPick({ ...t, name: t.implementationName })}
-      >
+      <button type="button" className={styles.pickName} onClick={custom}>
         {t.implementationName}
       </button>
-      {t.infoLink && (
-        <a className={styles.moreInfo} href={t.infoLink} target="_blank" rel="noreferrer">
-          More Info
-        </a>
-      )}
-      {t.presets && t.presets.length > 0 && (
-        <div className={styles.presets}>
-          <button type="button" className={styles.presetButton} onClick={() => setOpen(!open)}>
-            Presets <ChevronDown size={12} />
-          </button>
-          {open && (
-            <div className={styles.presetMenu}>
-              {t.presets.map((p) => (
-                <button
-                  key={p.name}
-                  type="button"
-                  onClick={() => onPick({ ...t, name: p.name, fields: p.fields })}
-                >
-                  {p.name}
-                </button>
-              ))}
+      <div className={styles.pickActions}>
+        {hasPresets && (
+          <>
+            <button type="button" className={styles.pickAction} onClick={custom}>
+              Custom
+            </button>
+            <div className={styles.presets}>
+              <button type="button" className={styles.pickAction} onClick={() => setOpen(!open)}>
+                Presets <ChevronDown size={12} />
+              </button>
+              {open && (
+                <div className={styles.presetMenu}>
+                  {t.presets!.map((p) => (
+                    <button
+                      key={p.name}
+                      type="button"
+                      onClick={() => onPick({ ...t, name: p.name, fields: p.fields })}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      )}
+          </>
+        )}
+        {t.infoLink && (
+          <a className={styles.pickAction} href={t.infoLink} target="_blank" rel="noreferrer">
+            More Info
+          </a>
+        )}
+      </div>
     </div>
   )
 }

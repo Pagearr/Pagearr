@@ -61,11 +61,6 @@
   font-weight: 400;
 }
 
-.link {
-  margin-left: var(--space-2);
-  font-size: var(--text-sm);
-}
-
 .pickRow {
   display: flex;
   align-items: center;
@@ -154,17 +149,19 @@
   color: var(--text-muted);
 }
 
-/* Radarr's "Add Download Client" cards: the whole card picks, More Info and Presets sit in the corners. */
+/* Sonarr's add cards: fixed width, centred rows; Custom, Presets and More Info sit bottom right. */
 .pickGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 20px;
-  margin: 0 var(--space-4) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: var(--space-4);
 }
 
 .pickCard {
   position: relative;
-  min-height: 100px;
+  width: 240px;
+  min-height: 80px;
   border-radius: 3px;
   background: var(--surface);
   box-shadow: 0 0 10px 1px rgb(0 0 0 / 0.25);
@@ -178,14 +175,13 @@
 .pickName {
   display: block;
   width: 100%;
-  height: 100%;
-  min-height: 100px;
-  padding: 18px 10px 34px;
+  min-height: 80px;
+  padding: 12px 10px 32px;
   border: 0;
   background: none;
   color: var(--heading);
   font: inherit;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 300;
   text-align: center;
   cursor: pointer;
@@ -195,42 +191,36 @@
   color: var(--accent);
 }
 
-.moreInfo,
-.presetButton {
+.pickActions {
   position: absolute;
-  bottom: 10px;
+  right: 10px;
+  bottom: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.pickAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 2px 6px;
   border: 1px solid var(--border);
   border-radius: 2px;
   background: var(--surface-raised);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: 11px;
   text-decoration: none;
   cursor: pointer;
 }
 
-.moreInfo {
-  right: 10px;
-}
-
-.moreInfo:hover,
-.presetButton:hover {
+.pickAction:hover {
   border-color: var(--accent);
   color: var(--text);
 }
 
 .presets {
-  position: absolute;
-  bottom: 10px;
-  left: 10px;
-}
-
-.presetButton {
-  position: static;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  position: relative;
 }
 
 .presetMenu {
@@ -240,7 +230,7 @@
   max-height: 240px;
   overflow-y: auto;
   z-index: 2;
-  min-width: 100%;
+  min-width: 160px;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);

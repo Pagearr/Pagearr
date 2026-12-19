@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { LogOut, Menu, Moon, RotateCw, Sun, User } from 'lucide-react'
+import { Heart, LogOut, Menu, Moon, RotateCw, Sun, User } from 'lucide-react'
 import { useState } from 'react'
 import { post } from '../api/client'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
@@ -39,6 +39,16 @@ export function AppShell() {
           <span>Pagearr</span>
         </Link>
         <div className={styles.headerActions}>
+          <a
+            className={`${styles.iconButton} ${styles.donate}`}
+            href="https://buymeacoffee.com/revdal"
+            target="_blank"
+            rel="noreferrer"
+            title="Donate"
+            aria-label="Donate"
+          >
+            <Heart size={18} fill="currentColor" />
+          </a>
           <button
             type="button"
             className={styles.iconButton}

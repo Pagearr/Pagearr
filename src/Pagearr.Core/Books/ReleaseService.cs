@@ -258,7 +258,8 @@ public sealed partial class ReleaseService(
             byte[]? file = null;
             if (!release.DownloadUrl.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
             {
-                file = await FetchAsync(release.DownloadUrl, cancellationToken);
+                (file, var url) = await FetchAsync(release.DownloadUrl, cancellationToken);
+                release = release with { DownloadUrl = url };
             }
 
             var downloadId = await client.Provider.AddAsync(client.Settings, release with { MediaType = book.MediaType }, file, cancellationToken);
@@ -329,7 +330,8 @@ public sealed partial class ReleaseService(
         return [.. connection.Query<string>("SELECT \"Title\" FROM \"Blocklist\" WHERE \"BookId\" = @bookId", new { bookId })];
     }
 
-    private async Task<byte[]> FetchAsync(string url, CancellationToken cancellationToken)
+    /// <summary>Fetches the .torrent/.nzb, or returns a null file and the magnet link the indexer redirected to.</summary>
+    private async Task<(byte[]? File, string Url)> FetchAsync(string url, CancellationToken cancellationToken)
     {
         // Indexer links can redirect (Prowlarr proxies) and may end in a magnet link, which the client gets as-is.
         var client = http.CreateClient(ProviderHttp.ClientName);
@@ -338,18 +340,20 @@ public sealed partial class ReleaseService(
             using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
             {
-                url = new Uri(new Uri(url), location).ToString();
-                if (url.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
+                // OriginalString: Uri.ToString() would unescape the magnet's tracker and name parameters.
+                if (location.IsAbsoluteUri && location.Scheme == "magnet")
                 {
-                    throw new InvalidOperationException("The indexer returned a magnet link; use a client that supports magnets.");
+                    return (null, location.OriginalString);
                 }
+
+                url = new Uri(new Uri(url), location).ToString();
 
                 continue;
             }
 
             response.EnsureSuccessStatusCode();
             var bytes = await Http.ExternalHttp.ReadLimitedAsync(response, 20 * 1024 * 1024, cancellationToken);
-            return bytes.Length > 0 ? bytes : throw new InvalidOperationException("The indexer returned an empty file.");
+            return bytes.Length > 0 ? (bytes, url) : throw new InvalidOperationException("The indexer returned an empty file.");
         }
 
         throw new InvalidOperationException("Too many redirects from the indexer.");

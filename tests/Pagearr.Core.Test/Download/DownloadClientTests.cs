@@ -72,6 +72,18 @@ public class DownloadClientTests
     }
 
     [Test]
+    public async Task QBittorrentAddsMagnetAsUrl()
+    {
+        var hash = new string('a', 40);
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") });
+
+        var id = await new QBittorrent(new Factory(handler)).AddAsync(new QBittorrentSettings(), Release($"magnet:?xt=urn:btih:{hash}&dn=x"), null, CancellationToken.None);
+
+        Assert.That(id, Is.EqualTo(hash));
+        Assert.That(handler.Requests.Single(r => r.Path == "/api/v2/torrents/add").Body, Does.Contain("urls=magnet%3A%3Fxt%3Durn%3Abtih%3A" + hash));
+    }
+
+    [Test]
     public async Task QBittorrentAddPassesOptionsAndPrioritises()
     {
         var handler = new FakeHandler(r => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") });

@@ -202,6 +202,7 @@ public class BookTests
         });
         Assert.That(grab.StatusCode, Is.EqualTo(HttpStatusCode.OK), await grab.Content.ReadAsStringAsync());
         Assert.That(fakeClient.Added, Has.Count.EqualTo(1));
+        Assert.That(fakeClient.Urls, Is.EqualTo(new[] { ProxiedMagnet }), "a redirect to a magnet link is handed to the client");
 
         var queue = await client.GetFromJsonAsync<JsonElement>("/api/v1/queue/book");
         Assert.That(queue.GetArrayLength(), Is.EqualTo(1));
@@ -294,6 +295,9 @@ public class BookTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), await response.Content.ReadAsStringAsync());
     }
 
+    // Prowlarr proxies magnet-only indexers with a redirect; the escaped tracker must survive as-is.
+    private const string ProxiedMagnet = "magnet:?xt=urn:btih:1&dn=The%20Hobbit&tr=udp%3A%2F%2Ftracker.test%3A1337";
+
     public sealed class EmptySettings : IProviderSettings;
 
     private sealed class FakeIndexer : Provider<EmptySettings>, IIndexer
@@ -305,7 +309,7 @@ public class BookTests
         public Task<IReadOnlyList<ReleaseInfo>> SearchAsync(IProviderSettings settings, SearchCriteria criteria, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ReleaseInfo>>(
             [
-                Release("1", "J.R.R. Tolkien - The Hobbit (1937) [EPUB]"),
+                Release("1", "J.R.R. Tolkien - The Hobbit (1937) [EPUB]") with { DownloadUrl = "https://indexer.test/dl/1" },
                 Release("2", "Tolkien - The Hobbit FLAC"),
                 Release("3", "Tolkien - The Silmarillion EPUB"),
             ]);
@@ -322,6 +326,8 @@ public class BookTests
 
         public List<bool> Removed { get; } = [];
 
+        public List<string?> Urls { get; } = [];
+
         public bool SeedingDone { get; set; }
 
         public override ProviderKind Kind => ProviderKind.DownloadClient;
@@ -333,6 +339,7 @@ public class BookTests
         public Task<string> AddAsync(IProviderSettings settings, ReleaseInfo release, byte[]? file, CancellationToken cancellationToken)
         {
             Added.Add(release.Title);
+            Urls.Add(file is null ? release.DownloadUrl : null);
             return Task.FromResult("hash" + release.Guid);
         }
 
@@ -353,6 +360,13 @@ public class BookTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (request.RequestUri!.AbsolutePath == "/dl/1")
+            {
+                var redirect = new HttpResponseMessage(HttpStatusCode.Redirect);
+                redirect.Headers.Location = new Uri(ProxiedMagnet);
+                return Task.FromResult(redirect);
+            }
+
             var json = request.RequestUri!.AbsolutePath switch
             {
                 "/search.json" => """{"numFound":1,"docs":[{"key":"/works/OL1W","title":"The Hobbit","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1937}]}""",

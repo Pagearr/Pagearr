@@ -117,6 +117,14 @@ public class DownloadClientTests
         Assert.That(handler.Requests.Count(r => r.Path == "/api/v2/torrents/info"), Is.EqualTo(2));
     }
 
+    [TestCase("0:12:34", 754)]
+    [TestCase("26:00:00", 93600)]
+    [TestCase("1:02:00:00", 93600)]
+    [TestCase("0:00:00", null)]
+    [TestCase("unknown", null)]
+    public void SabnzbdParsesTimeLeft(string value, int? seconds) =>
+        Assert.That(Sabnzbd.TimeLeft(value)?.TotalSeconds, Is.EqualTo(seconds is null ? null : (double?)seconds));
+
     [Test]
     public async Task SabnzbdSendsPriorityAndCredentials()
     {

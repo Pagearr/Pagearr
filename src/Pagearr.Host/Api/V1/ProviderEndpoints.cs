@@ -185,6 +185,32 @@ internal static class BookEndpoints
         api.MapDelete("/queue/book/{id:int}", async (int id, bool? removeFromClient, bool? blocklist, DownloadTracker tracker, CancellationToken ct) =>
             await tracker.RemoveAsync(id, removeFromClient != false, blocklist == true, ct) ? Results.Ok() : Results.NotFound());
 
+        api.MapPost("/queue/book/{id:int}/pause", async (int id, DownloadTracker tracker, CancellationToken ct) =>
+            await tracker.SetPausedAsync(id, true, ct) is { } error ? LibraryEndpoints.Validation("id", error) : Results.Ok());
+
+        api.MapPost("/queue/book/{id:int}/resume", async (int id, DownloadTracker tracker, CancellationToken ct) =>
+            await tracker.SetPausedAsync(id, false, ct) is { } error ? LibraryEndpoints.Validation("id", error) : Results.Ok());
+
+        api.MapPost("/queue/book/{id:int}/retry", (int id, DownloadTracker tracker, TaskManager tasks) =>
+        {
+            if (!tracker.RetryImport(id))
+            {
+                return Results.NotFound();
+            }
+
+            tasks.Push("CheckDownloads", null);
+            return Results.Ok();
+        });
+
+        api.MapGet("/queue/book/{id:int}/import", (int id, DownloadTracker tracker) =>
+        {
+            var (source, files, error) = tracker.ManualImportFiles(id);
+            return error is null ? Results.Ok(new { source, files }) : LibraryEndpoints.Validation("id", error);
+        });
+
+        api.MapPost("/queue/book/{id:int}/import", async (int id, ManualImportRequest request, DownloadTracker tracker, CancellationToken ct) =>
+            await tracker.ManualImportAsync(id, request.BookId, request.Paths ?? [], ct) is { } error ? LibraryEndpoints.Validation("paths", error) : Results.Ok());
+
         api.MapGet("/remotepathmapping", (DownloadTracker tracker) => tracker.Mappings());
 
         api.MapPost("/remotepathmapping", (RemotePathMapping input, DownloadTracker tracker) =>

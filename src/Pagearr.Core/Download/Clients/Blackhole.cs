@@ -58,6 +58,8 @@ public sealed class TorrentBlackhole : Provider<TorrentBlackholeSettings>, IDown
 
     public DownloadProtocol Protocol => DownloadProtocol.Torrent;
 
+    public bool CanPause => false;
+
     public Task<string> AddAsync(IProviderSettings settings, ReleaseInfo release, byte[]? file, CancellationToken cancellationToken)
     {
         var s = (TorrentBlackholeSettings)settings;
@@ -97,6 +99,8 @@ public sealed class UsenetBlackhole : Provider<UsenetBlackholeSettings>, IDownlo
     public override string? ProtocolName => "usenet";
 
     public DownloadProtocol Protocol => DownloadProtocol.Usenet;
+
+    public bool CanPause => false;
 
     public Task<string> AddAsync(IProviderSettings settings, ReleaseInfo release, byte[]? file, CancellationToken cancellationToken) =>
         file is null

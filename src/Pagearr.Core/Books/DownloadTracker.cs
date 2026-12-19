@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using Pagearr.Common;
@@ -82,7 +81,10 @@ public sealed record BookQueueItem(
     long Size,
     long Remaining,
     string? Message,
-    DateTime Grabbed);
+    DateTime Grabbed,
+    long? BytesPerSecond,
+    int? EtaSeconds,
+    bool CanPause);
 
 /// <summary>
 /// Completed download handling, like Sonarr's CompletedDownloadService: polls the clients, imports finished
@@ -96,6 +98,7 @@ public sealed class DownloadTracker(
     NotificationService notifications,
     ConfigRepository config,
     ReleaseService releases,
+    ImportService importer,
     ILogger<DownloadTracker> logger)
 {
     private readonly Dictionary<int, DownloadClientItem> _live = [];
@@ -109,7 +112,7 @@ public sealed class DownloadTracker(
 
     public IReadOnlyList<BookQueueItem> Queue()
     {
-        var clients = providers.All(ProviderKind.DownloadClient).ToDictionary(c => c.Id, c => c.Name);
+        var clients = providers.All(ProviderKind.DownloadClient).ToDictionary(c => c.Id);
         var bookList = books.All().ToDictionary(b => b.Id);
         lock (_live)
         {
@@ -124,8 +127,11 @@ public sealed class DownloadTracker(
                     _ => live?.Status.ToString().ToLowerInvariant() ?? "queued",
                 };
                 return new BookQueueItem(d.Id, d.BookId, book.MediaType, book.Title, book.AuthorName, d.Title, d.Indexer,
-                    d.Protocol.ToString().ToLowerInvariant(), clients.GetValueOrDefault(d.DownloadClientId, "?"), status,
-                    live?.TotalSize ?? d.Size, live?.RemainingSize ?? d.Size, d.Message ?? live?.Message, d.Grabbed);
+                    d.Protocol.ToString().ToLowerInvariant(), clients.GetValueOrDefault(d.DownloadClientId)?.Name ?? "?", status,
+                    live?.TotalSize ?? d.Size, live?.RemainingSize ?? d.Size, d.Message ?? live?.Message, d.Grabbed,
+                    live?.BytesPerSecond, (int?)live?.Eta?.TotalSeconds,
+                    live is { Status: DownloadItemStatus.Queued or DownloadItemStatus.Downloading or DownloadItemStatus.Paused }
+                        && clients.GetValueOrDefault(d.DownloadClientId)?.Provider is IDownloadClient { CanPause: true });
             })];
         }
     }
@@ -157,7 +163,118 @@ public sealed class DownloadTracker(
         }
 
         SetStatus(download.Id, DownloadStatus.Removed, null);
+        if (books.Get(download.BookId) is { } book)
+        {
+            history.Add(HistoryEventType.DownloadRemoved, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id,
+                message: $"{download.Title} was removed from the queue{(blocklist ? " and blocklisted" : string.Empty)}.");
+        }
+
         return true;
+    }
+
+    /// <summary>Pauses or resumes a download in its client.</summary>
+    public async Task<string?> SetPausedAsync(int id, bool paused, CancellationToken cancellationToken)
+    {
+        if (Active().FirstOrDefault(d => d.Id == id) is not { } download
+            || providers.Get(ProviderKind.DownloadClient, download.DownloadClientId) is not { Provider: IDownloadClient client } definition)
+        {
+            return "This download is no longer in the queue.";
+        }
+
+        try
+        {
+            await (paused ? client.PauseAsync(definition.Settings, download.DownloadId, cancellationToken) : client.ResumeAsync(definition.Settings, download.DownloadId, cancellationToken));
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or NotSupportedException)
+        {
+            return e.Message;
+        }
+
+        lock (_live)
+        {
+            if (_live.TryGetValue(id, out var live))
+            {
+                _live[id] = live with { Status = paused ? DownloadItemStatus.Paused : DownloadItemStatus.Queued, BytesPerSecond = null, Eta = null };
+            }
+        }
+
+        logger.LogInformation("{Action} {Title} in {Client}", paused ? "Paused" : "Resumed", download.Title, definition.Name);
+        return null;
+    }
+
+    /// <summary>Puts a blocked import back so the next client check tries again (after the user fixed the cause).</summary>
+    public bool RetryImport(int id)
+    {
+        if (Active().FirstOrDefault(d => d.Id == id && d.Status == DownloadStatus.ImportBlocked) is not { } download)
+        {
+            return false;
+        }
+
+        SetStatus(download.Id, DownloadStatus.Downloading, null);
+        return true;
+    }
+
+    /// <summary>Media files in a finished download, for the manual import dialog.</summary>
+    public (string? Source, IReadOnlyList<ImportFile> Files, string? Error) ManualImportFiles(int id)
+    {
+        var download = Active().FirstOrDefault(d => d.Id == id);
+        var book = download is null ? null : books.Get(download.BookId);
+        if (download is null || book is null)
+        {
+            return (null, [], "This download is no longer in the queue.");
+        }
+
+        DownloadClientItem? live;
+        lock (_live)
+        {
+            live = _live.GetValueOrDefault(id);
+        }
+
+        var definition = providers.Get(ProviderKind.DownloadClient, download.DownloadClientId);
+        var source = definition is null ? null : MapPath(definition, live?.OutputPath);
+        if (source is null || (!File.Exists(source) && !Directory.Exists(source)))
+        {
+            return (source, [], live?.OutputPath is null
+                ? "The download client has not reported where the files are yet."
+                : $"Pagearr cannot see '{live.OutputPath}'. Mount the download folder into Pagearr at the same path, or add a remote path mapping.");
+        }
+
+        return (source, ImportService.Scan(source, book.MediaType), null);
+    }
+
+    /// <summary>Imports files the user chose from a download into a book (which may differ from the one grabbed).</summary>
+    public async Task<string?> ManualImportAsync(int id, int bookId, IReadOnlyList<string> paths, CancellationToken cancellationToken)
+    {
+        var (source, _, error) = ManualImportFiles(id);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        var book = books.Get(bookId);
+        if (book is null)
+        {
+            return "Choose a book.";
+        }
+
+        // Only files from this download, so the API cannot be used to copy arbitrary files into the library.
+        var available = ImportService.Scan(source!, book.MediaType).ToDictionary(f => f.Path, StringComparer.Ordinal);
+        var chosen = paths.Select(p => available.GetValueOrDefault(p)).ToList();
+        if (chosen.Any(f => f is null))
+        {
+            return "Some of the chosen files are not part of this download.";
+        }
+
+        var download = Active().First(d => d.Id == id);
+        error = importer.Import(book, [.. chosen!], download.Title, manual: true);
+        if (error is not null)
+        {
+            SetStatus(download.Id, DownloadStatus.ImportBlocked, error);
+            return error;
+        }
+
+        await FinishImportAsync(download, cancellationToken);
+        return null;
     }
 
     public IReadOnlyList<RemotePathMapping> Mappings()
@@ -295,62 +412,34 @@ public sealed class DownloadTracker(
             return;
         }
 
-        var files = (File.Exists(source) ? [source] : Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-            .Select(f => (Path: f, Format: System.IO.Path.GetExtension(f).TrimStart('.').ToLowerInvariant()))
-            .Where(f => profile.Rank(f.Format) != int.MaxValue && !System.IO.Path.GetFileName(f.Path).StartsWith('.'))
-            .ToList();
-        if (files.Count == 0)
+        var (chosen, error) = ImportService.Choose(ImportService.Scan(source, book.MediaType), book, profile);
+        if (error is not null)
         {
-            SetStatus(download.Id, DownloadStatus.ImportBlocked, $"No {string.Join("/", profile.FormatList).ToUpperInvariant()} files in the download.");
-            return;
-        }
-
-        // Ebooks: one file in the best format. Audiobooks: every file of the best format (multi-part books).
-        var best = files.MinBy(f => profile.Rank(f.Format)).Format;
-        var chosen = files.Where(f => f.Format == best).OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
-        if (book.MediaType == MediaType.Book)
-        {
-            chosen = [chosen.MaxBy(f => new FileInfo(f.Path).Length)];
-        }
-
-        if (book.FileCount > 0 && profile.Rank(best) >= profile.Rank(book.Format))
-        {
-            SetStatus(download.Id, DownloadStatus.ImportBlocked, $"{best.ToUpperInvariant()} is not an upgrade over the {book.Format?.ToUpperInvariant()} on disk.");
+            SetStatus(download.Id, DownloadStatus.ImportBlocked, error);
             return;
         }
 
         SetStatus(download.Id, DownloadStatus.ImportPending, null);
-        var imported = new List<(string Path, long Size, string Format)>();
-        try
+        error = importer.Import(book, chosen, download.Title, manual: false);
+        if (error is not null)
         {
-            Directory.CreateDirectory(book.Path);
-            var baseName = FileNames.Clean($"{book.AuthorName} - {book.Title}");
-            for (var i = 0; i < chosen.Count; i++)
-            {
-                var name = chosen.Count == 1 ? $"{baseName}.{best}" : $"{baseName} - Part {i + 1:D2}.{best}";
-                var target = FileNames.Inside(book.Path, name);
-                Transfer(chosen[i].Path, target);
-                imported.Add((target, new FileInfo(target).Length, best));
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            foreach (var file in imported)
-            {
-                TryDelete(file.Path);
-            }
-
-            SetStatus(download.Id, DownloadStatus.ImportBlocked, $"Import failed: {e.Message}");
-            logger.LogWarning("Import of {Title} failed: {Error}", download.Title, e.Message);
+            SetStatus(download.Id, DownloadStatus.ImportBlocked, error);
             return;
         }
 
-        books.ReplaceFiles(book, imported);
+        await FinishImportAsync(download, cancellationToken, item, clientDefinition, client);
+    }
+
+    /// <summary>After an import: tell the client (post-import category) and remove it when it may be removed, like Sonarr.</summary>
+    private async Task FinishImportAsync(DownloadRecord download, CancellationToken cancellationToken, DownloadClientItem? item = null, ProviderDefinition? clientDefinition = null, IDownloadClient? client = null)
+    {
         SetStatus(download.Id, DownloadStatus.Imported, null);
-        var label = $"{book.AuthorName} - {book.Title}";
-        history.Add(HistoryEventType.Imported, book.MediaType, label, book.Id, message: $"{download.Title} → {book.Path}");
-        notifications.Notify(NotificationEvent.Import, "Imported", $"{label} ({best.ToUpperInvariant()})");
-        logger.LogInformation("Imported {Count} file(s) for {Book}", imported.Count, label);
+        clientDefinition ??= providers.Get(ProviderKind.DownloadClient, download.DownloadClientId);
+        client ??= clientDefinition?.Provider as IDownloadClient;
+        if (clientDefinition is null || client is null)
+        {
+            return;
+        }
 
         try
         {
@@ -361,8 +450,11 @@ public sealed class DownloadTracker(
             logger.LogWarning("Could not mark {Title} as imported in {Client}: {Error}", download.Title, clientDefinition.Name, e.Message);
         }
 
-        // Like Sonarr: removal waits until the client says it can be removed (torrents: seed goal met).
-        await RemoveIfDoneAsync(download with { Status = DownloadStatus.Imported }, item, clientDefinition, client, cancellationToken);
+        // Like Sonarr: removal waits until the client says it can be removed (torrents: seed goal met); later checks retry.
+        if (item is not null)
+        {
+            await RemoveIfDoneAsync(download with { Status = DownloadStatus.Imported }, item, clientDefinition, client, cancellationToken);
+        }
     }
 
     private async Task RemoveIfDoneAsync(DownloadRecord download, DownloadClientItem item, ProviderDefinition clientDefinition, IDownloadClient client, CancellationToken cancellationToken)
@@ -461,43 +553,6 @@ public sealed class DownloadTracker(
             .FirstOrDefault();
         return mapping.RemotePath is null ? path : System.IO.Path.Combine(mapping.LocalPath, path[mapping.RemotePath.Length..].TrimStart('/', '\\'));
     }
-
-    /// <summary>Hardlink when source and target are on the same filesystem, otherwise copy via a temporary file.</summary>
-    private static void Transfer(string source, string target)
-    {
-        if (File.Exists(target))
-        {
-            File.Delete(target);
-        }
-
-        var linked = OperatingSystem.IsWindows() ? CreateHardLink(target, source, IntPtr.Zero) : link(source, target) == 0;
-        if (!linked)
-        {
-            var temp = target + ".partial";
-            File.Copy(source, temp, overwrite: true);
-            File.Move(temp, target, overwrite: true);
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-        }
-    }
-
-    [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = CharSet.Unicode, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
-
-    [DllImport("libc", SetLastError = true)]
-#pragma warning disable SA1300, IDE1006 // libc function name
-    private static extern int link(string oldPath, string newPath);
-#pragma warning restore SA1300, IDE1006
 }
 
 public sealed class BookSearchTask(ReleaseService releases) : IPagearrTask

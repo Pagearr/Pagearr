@@ -94,6 +94,10 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
         var items = new List<DownloadClientItem>();
         using (var q = await ApiAsync(s, "mode=queue", null, cancellationToken))
         {
+            // SABnzbd downloads one job at a time and reports the speed for the whole queue.
+            var speed = q.RootElement.TryGetProperty("queue", out var queue) && double.TryParse(Str(queue, "kbpersec"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var kb)
+                ? (long)(kb * 1024)
+                : (long?)null;
             foreach (var slot in Slots(q.RootElement, "queue"))
             {
                 if (!IsOurs(s, Str(slot, "cat")))
@@ -115,7 +119,9 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
                         _ => DownloadItemStatus.Queued,
                     },
                     null,
-                    null));
+                    null,
+                    BytesPerSecond: status == "Downloading" ? speed : null,
+                    Eta: TimeLeft(Str(slot, "timeleft"))));
             }
         }
 
@@ -146,6 +152,26 @@ public sealed class Sabnzbd(IHttpClientFactory http) : Provider<SabnzbdSettings>
         }
 
         return items;
+    }
+
+    public async Task PauseAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) =>
+        (await ApiAsync((SabnzbdSettings)settings, $"mode=queue&name=pause&value={Uri.EscapeDataString(downloadId)}", null, cancellationToken)).Dispose();
+
+    public async Task ResumeAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) =>
+        (await ApiAsync((SabnzbdSettings)settings, $"mode=queue&name=resume&value={Uri.EscapeDataString(downloadId)}", null, cancellationToken)).Dispose();
+
+    /// <summary>SABnzbd "timeleft" is h:mm:ss (hours can exceed 24) or d:hh:mm:ss.</summary>
+    public static TimeSpan? TimeLeft(string? value)
+    {
+        var parts = value?.Split(':');
+        if (parts is not { Length: 3 or 4 } || !parts.All(p => int.TryParse(p, out _)))
+        {
+            return null;
+        }
+
+        var n = parts.Select(int.Parse).ToArray();
+        var eta = n.Length == 4 ? new TimeSpan(n[0], n[1], n[2], n[3]) : new TimeSpan(n[0], n[1], n[2]);
+        return eta > TimeSpan.Zero ? eta : null;
     }
 
     public async Task RemoveAsync(IProviderSettings settings, string downloadId, bool deleteData, CancellationToken cancellationToken)

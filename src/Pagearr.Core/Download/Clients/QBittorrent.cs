@@ -215,7 +215,9 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
                     status,
                     string.IsNullOrEmpty(path) ? Str(t, "save_path") : path,
                     status == DownloadItemStatus.Failed ? $"qBittorrent reports: {state}" : null,
-                    state is "pausedUP" or "stoppedUP" && !(s.PostImportCategory.Length > 0 && Str(t, "category") == s.PostImportCategory)));
+                    state is "pausedUP" or "stoppedUP" && !(s.PostImportCategory.Length > 0 && Str(t, "category") == s.PostImportCategory),
+                    Long(t, "dlspeed") is > 0 and var rate ? rate : null,
+                    Long(t, "eta") is > 0 and < 8640000 and var eta ? TimeSpan.FromSeconds(eta) : null));
             }
         }
 
@@ -230,6 +232,25 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
             ["hashes"] = downloadId,
             ["deleteFiles"] = deleteData ? "true" : "false",
         }), cancellationToken);
+    }
+
+    // qBittorrent 5 renamed pause/resume to stop/start; older versions answer 404 to the new names.
+    public Task PauseAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) =>
+        PostEitherAsync((QBittorrentSettings)settings, "/api/v2/torrents/stop", "/api/v2/torrents/pause", downloadId, cancellationToken);
+
+    public Task ResumeAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) =>
+        PostEitherAsync((QBittorrentSettings)settings, "/api/v2/torrents/start", "/api/v2/torrents/resume", downloadId, cancellationToken);
+
+    private async Task PostEitherAsync(QBittorrentSettings s, string path, string legacyPath, string hash, CancellationToken ct)
+    {
+        try
+        {
+            await PostHashesAsync(s, path, hash, null, ct);
+        }
+        catch (InvalidOperationException)
+        {
+            await PostHashesAsync(s, legacyPath, hash, null, ct);
+        }
     }
 
     protected override async Task<string?> TestAsync(QBittorrentSettings settings, CancellationToken cancellationToken)

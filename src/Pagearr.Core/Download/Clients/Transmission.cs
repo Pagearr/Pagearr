@@ -135,7 +135,7 @@ public sealed class Transmission(IHttpClientFactory http) : Provider<Transmissio
         var s = (TransmissionSettings)settings;
         var res = await RpcAsync(s, "torrent-get", new Dictionary<string, object?>
         {
-            ["fields"] = new[] { "hashString", "name", "downloadDir", "totalSize", "leftUntilDone", "status", "errorString", "error", "labels", "isFinished", "percentDone" },
+            ["fields"] = new[] { "hashString", "name", "downloadDir", "totalSize", "leftUntilDone", "status", "errorString", "error", "labels", "isFinished", "percentDone", "rateDownload", "eta" },
         }, cancellationToken);
         var items = new List<DownloadClientItem>();
         if (!res.TryGetProperty("torrents", out var torrents) || torrents.ValueKind != JsonValueKind.Array)
@@ -172,7 +172,9 @@ public sealed class Transmission(IHttpClientFactory http) : Provider<Transmissio
                 mapped,
                 dir.TrimEnd('/', '\\') + "/" + name,
                 error > 0 ? Str(t, "errorString") : null,
-                finished || (status == 0 && percent >= 1)));
+                finished || (status == 0 && percent >= 1),
+                Long(t, "rateDownload") is > 0 and var rate ? rate : null,
+                Eta(t, "eta")));
         }
 
         return items;
@@ -184,6 +186,15 @@ public sealed class Transmission(IHttpClientFactory http) : Provider<Transmissio
             ["ids"] = new[] { downloadId },
             ["delete-local-data"] = deleteData,
         }, cancellationToken);
+
+    public async Task PauseAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) =>
+        await RpcAsync((TransmissionSettings)settings, "torrent-stop", new Dictionary<string, object?> { ["ids"] = new[] { downloadId } }, cancellationToken);
+
+    public async Task ResumeAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) =>
+        await RpcAsync((TransmissionSettings)settings, "torrent-start", new Dictionary<string, object?> { ["ids"] = new[] { downloadId } }, cancellationToken);
+
+    private static TimeSpan? Eta(JsonElement t, string field) =>
+        t.TryGetProperty(field, out var e) && e.ValueKind == JsonValueKind.Number && e.GetDouble() is > 0 and < 365 * 86400 and var seconds ? TimeSpan.FromSeconds(seconds) : null;
 
     protected override async Task<string?> TestAsync(TransmissionSettings settings, CancellationToken cancellationToken)
     {

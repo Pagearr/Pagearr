@@ -117,6 +117,8 @@ public enum DownloadItemStatus
 /// <param name="DownloadId">qBittorrent: lower-case info hash. SABnzbd: nzo_id.</param>
 /// <param name="OutputPath">Path as the download client sees it (remote path mappings are applied by Pagearr).</param>
 /// <param name="CanBeRemoved">Torrents: the seed goal is met (or the client stopped seeding), so removing is safe. Usenet: true when completed.</param>
+/// <param name="BytesPerSecond">Current download speed, when the client reports it.</param>
+/// <param name="Eta">Time left as the client estimates it.</param>
 public sealed record DownloadClientItem(
     string DownloadId,
     string Title,
@@ -126,7 +128,9 @@ public sealed record DownloadClientItem(
     DownloadItemStatus Status,
     string? OutputPath,
     string? Message,
-    bool CanBeRemoved = false);
+    bool CanBeRemoved = false,
+    long? BytesPerSecond = null,
+    TimeSpan? Eta = null);
 
 public interface IDownloadClient : IProvider
 {
@@ -145,6 +149,15 @@ public interface IDownloadClient : IProvider
 
     /// <summary>Called after a successful import (qBittorrent moves it to the post-import category). Default: nothing.</summary>
     Task MarkImportedAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>False for clients without a queue to pause (Blackhole).</summary>
+    bool CanPause => true;
+
+    Task PauseAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This download client cannot pause downloads.");
+
+    Task ResumeAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This download client cannot resume downloads.");
 }
 
 /// <summary>Shared by download client settings: the category (or folder) Pagearr uses and tracks.</summary>
@@ -172,6 +185,7 @@ public enum NotificationEvent
     DownloadFailed,
     HealthIssue,
     Added,
+    ImportFailed,
 }
 
 public sealed record NotificationMessage(NotificationEvent Event, string Title, string Body);
@@ -199,6 +213,9 @@ public abstract class NotificationSettingsBase : IProviderSettings
     [Field(104, "On Added", Type = FieldType.Checkbox, HelpText = "Something new was added to the library.")]
     public bool OnAdded { get; set; }
 
+    [Field(105, "On Import Failure", Type = FieldType.Checkbox, HelpText = "A finished download or watched file could not be imported.")]
+    public bool OnImportFailed { get; set; } = true;
+
     public bool Wants(NotificationEvent e) => e switch
     {
         NotificationEvent.Grab => OnGrab,
@@ -206,6 +223,7 @@ public abstract class NotificationSettingsBase : IProviderSettings
         NotificationEvent.DownloadFailed => OnDownloadFailed,
         NotificationEvent.HealthIssue => OnHealthIssue,
         NotificationEvent.Added => OnAdded,
+        NotificationEvent.ImportFailed => OnImportFailed,
         _ => false,
     };
 

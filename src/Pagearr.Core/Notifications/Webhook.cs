@@ -42,6 +42,7 @@ public sealed class Webhook(IHttpClientFactory http) : Provider<WebhookSettings>
         NotificationEvent.Import => "import",
         NotificationEvent.DownloadFailed => "downloadFailed",
         NotificationEvent.HealthIssue => "healthIssue",
+        NotificationEvent.ImportFailed => "importFailed",
         _ => "added",
     };
 

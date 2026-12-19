@@ -1,3 +1,4 @@
+using Pagearr.Common;
 using Pagearr.Core.Backup;
 using Pagearr.Core.Health;
 using Pagearr.Core.History;
@@ -37,11 +38,15 @@ internal static class ActivityEndpoints
 
         api.MapGet("/queue", (EpisodeDownloader downloader) => downloader.Queue());
 
-        api.MapGet("/history", (HistoryService history, int page = 1, int pageSize = 50) =>
+        api.MapGet("/history", (HistoryService history, int page = 1, int pageSize = 50, string? eventType = null, string? mediaType = null, string? search = null) =>
         {
             page = Math.Max(1, page);
             pageSize = Math.Clamp(pageSize, 1, 250);
-            var (records, total) = history.Page(page, pageSize);
+            var types = (eventType ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(t => Enum.TryParse<HistoryEventType>(t, ignoreCase: true, out var v) ? v : (HistoryEventType?)null)
+                .OfType<HistoryEventType>().ToList();
+            MediaType? media = Enum.TryParse<MediaType>(mediaType, ignoreCase: true, out var m) ? m : null;
+            var (records, total) = history.Page(page, pageSize, types, media, search);
             return new HistoryPage(page, pageSize, total, records);
         });
 

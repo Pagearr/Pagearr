@@ -152,6 +152,18 @@ public sealed class Nzbget(IHttpClientFactory http) : Provider<NzbgetSettings>, 
         using var _ = await RpcAsync(s, "editqueue", [command, string.Empty, new[] { id }], cancellationToken);
     }
 
+    public Task PauseAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) => EditAsync((NzbgetSettings)settings, "GroupPause", downloadId, cancellationToken);
+
+    public Task ResumeAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) => EditAsync((NzbgetSettings)settings, "GroupResume", downloadId, cancellationToken);
+
+    private async Task EditAsync(NzbgetSettings s, string command, string downloadId, CancellationToken ct)
+    {
+        if (int.TryParse(downloadId, out var id))
+        {
+            using var _ = await RpcAsync(s, "editqueue", [command, string.Empty, new[] { id }], ct);
+        }
+    }
+
     protected override async Task<string?> TestAsync(NzbgetSettings settings, CancellationToken cancellationToken)
     {
         try

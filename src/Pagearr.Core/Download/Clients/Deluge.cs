@@ -50,7 +50,7 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
 {
     private static readonly string[] Fields =
     [
-        "name", "hash", "state", "progress", "total_size", "total_done", "save_path", "message", "is_finished", "ratio", "stop_ratio", "stop_at_ratio", "label",
+        "name", "hash", "state", "progress", "total_size", "total_done", "save_path", "message", "is_finished", "ratio", "stop_ratio", "stop_at_ratio", "label", "download_payload_rate", "eta",
     ];
 
     private readonly ConcurrentDictionary<string, string> _sessions = new();
@@ -143,7 +143,9 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
                 status,
                 (Str(t, "save_path") ?? string.Empty).TrimEnd('/', '\\') + "/" + name,
                 status == DownloadItemStatus.Failed ? Str(t, "message") : null,
-                state == "Paused" && finished));
+                state == "Paused" && finished,
+                Long(t, "download_payload_rate") is > 0 and var rate ? rate : null,
+                Eta(t, "eta")));
         }
 
         return items;
@@ -151,6 +153,15 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
 
     public async Task RemoveAsync(IProviderSettings settings, string downloadId, bool deleteData, CancellationToken cancellationToken) =>
         await CallAsync((DelugeSettings)settings, "core.remove_torrent", [downloadId, deleteData], cancellationToken);
+
+    public async Task PauseAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) =>
+        await CallAsync((DelugeSettings)settings, "core.pause_torrent", [new[] { downloadId }], cancellationToken);
+
+    public async Task ResumeAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken) =>
+        await CallAsync((DelugeSettings)settings, "core.resume_torrent", [new[] { downloadId }], cancellationToken);
+
+    private static TimeSpan? Eta(JsonElement t, string field) =>
+        t.TryGetProperty(field, out var e) && e.ValueKind == JsonValueKind.Number && e.GetDouble() is > 0 and < 365 * 86400 and var seconds ? TimeSpan.FromSeconds(seconds) : null;
 
     public async Task MarkImportedAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken)
     {

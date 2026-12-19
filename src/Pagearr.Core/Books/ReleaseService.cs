@@ -71,12 +71,31 @@ public sealed partial class ReleaseService(
                 : "No indexer has automatic search enabled.");
         }
 
-        var criteria = new SearchCriteria($"{book.AuthorName} {book.Title.Split(':')[0]}", book.AuthorName, book.Title, book.MediaType);
-        var tasks = indexers.Select(async x =>
+        var title = book.Title.Split(':')[0];
+        var criteria = new SearchCriteria($"{book.AuthorName} {title}", book.AuthorName, book.Title, book.MediaType);
+        var releases = await GatherAsync(criteria);
+        var decisions = Decide(book, profile, releases);
+
+        // Like Readarr: posts often leave the author out or mangle it, so fall back to the title alone.
+        if (!decisions.Any(d => d.Approved) && !string.IsNullOrWhiteSpace(book.AuthorName))
+        {
+            releases = [.. releases.Concat(await GatherAsync(criteria with { Query = title })).DistinctBy(r => (r.IndexerId, r.Guid))];
+            decisions = Decide(book, profile, releases);
+        }
+
+        lock (_cache)
+        {
+            _cache[$"{book.Id}"] = (DateTime.UtcNow, decisions);
+        }
+
+        books.MarkSearched(book.Id);
+        return (decisions, errors);
+
+        async Task<List<ReleaseInfo>> GatherAsync(SearchCriteria query) => (await Task.WhenAll(indexers.Select(async x =>
         {
             try
             {
-                var found = await x.Provider.SearchAsync(x.Settings, criteria, cancellationToken);
+                var found = await x.Provider.SearchAsync(x.Settings, query, cancellationToken);
                 providers.RecordSuccess(x.Definition);
                 return found.Select(r => r with { IndexerId = x.Definition.Id, Indexer = string.IsNullOrEmpty(r.Indexer) ? x.Definition.Name : r.Indexer });
             }
@@ -90,16 +109,7 @@ public sealed partial class ReleaseService(
 
                 return [];
             }
-        });
-        var releases = (await Task.WhenAll(tasks)).SelectMany(r => r).DistinctBy(r => (r.IndexerId, r.Guid)).ToList();
-        var decisions = Decide(book, profile, releases);
-        lock (_cache)
-        {
-            _cache[$"{book.Id}"] = (DateTime.UtcNow, decisions);
-        }
-
-        books.MarkSearched(book.Id);
-        return (decisions, errors);
+        }))).SelectMany(r => r).DistinctBy(r => (r.IndexerId, r.Guid)).ToList();
     }
 
     public IReadOnlyList<ReleaseDecision> Decide(Book book, QualityProfile profile, IReadOnlyList<ReleaseInfo> releases)

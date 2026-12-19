@@ -149,9 +149,14 @@ function PickerModal({
         ]
       : [['Other', all]]
   return (
-    <Modal title={addTitles[kind]} onClose={onClose}>
+    <Modal
+      title={addTitles[kind]}
+      onClose={onClose}
+      wide
+      footer={<Button onClick={onClose}>Close</Button>}
+    >
       {schema.error && <Alert kind="danger">{schema.error.message}</Alert>}
-      {pickerIntros[kind] && <p className={styles.intro}>{pickerIntros[kind]}</p>}
+      {pickerIntros[kind] && <Alert>{pickerIntros[kind]}</Alert>}
       {groups.map(([heading, items]) =>
         items.length === 0 ? null : (
           <div key={heading}>
@@ -172,19 +177,23 @@ function PickCard({ t, onPick }: { t: ProviderResource; onPick: (t: ProviderReso
   const [open, setOpen] = useState(false)
   return (
     <div className={styles.pickCard}>
-      <button type="button" onClick={() => onPick({ ...t, name: t.implementationName })}>
+      <button
+        type="button"
+        className={styles.pickName}
+        onClick={() => onPick({ ...t, name: t.implementationName })}
+      >
         {t.implementationName}
       </button>
       {t.infoLink && (
-        <a className={styles.link} href={t.infoLink} target="_blank" rel="noreferrer">
-          More info
+        <a className={styles.moreInfo} href={t.infoLink} target="_blank" rel="noreferrer">
+          More Info
         </a>
       )}
       {t.presets && t.presets.length > 0 && (
         <div className={styles.presets}>
-          <Button onClick={() => setOpen(!open)}>
-            Presets <ChevronDown size={14} />
-          </Button>
+          <button type="button" className={styles.presetButton} onClick={() => setOpen(!open)}>
+            Presets <ChevronDown size={12} />
+          </button>
           {open && (
             <div className={styles.presetMenu}>
               {t.presets.map((p) => (

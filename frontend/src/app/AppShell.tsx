@@ -1,5 +1,7 @@
-import { LogOut, Menu, Moon, Sun } from 'lucide-react'
+import { useMutation } from '@tanstack/react-query'
+import { LogOut, Menu, Moon, RotateCw, Sun, User } from 'lucide-react'
 import { useState } from 'react'
+import { post } from '../api/client'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { LogoMark } from '../components/Logo'
 import { useAuthStatus, useLogout } from '../features/auth/useAuth'
@@ -13,6 +15,12 @@ export function AppShell() {
   const logout = useLogout()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  // "Local" and "External" are the bypass identities (local network, reverse proxy): nothing to sign out of.
+  const signedIn =
+    auth?.hasUsers !== false &&
+    auth?.method !== 'external' &&
+    auth?.username !== 'Local' &&
+    auth?.username !== 'External'
 
   return (
     <div className={styles.shell}>
@@ -39,19 +47,11 @@ export function AppShell() {
           >
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
-          {auth?.hasUsers !== false && (
-            <>
-              {auth?.username && <span className={styles.user}>{auth.username}</span>}
-              <button
-                type="button"
-                className={styles.iconButton}
-                onClick={() => logout.mutate()}
-                title="Sign out"
-              >
-                <LogOut size={18} />
-              </button>
-            </>
-          )}
+          <UserMenu
+            username={signedIn ? (auth?.username ?? null) : null}
+            canLogout={signedIn}
+            onLogout={() => logout.mutate()}
+          />
         </div>
       </header>
 
@@ -92,6 +92,67 @@ export function AppShell() {
       <main className={styles.main}>
         <Outlet />
       </main>
+    </div>
+  )
+}
+
+/** Sonarr/Radarr's person menu top right: restart and sign out. */
+function UserMenu({
+  username,
+  canLogout,
+  onLogout,
+}: {
+  username: string | null
+  canLogout: boolean
+  onLogout: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const restart = useMutation({ mutationFn: () => post('/system/restart') })
+  return (
+    <div
+      className={styles.userMenu}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+      }}
+    >
+      <button
+        type="button"
+        className={styles.iconButton}
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={username ?? 'Menu'}
+      >
+        <User size={18} />
+      </button>
+      {open && (
+        <div className={styles.dropdown} role="menu">
+          {username && <div className={styles.dropdownUser}>{username}</div>}
+          <button
+            type="button"
+            role="menuitem"
+            disabled={restart.isPending}
+            onClick={() => {
+              if (confirm('Are you sure you want to restart Pagearr?')) restart.mutate()
+              setOpen(false)
+            }}
+          >
+            <RotateCw size={14} /> Restart
+          </button>
+          {canLogout && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onLogout()
+              }}
+            >
+              <LogOut size={14} /> Logout
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

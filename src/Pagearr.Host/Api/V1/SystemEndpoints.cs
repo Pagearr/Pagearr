@@ -46,6 +46,8 @@ internal static class SystemEndpoints
                 StartTime);
         });
 
+        api.MapGet("/system/update", (Pagearr.Core.Update.UpdateService updates, bool? force, CancellationToken ct) => updates.CheckAsync(force == true, ct));
+
         api.MapGet("/config/host", (ApiKeyService apiKeys) => new HostConfig(apiKeys.Get()));
 
         api.MapPost("/config/host/apikey/reset", (ApiKeyService apiKeys) => new HostConfig(apiKeys.Reset()));

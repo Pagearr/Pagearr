@@ -1,6 +1,8 @@
 using Pagearr.Core.Backup;
 using Pagearr.Core.Books;
 using Pagearr.Core.Configuration;
+using Pagearr.Core.Jobs;
+using Pagearr.Core.MediaFiles;
 using Pagearr.Core.Podcasts;
 using Pagearr.Core.Providers;
 using Pagearr.Core.RootFolders;
@@ -26,8 +28,24 @@ public sealed class HealthService(
     ConfigRepository config,
     ProviderService providers,
     BookService books,
-    DownloadTracker downloads)
+    DownloadTracker downloads,
+    WatchFolderService watchFolders,
+    NotificationService notifications)
 {
+    private HashSet<string> _notified = [];
+
+    /// <summary>Sends "On Health Issue" notifications for warnings and errors that are new since the last run.</summary>
+    public void NotifyNewIssues()
+    {
+        var current = Check().Where(c => c.Type >= HealthLevel.Warning).ToList();
+        foreach (var issue in current.Where(c => !_notified.Contains(c.Message)))
+        {
+            notifications.Notify(Providers.NotificationEvent.HealthIssue, "Health issue", issue.Hint is null ? issue.Message : $"{issue.Message}\n{issue.Hint}");
+        }
+
+        _notified = [.. current.Select(c => c.Message)];
+    }
+
     public IReadOnlyList<HealthCheckResult> Check()
     {
         var results = new List<HealthCheckResult>();
@@ -104,6 +122,19 @@ public sealed class HealthService(
                 "See Queue for the reason, often a path Pagearr cannot see (Docker volume or remote path mapping)."));
         }
 
+        foreach (var folder in watchFolders.Folders().Where(f => !f.Accessible))
+        {
+            results.Add(new("WatchFolderCheck", HealthLevel.Error, $"Watched folder '{folder.Path}' is missing.",
+                "In Docker, check that the folder is mounted. Remove it under Settings > Media Management if it is no longer used."));
+        }
+
+        var pending = watchFolders.Pending().Count;
+        if (pending > 0)
+        {
+            results.Add(new("WatchFolderImportCheck", HealthLevel.Notice, $"{pending} item(s) in watched folders need a manual import.",
+                "See Activity > Queue."));
+        }
+
         if (!backups.Supported)
         {
             results.Add(new("BackupCheck", HealthLevel.Notice, "Pagearr does not back up PostgreSQL databases.",
@@ -111,5 +142,21 @@ public sealed class HealthService(
         }
 
         return results;
+    }
+}
+
+/// <summary>Like Sonarr's CheckHealth task: notifies about new health issues.</summary>
+public sealed class CheckHealthTask(HealthService health) : IPagearrTask
+{
+    public string Name => "CheckHealth";
+
+    public string DisplayName => "Check Health";
+
+    public TimeSpan DefaultInterval => TimeSpan.FromMinutes(5);
+
+    public Task ExecuteAsync(int? itemId, CancellationToken cancellationToken)
+    {
+        health.NotifyNewIssues();
+        return Task.CompletedTask;
     }
 }

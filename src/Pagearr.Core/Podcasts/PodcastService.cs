@@ -151,6 +151,15 @@ public sealed class PodcastService(
             new { podcastId }).Select(Utc)];
     }
 
+    /// <summary>Episodes published in [start, end), for the calendar.</summary>
+    public IReadOnlyList<Episode> EpisodesBetween(DateTime start, DateTime end)
+    {
+        using var connection = db.Open();
+        return [.. connection.Query<Episode>(
+            "SELECT * FROM \"Episodes\" WHERE \"PublishDate\" >= @start AND \"PublishDate\" < @end ORDER BY \"PublishDate\"",
+            new { start, end }).Select(Utc)];
+    }
+
     public Episode? GetEpisode(int id)
     {
         using var connection = db.Open();

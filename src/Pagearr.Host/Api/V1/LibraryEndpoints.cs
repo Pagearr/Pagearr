@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Pagearr.Common;
+using Pagearr.Core.Books;
 using Pagearr.Core.Configuration;
 using Pagearr.Core.Jobs;
 using Pagearr.Core.MediaCovers;
+using Pagearr.Core.MediaFiles;
 using Pagearr.Core.Podcasts;
 using Pagearr.Core.RootFolders;
 
@@ -45,6 +47,37 @@ internal static class LibraryEndpoints
                 ? Validation("rootFolder", $"{used} item(s) in the library are stored in this folder. Delete them first.")
                 : folders.Delete(id) ? Results.NoContent() : Results.NotFound();
         });
+
+        api.MapGet("/calendar", (DateTime start, DateTime end, PodcastService podcasts) =>
+            end <= start || end - start > TimeSpan.FromDays(62)
+                ? Validation("end", "Choose a range of at most two months.")
+                : Results.Ok(podcasts.EpisodesBetween(start.ToUniversalTime(), end.ToUniversalTime())));
+
+        api.MapGet("/watchfolder", (WatchFolderService watch) => watch.Folders());
+
+        api.MapPost("/watchfolder", (AddRootFolderRequest request, WatchFolderService watch, TaskManager tasks) =>
+        {
+            var (folder, error) = watch.Add(request.Path, request.MediaType);
+            if (error is not null)
+            {
+                return Validation("path", error);
+            }
+
+            watch.RequestScan(tasks);
+            return Results.Created($"/api/v1/watchfolder/{folder!.Id}", folder);
+        });
+
+        api.MapDelete("/watchfolder/{id:int}", (int id, WatchFolderService watch) => watch.Delete(id) ? Results.NoContent() : Results.NotFound());
+
+        api.MapGet("/watchfolder/pending", (WatchFolderService watch) => watch.Pending());
+
+        api.MapGet("/watchfolder/pending/{id:int}/files", (int id, WatchFolderService watch) =>
+            watch.Files(id) is { } files ? Results.Ok(files) : Results.NotFound());
+
+        api.MapPost("/watchfolder/pending/{id:int}/import", (int id, ManualImportRequest request, WatchFolderService watch) =>
+            watch.Import(id, request.BookId, request.Paths ?? []) is { } error ? Validation("paths", error) : Results.Ok());
+
+        api.MapDelete("/watchfolder/pending/{id:int}", (int id, WatchFolderService watch) => watch.Ignore(id) ? Results.NoContent() : Results.NotFound());
 
         // Lets the UI browse the server's (or container's) folders when adding a root folder, like Sonarr.
         api.MapGet("/filesystem", (string? path) =>

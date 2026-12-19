@@ -74,6 +74,76 @@ public class BookTests
     }
 
     [Test]
+    public async Task Imports_from_watched_folders_and_queues_unmatched_items()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-lib-").FullName;
+        var watched = Directory.CreateTempSubdirectory("pagearr-watch-").FullName;
+        var old = DateTime.UtcNow.AddHours(-1);
+        var hobbit = Directory.CreateDirectory(Path.Combine(watched, "Tolkien", "The Hobbit (Unabridged)")).FullName;
+        foreach (var name in new[] { "01.mp3", "02.mp3" })
+        {
+            File.WriteAllText(Path.Combine(hobbit, name), name);
+            File.SetLastWriteTimeUtc(Path.Combine(hobbit, name), old);
+        }
+
+        File.WriteAllText(Path.Combine(watched, "Some Other Book.m4b"), "x");
+        File.SetLastWriteTimeUtc(Path.Combine(watched, "Some Other Book.m4b"), old);
+        File.WriteAllText(Path.Combine(watched, "Still Downloading.m4b"), "fresh"); // written just now: not settled
+
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary())));
+        var client = await PodcastTests.SignedIn(app);
+        var root = await client.PostAsJsonAsync("/api/v1/rootfolder", new { path = library, mediaType = 2 });
+        var rootId = (await root.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        var profiles = await client.GetFromJsonAsync<JsonElement>("/api/v1/qualityprofile");
+        var audio = profiles.EnumerateArray().First(p => p.GetProperty("mediaType").GetString() == "audiobook").GetProperty("id").GetInt32();
+        var add = await client.PostAsJsonAsync("/api/v1/book", new { foreignId = "openlibrary:OL1W", mediaType = "audiobook", rootFolderId = rootId, qualityProfileId = audio, monitored = true, searchNow = false });
+        var bookId = (await add.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        var overlapping = await client.PostAsJsonAsync("/api/v1/watchfolder", new { path = library, mediaType = 2 });
+        Assert.That(await overlapping.Content.ReadAsStringAsync(), Does.Contain("cannot overlap"));
+        var watch = await client.PostAsJsonAsync("/api/v1/watchfolder", new { path = watched, mediaType = 2 });
+        Assert.That(watch.StatusCode, Is.EqualTo(HttpStatusCode.Created), await watch.Content.ReadAsStringAsync());
+
+        JsonElement book = default;
+        for (var i = 0; i < 50 && (i == 0 || book.GetProperty("fileCount").GetInt32() == 0); i++)
+        {
+            await Task.Delay(200);
+            book = await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/{bookId}");
+        }
+
+        var pending = await client.GetFromJsonAsync<JsonElement>("/api/v1/watchfolder/pending");
+        Assert.Multiple(() =>
+        {
+            Assert.That(book.GetProperty("fileCount").GetInt32(), Is.EqualTo(2), "author/title folder matched and every part imported");
+            Assert.That(File.Exists(Path.Combine(hobbit, "01.mp3")), Is.True, "source left in place");
+            Assert.That(pending.GetArrayLength(), Is.EqualTo(1), "the unmatched file waits; the fresh one is not touched yet");
+            Assert.That(pending[0].GetProperty("name").GetString(), Is.EqualTo("Some Other Book.m4b"));
+        });
+
+        // A second scan imports nothing twice.
+        await client.PostAsJsonAsync("/api/v1/command", new { name = "ScanWatchFolders" });
+        await Task.Delay(500);
+        Assert.That((await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/{bookId}")).GetProperty("fileCount").GetInt32(), Is.EqualTo(2));
+
+        var itemId = pending[0].GetProperty("id").GetInt32();
+        var files = await client.GetFromJsonAsync<JsonElement>($"/api/v1/watchfolder/pending/{itemId}/files");
+        var outside = await client.PostAsJsonAsync($"/api/v1/watchfolder/pending/{itemId}/import", new { bookId, paths = new[] { Path.Combine(hobbit, "01.mp3") } });
+        Assert.That(outside.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), "only files of the item can be imported");
+        var manual = await client.PostAsJsonAsync($"/api/v1/watchfolder/pending/{itemId}/import", new { bookId, paths = new[] { files[0].GetProperty("path").GetString() } });
+        Assert.That(manual.StatusCode, Is.EqualTo(HttpStatusCode.OK), await manual.Content.ReadAsStringAsync());
+
+        var history = await client.GetFromJsonAsync<JsonElement>("/api/v1/history?eventType=manuallyImported,imported,importUnmatched");
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/{bookId}")).GetProperty("format").GetString(), Is.EqualTo("m4b"));
+            Assert.That((await client.GetFromJsonAsync<JsonElement>("/api/v1/watchfolder/pending")).GetArrayLength(), Is.Zero);
+            Assert.That(history.GetProperty("totalRecords").GetInt32(), Is.EqualTo(3));
+        });
+    }
+
+    [Test]
     public async Task Adds_book_searches_grabs_and_imports()
     {
         var downloads = Directory.CreateTempSubdirectory("pagearr-dl-").FullName;

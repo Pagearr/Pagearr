@@ -7,6 +7,13 @@
   border-collapse: collapse;
 }
 
+/* On phones, scroll wide tables sideways instead of squeezing every column to a few characters. */
+@media (max-width: 768px) {
+  .table {
+    min-width: 640px;
+  }
+}
+
 .table th {
   padding: 8px;
   border-bottom: 1px solid var(--border);

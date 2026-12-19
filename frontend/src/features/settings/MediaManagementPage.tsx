@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Folder, FolderUp, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { api, del, post, put } from '../../api/client'
-import type { MediaType, RootFolder } from '../../api/types'
+import type { MediaType, RootFolder, WatchFolder } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { FormGroup, SelectInput, TextInput } from '../../components/Form'
@@ -26,6 +26,7 @@ export function MediaManagementPage() {
   const folders = useRootFolders()
   const client = useQueryClient()
   const [adding, setAdding] = useState(false)
+  const [addingWatch, setAddingWatch] = useState(false)
 
   const remove = useMutation({
     mutationFn: (id: number) => del(`/rootfolder/${id}`),
@@ -69,9 +70,82 @@ export function MediaManagementPage() {
           </Button>
         </div>
       </Section>
+      <WatchFoldersSection onAdd={() => setAddingWatch(true)} />
       <FileManagementSection />
-      {adding && <AddRootFolderModal onClose={() => setAdding(false)} />}
+      {adding && (
+        <AddFolderModal
+          title="Add Root Folder"
+          endpoint="/rootfolder"
+          queryKey="rootfolders"
+          types={['book', 'audiobook', 'podcast']}
+          onClose={() => setAdding(false)}
+        />
+      )}
+      {addingWatch && (
+        <AddFolderModal
+          title="Add Watched Folder"
+          endpoint="/watchfolder"
+          queryKey="watchfolders"
+          types={['book', 'audiobook']}
+          placeholder="/data/downloads/"
+          onClose={() => setAddingWatch(false)}
+        />
+      )}
     </Page>
+  )
+}
+
+function WatchFoldersSection({ onAdd }: { onAdd: () => void }) {
+  const client = useQueryClient()
+  const folders = useQuery({
+    queryKey: ['watchfolders'],
+    queryFn: () => api<WatchFolder[]>('/watchfolder'),
+  })
+  const remove = useMutation({
+    mutationFn: (id: number) => del(`/watchfolder/${id}`),
+    onSettled: () => client.invalidateQueries({ queryKey: ['watchfolders'] }),
+  })
+
+  return (
+    <Section legend="Watched Folders">
+      <p className={styles.intro}>
+        Pagearr imports books and audiobooks that appear here, for example from a browser download
+        or another tool. Each file or folder is matched against your library by name (
+        <code>Author - Title</code> or <code>Author/Title</code>); files are hardlinked or copied,
+        never moved. Items it cannot match wait under Activity &gt; Queue. Downloads are only
+        touched once nothing in them changed for a minute.
+      </p>
+      {remove.error && <Alert kind="danger">{remove.error.message}</Alert>}
+      {folders.error && <Alert kind="danger">{folders.error.message}</Alert>}
+      {!!folders.data?.length && (
+        <Table columns={['Path', 'Media', '']}>
+          {folders.data.map((f) => (
+            <tr key={f.id}>
+              <Cell>
+                {f.path} {!f.accessible && <Label kind="danger">Missing</Label>}
+              </Cell>
+              <Cell>{mediaLabels[f.mediaType]}</Cell>
+              <Cell>
+                <IconButton
+                  title="Stop watching"
+                  onClick={() => {
+                    if (confirm(`Stop watching ${f.path}? Files are not deleted.`))
+                      remove.mutate(f.id)
+                  }}
+                >
+                  <Trash2 size={16} />
+                </IconButton>
+              </Cell>
+            </tr>
+          ))}
+        </Table>
+      )}
+      <div className={styles.buttons}>
+        <Button icon={<Plus size={16} />} onClick={onAdd}>
+          Add Watched Folder
+        </Button>
+      </div>
+    </Section>
   )
 }
 
@@ -122,7 +196,21 @@ function FileManagementSection() {
   )
 }
 
-function AddRootFolderModal({ onClose }: { onClose: () => void }) {
+function AddFolderModal({
+  title,
+  endpoint,
+  queryKey,
+  types,
+  placeholder = '/data/media/',
+  onClose,
+}: {
+  title: string
+  endpoint: string
+  queryKey: string
+  types: MediaType[]
+  placeholder?: string
+  onClose: () => void
+}) {
   const [path, setPath] = useState('')
   const [mediaType, setMediaType] = useState<MediaType>('book')
   const client = useQueryClient()
@@ -132,16 +220,16 @@ function AddRootFolderModal({ onClose }: { onClose: () => void }) {
     retry: false,
   })
   const add = useMutation({
-    mutationFn: () => post('/rootfolder', { path, mediaType }),
+    mutationFn: () => post(endpoint, { path, mediaType }),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['rootfolders'] })
+      void client.invalidateQueries({ queryKey: [queryKey] })
       onClose()
     },
   })
 
   return (
     <Modal
-      title="Add Root Folder"
+      title={title}
       onClose={onClose}
       footer={
         <>
@@ -165,7 +253,7 @@ function AddRootFolderModal({ onClose }: { onClose: () => void }) {
             value={mediaType}
             onChange={(e) => setMediaType(e.target.value as MediaType)}
           >
-            {(Object.keys(mediaLabels) as MediaType[]).map((type) => (
+            {types.map((type) => (
               <option key={type} value={type}>
                 {mediaLabels[type]}
               </option>
@@ -178,7 +266,7 @@ function AddRootFolderModal({ onClose }: { onClose: () => void }) {
           <TextInput
             id={id}
             value={path}
-            placeholder={`/data/media/${mediaType === 'book' ? 'books' : mediaType === 'audiobook' ? 'audiobooks' : 'podcasts'}`}
+            placeholder={`${placeholder}${mediaType === 'book' ? 'books' : mediaType === 'audiobook' ? 'audiobooks' : 'podcasts'}`}
             onChange={(e) => setPath(e.target.value)}
           />
         )}

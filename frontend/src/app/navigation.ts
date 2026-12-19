@@ -5,9 +5,10 @@ import {
   CalendarDays,
   Cog,
   Headphones,
-  ListOrdered,
   Monitor,
   Podcast,
+  TriangleAlert,
+  Users,
 } from 'lucide-react'
 
 export type NavItem = {
@@ -20,16 +21,26 @@ export type NavItem = {
 export const navigation: NavItem[] = [
   { label: 'Books', to: '/books', icon: BookOpen },
   { label: 'Audiobooks', to: '/audiobooks', icon: Headphones },
+  { label: 'Authors', to: '/authors', icon: Users },
   { label: 'Podcasts', to: '/podcasts', icon: Podcast },
   { label: 'Calendar', to: '/calendar', icon: CalendarDays },
-  { label: 'Queue', to: '/queue', icon: ListOrdered },
   {
     label: 'Activity',
-    to: '/activity/history',
+    to: '/activity/queue',
     icon: Activity,
     children: [
+      { label: 'Queue', to: '/activity/queue' },
       { label: 'History', to: '/activity/history' },
       { label: 'Blocklist', to: '/activity/blocklist' },
+    ],
+  },
+  {
+    label: 'Wanted',
+    to: '/wanted/missing',
+    icon: TriangleAlert,
+    children: [
+      { label: 'Missing', to: '/wanted/missing' },
+      { label: 'Cutoff Unmet', to: '/wanted/cutoffunmet' },
     ],
   },
   {

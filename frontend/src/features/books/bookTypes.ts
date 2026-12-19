@@ -98,4 +98,7 @@ export type BookQueueItem = {
   remaining: number
   message: string | null
   grabbed: string
+  bytesPerSecond: number | null
+  etaSeconds: number | null
+  canPause: boolean
 }

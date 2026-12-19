@@ -57,3 +57,20 @@ export function formatInterval(minutes: number): string {
   if (minutes % 60 === 0) return `${minutes / 60} hour${minutes === 60 ? '' : 's'}`
   return `${minutes} minutes`
 }
+
+/** Download speed, e.g. "1.2 MB/s". */
+export function formatSpeed(bytesPerSecond: number | null | undefined): string {
+  return bytesPerSecond ? `${formatBytes(bytesPerSecond)}/s` : '-'
+}
+
+/** Time left like Sonarr's queue: 1d 02:03:04, 02:03:04, 03:04. */
+export function formatTimeLeft(seconds: number | null | undefined): string {
+  if (!seconds || seconds < 0) return '-'
+  const d = Math.floor(seconds / 86400)
+  const h = Math.floor((seconds % 86400) / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = Math.floor(seconds % 60)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const clock = h > 0 || d > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
+  return d > 0 ? `${d}d ${clock}` : clock
+}

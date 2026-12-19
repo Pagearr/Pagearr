@@ -1,8 +1,25 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { formatBytes, formatDate, formatDateTime, formatDuration, formatInterval } from './format'
+import {
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatDuration,
+  formatInterval,
+  formatSpeed,
+  formatTimeLeft,
+} from './format'
 import { saveUiPrefs } from './uiPrefs'
 
 describe('format', () => {
+  it('formats queue speed and time left', () => {
+    expect(formatSpeed(null)).toBe('-')
+    expect(formatSpeed(1536)).toBe('1.5 KB/s')
+    expect(formatTimeLeft(65)).toBe('01:05')
+    expect(formatTimeLeft(3725)).toBe('01:02:05')
+    expect(formatTimeLeft(90061)).toBe('1d 01:01:01')
+    expect(formatTimeLeft(null)).toBe('-')
+  })
+
   it('formats bytes', () => {
     expect(formatBytes(null)).toBe('-')
     expect(formatBytes(512)).toBe('512 B')

@@ -20,14 +20,18 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
   upgrades, manual and automatic search with rejection reasons, blocklist
 - Indexers: Prowlarr, Torznab, Newznab (with presets for common usenet indexers). Download clients: qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Torrent Blackhole, Usenet Blackhole
 - Login: Forms, Basic, OIDC single sign-on (Authentik, Keycloak, Authelia …) or External (reverse proxy), optionally not required for local addresses
-- Import with hardlinks when possible, remote path mappings, health checks
+- Live queue with speed, time left, pause/resume, retry and manual import of blocked downloads
+- Import with hardlinks when possible (all parts of multi-file audiobooks), remote path mappings
+- Watched folders: books and audiobooks dropped there by other tools are matched and imported; unmatched items wait for a manual import
+- Activity history with filters, Wanted (missing and cutoff unmet), authors, podcast calendar
+- System: status with disk space and client state, health checks, tasks, backups, update check, searchable logs and events
 - Notifications: Discord, Telegram, webhook
 - Arr-style settings, REST API with API key and OpenAPI document, backups
 
 ## Planned
 
 - More metadata providers (Hardcover, Google Books, Audnexus, Podcast Index)
-- Importing existing libraries, renaming options, author and series monitoring, calendar
+- Renaming options, author and series monitoring, book release dates in the calendar
 
 ## Development
 

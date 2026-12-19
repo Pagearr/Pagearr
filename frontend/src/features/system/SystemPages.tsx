@@ -2,11 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Play, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { api, ApiError, del, post } from '../../api/client'
-import type { BackupFile, LogFile, ScheduledTask } from '../../api/types'
+import type { BackupFile, ScheduledTask } from '../../api/types'
 import { useCommand } from '../../app/useCommand'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
-import { SelectInput } from '../../components/Form'
 import { Page, Section, ToolbarButton } from '../../components/Page'
 import { Cell, IconButton, Label, Table } from '../../components/Table'
 import { formatBytes, formatDateTime, formatInterval } from '../../utils/format'
@@ -189,70 +188,6 @@ export function BackupPage() {
           </tr>
         ))}
       </Table>
-    </Page>
-  )
-}
-
-export function LogsPage() {
-  const files = useQuery({
-    queryKey: ['system', 'logs'],
-    queryFn: () => api<LogFile[]>('/log/file'),
-  })
-  const [selected, setSelected] = useState<string | null>(null)
-  const name = selected ?? files.data?.[0]?.filename ?? null
-  const content = useQuery({
-    queryKey: ['system', 'logs', name],
-    enabled: !!name,
-    queryFn: async () => {
-      const response = await fetch(`/api/v1/log/file/${encodeURIComponent(name!)}`, {
-        credentials: 'same-origin',
-      })
-      if (!response.ok) throw new Error(`Could not load ${name}`)
-      return response.text()
-    },
-  })
-  const lines = (content.data ?? '').split('\n').filter(Boolean).reverse().slice(0, 1000)
-
-  return (
-    <Page
-      title="Logs"
-      toolbar={
-        <ToolbarButton
-          icon={<RefreshCw size={20} />}
-          label="Refresh"
-          onClick={() => void content.refetch()}
-        />
-      }
-    >
-      {files.error && <Alert kind="danger">{files.error.message}</Alert>}
-      <div className={styles.logHeader}>
-        <SelectInput
-          aria-label="Log file"
-          value={name ?? ''}
-          onChange={(e) => setSelected(e.target.value)}
-        >
-          {files.data?.map((f) => (
-            <option key={f.filename} value={f.filename}>
-              {f.filename} ({formatBytes(f.size)})
-            </option>
-          ))}
-        </SelectInput>
-        {name && (
-          <a href={`/api/v1/log/file/${encodeURIComponent(name)}`} download={name}>
-            Download
-          </a>
-        )}
-      </div>
-      <p className={styles.intro}>
-        Newest first, last 1000 lines. API keys and passwords are removed before logging.
-      </p>
-      <pre className={styles.log}>
-        {lines.map((line, i) => (
-          <div key={i} data-level={line.split('|')[1]}>
-            {line}
-          </div>
-        ))}
-      </pre>
     </Page>
   )
 }

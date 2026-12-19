@@ -15,25 +15,16 @@ import { AddPodcastPage } from '../features/podcasts/AddPodcastPage'
 import { PodcastDetailPage } from '../features/podcasts/PodcastDetailPage'
 import { PodcastsPage } from '../features/podcasts/PodcastsPage'
 import { MediaManagementPage } from '../features/settings/MediaManagementPage'
-import { BackupPage, LogsPage, TasksPage } from '../features/system/SystemPages'
+import { BackupPage, TasksPage } from '../features/system/SystemPages'
+import { LogsPage } from '../features/system/LogsPage'
+import { UpdatesPage } from '../features/system/UpdatesPage'
+import { AuthorDetailPage, AuthorsPage } from '../features/authors/AuthorsPages'
+import { CutoffUnmetPage, MissingPage } from '../features/wanted/WantedPages'
 import { GeneralSettingsPage, SettingsIndexPage } from '../features/settings/SettingsPages'
 import { settingsSections } from '../features/settings/settingsSections'
 import { UiSettingsPage } from '../features/settings/UiSettingsPage'
 import { StatusPage } from '../features/system/StatusPage'
 import { AppShell } from './AppShell'
-
-const systemPages = [
-  {
-    path: 'updates',
-    title: 'Updates',
-    text: 'Release notes and update status. Docker users update by pulling a new image.',
-  },
-  {
-    path: 'events',
-    title: 'Events',
-    text: 'Warnings and errors are in System > Logs for now; a filtered event view comes later.',
-  },
-]
 
 export function App() {
   const auth = useAuthStatus()
@@ -48,7 +39,7 @@ export function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route index element={<Navigate to="/podcasts" replace />} />
+        <Route index element={<Navigate to="/books" replace />} />
         <Route path="books" element={<BooksLibraryPage mediaType="book" />} />
         <Route path="books/add" element={<AddBookPage mediaType="book" />} />
         <Route path="books/import" element={<ImportLibraryPage mediaType="book" />} />
@@ -57,11 +48,18 @@ export function App() {
         <Route path="audiobooks/add" element={<AddBookPage mediaType="audiobook" />} />
         <Route path="audiobooks/import" element={<ImportLibraryPage mediaType="audiobook" />} />
         <Route path="audiobooks/:id" element={<BookDetailPage />} />
+        <Route path="authors" element={<AuthorsPage />} />
+        <Route path="authors/:id" element={<AuthorDetailPage />} />
         <Route path="podcasts" element={<PodcastsPage />} />
         <Route path="podcasts/add" element={<AddPodcastPage />} />
         <Route path="podcasts/:id" element={<PodcastDetailPage />} />
         <Route path="calendar" element={<CalendarPage />} />
-        <Route path="queue" element={<QueuePage />} />
+        <Route path="queue" element={<Navigate to="/activity/queue" replace />} />
+        <Route path="activity" element={<Navigate to="/activity/queue" replace />} />
+        <Route path="activity/queue" element={<QueuePage />} />
+        <Route path="wanted" element={<Navigate to="/wanted/missing" replace />} />
+        <Route path="wanted/missing" element={<MissingPage />} />
+        <Route path="wanted/cutoffunmet" element={<CutoffUnmetPage />} />
         <Route path="activity/history" element={<HistoryPage />} />
         <Route path="activity/blocklist" element={<BlocklistPage />} />
         <Route path="settings" element={<SettingsIndexPage />} />
@@ -94,13 +92,8 @@ export function App() {
         <Route path="system/tasks" element={<TasksPage />} />
         <Route path="system/backup" element={<BackupPage />} />
         <Route path="system/logs" element={<LogsPage />} />
-        {systemPages.map((p) => (
-          <Route
-            key={p.path}
-            path={`system/${p.path}`}
-            element={<NotBuilt title={p.title} description={p.text} />}
-          />
-        ))}
+        <Route path="system/events" element={<LogsPage events />} />
+        <Route path="system/updates" element={<UpdatesPage />} />
         <Route
           path="*"
           element={<NotBuilt title="Page not found" description="This page does not exist." />}

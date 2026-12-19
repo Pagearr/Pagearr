@@ -1,61 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Download, X } from 'lucide-react'
+import { FolderInput, Pause, Play, RotateCcw, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { ApiError, del } from '../../api/client'
+import { ApiError, del, post } from '../../api/client'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
-import { EmptyState } from '../../components/EmptyState'
 import { CheckInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
-import { Cell, IconButton, Label, ProgressBar, Table } from '../../components/Table'
+import { IconButton, Label } from '../../components/Table'
+import { ManualImportModal } from '../activity/ManualImportModal'
 import type { BookQueueItem } from './bookTypes'
-import { mediaLabels, queueStatus } from './bookUtils'
-import { bookQueueKey, useBookQueue } from './useBooks'
+import { queueStatus } from './bookUtils'
+import { bookQueueKey } from './useBooks'
 import styles from './Books.module.css'
-
-export function BookQueueTable() {
-  const queue = useBookQueue(3000)
-  const [removing, setRemoving] = useState<BookQueueItem | null>(null)
-
-  return (
-    <>
-      {queue.error && <Alert kind="danger">{queue.error.message}</Alert>}
-      {queue.data?.length === 0 && (
-        <EmptyState icon={<Download size={28} />} title="No book downloads" />
-      )}
-      {!!queue.data?.length && (
-        <Table columns={['Book', 'Release', 'Protocol', 'Client', 'Status', 'Progress', '']}>
-          {queue.data.map((q) => (
-            <tr key={q.id}>
-              <Cell>
-                <Link to={`${mediaLabels[q.mediaType].route}/${q.bookId}`}>{q.bookTitle}</Link>
-                <div className={styles.muted}>{q.authorName}</div>
-              </Cell>
-              <Cell>{q.title}</Cell>
-              <Cell>
-                <Label>{q.protocol}</Label>
-              </Cell>
-              <Cell>{q.client}</Cell>
-              <Cell>
-                <QueueStatus item={q} />
-              </Cell>
-              <Cell>
-                <ProgressBar value={q.size - q.remaining} max={q.size} />
-              </Cell>
-              <Cell className={styles.actions}>
-                <IconButton title="Remove" onClick={() => setRemoving(q)}>
-                  <X size={16} />
-                </IconButton>
-              </Cell>
-            </tr>
-          ))}
-        </Table>
-      )}
-      {removing && <RemoveModal item={removing} onClose={() => setRemoving(null)} />}
-    </>
-  )
-}
 
 export function QueueStatus({ item }: { item: BookQueueItem }) {
   const [label, kind] = queueStatus[item.status]
@@ -64,6 +20,68 @@ export function QueueStatus({ item }: { item: BookQueueItem }) {
     <>
       <Label kind={kind}>{label}</Label>
       {showMessage && <div className={styles.errorText}>{item.message}</div>}
+    </>
+  )
+}
+
+/** Pause/resume, retry, manual import and remove, like the actions column of Sonarr's queue. */
+export function BookQueueActions({ item }: { item: BookQueueItem }) {
+  const client = useQueryClient()
+  const [removing, setRemoving] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const refresh = () => void client.invalidateQueries({ queryKey: bookQueueKey })
+  const action = useMutation({
+    mutationFn: (name: 'pause' | 'resume' | 'retry') => post(`/queue/book/${item.id}/${name}`),
+    onSettled: refresh,
+  })
+  const paused = item.status === 'paused'
+  const blocked = item.status === 'importBlocked'
+
+  return (
+    <>
+      {item.canPause && (
+        <IconButton
+          title={paused ? 'Resume' : 'Pause'}
+          disabled={action.isPending}
+          onClick={() => action.mutate(paused ? 'resume' : 'pause')}
+        >
+          {paused ? <Play size={16} /> : <Pause size={16} />}
+        </IconButton>
+      )}
+      {blocked && (
+        <IconButton
+          title="Retry import"
+          disabled={action.isPending}
+          onClick={() => action.mutate('retry')}
+        >
+          <RotateCcw size={16} />
+        </IconButton>
+      )}
+      {(blocked || item.status === 'completed') && (
+        <IconButton title="Manual import" onClick={() => setImporting(true)}>
+          <FolderInput size={16} />
+        </IconButton>
+      )}
+      <IconButton title="Remove" onClick={() => setRemoving(true)}>
+        <X size={16} />
+      </IconButton>
+      {action.error && (
+        <div className={styles.errorText}>
+          {action.error instanceof ApiError ? action.error.message : 'Action failed.'}
+        </div>
+      )}
+      {removing && <RemoveModal item={item} onClose={() => setRemoving(false)} />}
+      {importing && (
+        <ManualImportModal
+          title={`Manual import - ${item.title}`}
+          filesUrl={`/queue/book/${item.id}/import`}
+          importUrl={`/queue/book/${item.id}/import`}
+          mediaType={item.mediaType}
+          bookId={item.bookId}
+          onClose={() => setImporting(false)}
+          onImported={refresh}
+        />
+      )}
     </>
   )
 }

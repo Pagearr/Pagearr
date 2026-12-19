@@ -37,10 +37,11 @@ it('shows the app shell with navigation when signed in', async () => {
   expect(await screen.findByRole('heading', { name: 'Books' })).toBeInTheDocument()
   for (const label of [
     'Audiobooks',
+    'Authors',
     'Podcasts',
     'Calendar',
-    'Queue',
     'Activity',
+    'Wanted',
     'Settings',
     'System',
   ]) {

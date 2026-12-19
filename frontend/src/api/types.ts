@@ -122,7 +122,16 @@ export type QueueItem = {
 }
 
 export type HistoryEventType =
-  'added' | 'downloadStarted' | 'imported' | 'downloadFailed' | 'fileDeleted' | 'refreshFailed'
+  | 'added'
+  | 'downloadStarted'
+  | 'imported'
+  | 'downloadFailed'
+  | 'fileDeleted'
+  | 'refreshFailed'
+  | 'importFailed'
+  | 'downloadRemoved'
+  | 'manuallyImported'
+  | 'importUnmatched'
 
 export type HistoryItem = {
   id: number
@@ -152,3 +161,22 @@ export type HealthCheck = {
 export type BackupFile = { name: string; type: string; size: number; time: string }
 
 export type LogFile = { filename: string; size: number; lastWriteTime: string }
+
+export type ImportFile = { path: string; relativePath: string; size: number; format: string }
+
+export type WatchFolder = {
+  id: number
+  path: string
+  mediaType: 'book' | 'audiobook'
+  accessible: boolean
+}
+
+export type WatchedItem = {
+  id: number
+  path: string
+  name: string
+  mediaType: 'book' | 'audiobook'
+  bookId: number | null
+  message: string | null
+  date: string
+}

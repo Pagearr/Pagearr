@@ -90,7 +90,7 @@ container:
         "$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')" > ~/.docker/config.json
       PUSH=false
       VERSION="0.1.0-dev.${CI_PIPELINE_IID}"
-      NAMES="$IMAGE:$CI_COMMIT_SHORT_SHA"
+      NAMES="$IMAGE:$CI_COMMIT_SHORT_SHA-$CI_PIPELINE_IID"
       if [ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ]; then
         PUSH=true; NAMES="$NAMES,$IMAGE:develop"
       fi
@@ -115,7 +115,7 @@ smoke:
   <<: *publish_rules
   image: alpine:3
   services:
-    - name: $IMAGE:$CI_COMMIT_SHORT_SHA
+    - name: $IMAGE:$CI_COMMIT_SHORT_SHA-$CI_PIPELINE_IID
       alias: pagearr
   variables:
     GIT_STRATEGY: none
@@ -134,10 +134,10 @@ trivy:
     TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
     TRIVY_NO_PROGRESS: "true"
   script:
-    - trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --platform linux/amd64 "$IMAGE:$CI_COMMIT_SHORT_SHA"
-    - trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --platform linux/arm64 "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --platform linux/amd64 "$IMAGE:$CI_COMMIT_SHORT_SHA-$CI_PIPELINE_IID"
+    - trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --platform linux/arm64 "$IMAGE:$CI_COMMIT_SHORT_SHA-$CI_PIPELINE_IID"
 
-# Copies the image that passed smoke and trivy, byte for byte, to Docker Hub. Only for version tags
+# Copies this pipeline's own image (sha + pipeline id, so a branch build of the same commit cannot win) that passed smoke and trivy, byte for byte, to Docker Hub. Only for version tags
 # (protected, so the masked DOCKERHUB_* variables are available). Pre-releases get :beta, stable gets :latest.
 dockerhub:
   stage: release
@@ -154,7 +154,7 @@ dockerhub:
     - crane auth login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD"
     - echo "$DOCKERHUB_TOKEN" | crane auth login index.docker.io -u "$DOCKERHUB_USERNAME" --password-stdin
     - VERSION="${CI_COMMIT_TAG#v}"
-    - crane copy "$IMAGE:$CI_COMMIT_SHORT_SHA" "$HUB_IMAGE:$VERSION"
+    - crane copy "$IMAGE:$CI_COMMIT_SHORT_SHA-$CI_PIPELINE_IID" "$HUB_IMAGE:$VERSION"
     - |
       case "$VERSION" in
         *-*) crane tag "$HUB_IMAGE:$VERSION" beta ;;

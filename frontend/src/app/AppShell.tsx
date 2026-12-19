@@ -39,15 +39,19 @@ export function AppShell() {
           >
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
-          {auth?.username && <span className={styles.user}>{auth.username}</span>}
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={() => logout.mutate()}
-            title="Sign out"
-          >
-            <LogOut size={18} />
-          </button>
+          {auth?.hasUsers !== false && (
+            <>
+              {auth?.username && <span className={styles.user}>{auth.username}</span>}
+              <button
+                type="button"
+                className={styles.iconButton}
+                onClick={() => logout.mutate()}
+                title="Sign out"
+              >
+                <LogOut size={18} />
+              </button>
+            </>
+          )}
         </div>
       </header>
 

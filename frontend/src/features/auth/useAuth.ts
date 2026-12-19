@@ -20,6 +20,15 @@ export function useAuthAction(path: '/auth/login' | '/auth/setup') {
   })
 }
 
+/** First run without an account: no login from the local network. */
+export function useSkipSetup() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => post<void>('/auth/skip'),
+    onSuccess: () => client.invalidateQueries({ queryKey: authKey }),
+  })
+}
+
 export function useLogout() {
   const client = useQueryClient()
   return useMutation({
@@ -32,6 +41,8 @@ export function useLogout() {
         method: 'forms',
         oidcEnabled: false,
         oidcButtonLabel: null,
+        hasUsers: true,
+        localOnly: false,
         ...old,
         authenticated: false,
         username: null,

@@ -5,6 +5,10 @@ export type AuthStatus = {
   method: 'forms' | 'basic' | 'oidc' | 'external'
   oidcEnabled: boolean
   oidcButtonLabel: string | null
+  /** False after a password-free first run until a user is created. */
+  hasUsers: boolean
+  /** No user exists and this request is not from the local network: nobody can sign in from here. */
+  localOnly: boolean
 }
 
 export type SystemStatus = {

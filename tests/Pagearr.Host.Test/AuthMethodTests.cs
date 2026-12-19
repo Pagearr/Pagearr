@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Pagearr.Host.Authentication;
 
 namespace Pagearr.Host.Test;
@@ -43,6 +46,52 @@ public class AuthMethodTests
         anon.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String("admin:correct-horse-battery"u8.ToArray()));
         using var ok = await anon.GetAsync(new Uri("/api/v1/system/status", UriKind.Relative));
         Assert.That(ok.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task First_run_can_skip_the_password_from_the_local_network_only()
+    {
+        using var local = _factory.WithWebHostBuilder(b => b.ConfigureServices(services =>
+            services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter, LocalAddressFilter>())).CreateClient();
+        using var remote = _factory.CreateClient();
+
+        using var refused = await remote.PostAsync(new Uri("/api/v1/auth/skip", UriKind.Relative), null);
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+
+        using var skipped = await local.PostAsync(new Uri("/api/v1/auth/skip", UriKind.Relative), null);
+        Assert.That(skipped.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        var localStatus = await local.GetFromJsonAsync<JsonElement>("/api/v1/auth/status");
+        var remoteStatus = await remote.GetFromJsonAsync<JsonElement>("/api/v1/auth/status");
+        Assert.Multiple(async () =>
+        {
+            Assert.That(localStatus.GetProperty("setupRequired").GetBoolean(), Is.False);
+            Assert.That(localStatus.GetProperty("authenticated").GetBoolean(), Is.True);
+            Assert.That(localStatus.GetProperty("hasUsers").GetBoolean(), Is.False);
+            Assert.That(remoteStatus.GetProperty("localOnly").GetBoolean(), Is.True);
+            Assert.That((await remote.GetAsync(new Uri("/api/v1/system/status", UriKind.Relative))).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That((await remote.PostAsJsonAsync("/api/v1/auth/setup", new { username = "x", password = "correct-horse-battery" })).StatusCode,
+                Is.EqualTo(HttpStatusCode.Forbidden), "nobody outside can claim the instance");
+            Assert.That((await local.PutAsJsonAsync("/api/v1/config/auth", Settings("forms"))).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest),
+                "requiring a login without a user would lock everyone out");
+        });
+
+        using var created = await local.PostAsJsonAsync("/api/v1/auth/setup", new { username = "admin", password = "correct-horse-battery" });
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await remote.GetFromJsonAsync<JsonElement>("/api/v1/auth/status")).GetProperty("localOnly").GetBoolean(), Is.False);
+    }
+
+    /// <summary>TestServer requests have no remote address; this makes them come from 127.0.0.1.</summary>
+    private sealed class LocalAddressFilter : Microsoft.AspNetCore.Hosting.IStartupFilter
+    {
+        public Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> Configure(Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, nextMiddleware) =>
+            {
+                context.Connection.RemoteIpAddress = IPAddress.Loopback;
+                return nextMiddleware(context);
+            });
+            next(app);
+        };
     }
 
     [Test]

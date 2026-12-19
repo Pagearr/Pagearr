@@ -5,12 +5,13 @@ import { Button } from '../../components/Button'
 import { TextInput } from '../../components/Form'
 import { LogoMark } from '../../components/Logo'
 import type { AuthStatus } from '../../api/types'
-import { useAuthAction } from './useAuth'
+import { useAuthAction, useSkipSetup } from './useAuth'
 import styles from './AuthPage.module.css'
 
 /** Login, or first-run setup of the admin account when no user exists yet. */
 export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: AuthStatus }) {
   const action = useAuthAction(mode === 'setup' ? '/auth/setup' : '/auth/login')
+  const skip = useSkipSetup()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -32,6 +33,24 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
 
   const oidcError = new URLSearchParams(window.location.search).get('oidcError')
   const error = action.error instanceof ApiError ? action.error : null
+
+  // Password-free install opened from outside the local network: there is nobody to sign in as.
+  if (mode === 'login' && status?.localOnly) {
+    return (
+      <main className={styles.wrap}>
+        <div className={styles.card}>
+          <div className={styles.brand}>
+            <LogoMark size={48} />
+            <span>Pagearr</span>
+          </div>
+          <p className={styles.lead}>
+            Pagearr runs without a password on the local network only. Open it by its local address
+            and add a user under Settings &gt; General to use it from here.
+          </p>
+        </div>
+      </main>
+    )
+  }
 
   // Basic: the browser asks for the password in its own popup.
   if (mode === 'login' && status?.method === 'basic') {
@@ -123,6 +142,23 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
         <Button type="submit" variant="primary" busy={action.isPending} className={styles.submit}>
           {mode === 'setup' ? 'Create account' : 'Sign in'}
         </Button>
+        {mode === 'setup' && (
+          <>
+            <p className={styles.or}>or</p>
+            {skip.error && (
+              <Alert kind="danger">
+                {skip.error instanceof ApiError ? skip.error.message : 'Could not continue.'}
+              </Alert>
+            )}
+            <Button busy={skip.isPending} className={styles.submit} onClick={() => skip.mutate()}>
+              Continue without a password
+            </Button>
+            <p className={styles.hint}>
+              No login on your local network. Pagearr stays closed to other addresses (and reverse
+              proxies) until you add a user under Settings &gt; General.
+            </p>
+          </>
+        )}
       </form>
     </main>
   )

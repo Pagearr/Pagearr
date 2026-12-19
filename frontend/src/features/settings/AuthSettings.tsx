@@ -4,7 +4,7 @@ import { api, ApiError, put } from '../../api/client'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { FormGroup, SelectInput, TextInput } from '../../components/Form'
-import { authKey } from '../auth/useAuth'
+import { authKey, useAuthAction, useAuthStatus } from '../auth/useAuth'
 
 type AuthSettings = {
   method: 'forms' | 'basic' | 'oidc' | 'external'
@@ -23,11 +23,82 @@ export function AuthSettingsSection() {
     queryKey: ['config', 'auth'],
     queryFn: () => api<AuthSettings>('/config/auth'),
   })
-  return settings.data ? (
-    <AuthForm initial={settings.data} />
-  ) : settings.error ? (
-    <Alert kind="danger">{settings.error.message}</Alert>
-  ) : null
+  const status = useAuthStatus()
+  return (
+    <>
+      {status.data?.hasUsers === false && <CreateUserForm />}
+      {settings.data ? (
+        <AuthForm initial={settings.data} />
+      ) : settings.error ? (
+        <Alert kind="danger">{settings.error.message}</Alert>
+      ) : null}
+    </>
+  )
+}
+
+/** Shown after a password-free first run: the user that makes Pagearr usable from outside the local network. */
+function CreateUserForm() {
+  const action = useAuthAction('/auth/setup')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const mismatch = confirm.length > 0 && password !== confirm
+  const error = action.error instanceof ApiError ? action.error : null
+
+  return (
+    <>
+      <Alert kind="warning">
+        No user exists. Pagearr works without a password on your local network only. Add a user to
+        sign in from other addresses or through a reverse proxy.
+      </Alert>
+      {error && Object.keys(error.fieldErrors).length === 0 && (
+        <Alert kind="danger">{error.message}</Alert>
+      )}
+      <FormGroup label="Username" error={error?.fieldErrors.username?.[0]}>
+        {(id) => (
+          <TextInput
+            id={id}
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        )}
+      </FormGroup>
+      <FormGroup label="Password" error={error?.fieldErrors.password?.[0]}>
+        {(id) => (
+          <TextInput
+            id={id}
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        )}
+      </FormGroup>
+      <FormGroup
+        label="Confirm Password"
+        error={mismatch ? 'The passwords do not match.' : undefined}
+      >
+        {(id) => (
+          <TextInput
+            id={id}
+            type="password"
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        )}
+      </FormGroup>
+      <Button
+        variant="primary"
+        busy={action.isPending}
+        disabled={!username || !password || password !== confirm}
+        onClick={() => action.mutate({ username, password })}
+      >
+        Create User
+      </Button>
+    </>
+  )
 }
 
 function AuthForm({ initial }: { initial: AuthSettings }) {

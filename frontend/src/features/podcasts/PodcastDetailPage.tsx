@@ -1,5 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Download, ExternalLink, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import {
+  Bookmark,
+  BookmarkX,
+  Download,
+  ExternalLink,
+  Pencil,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError, del, put } from '../../api/client'
@@ -49,6 +57,8 @@ export function PodcastDetailPage() {
   const p = podcast.data
   if (!p) return null
   const error = refresh.error ?? download.error ?? monitorEpisodes.error ?? deleteFile.error
+  const all = episodes.data ?? []
+  const allMonitored = all.length > 0 && all.every((e) => e.monitored)
 
   return (
     <Page
@@ -67,6 +77,14 @@ export function PodcastDetailPage() {
             label="Download Missing"
             onClick={() => download.run(id)}
             disabled={download.running || p.monitoredMissingCount === 0}
+          />
+          <ToolbarButton
+            icon={allMonitored ? <BookmarkX size={20} /> : <Bookmark size={20} />}
+            label={allMonitored ? 'Unmonitor All' : 'Monitor All'}
+            onClick={() =>
+              monitorEpisodes.mutate({ ids: all.map((e) => e.id), monitored: !allMonitored })
+            }
+            disabled={monitorEpisodes.isPending || all.length === 0}
           />
           <ToolbarButton
             icon={<Pencil size={20} />}

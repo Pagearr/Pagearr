@@ -148,6 +148,7 @@ public sealed class EpisodeDownloader(
             File.Move(partial, destination, overwrite: false);
             partial = null;
             podcasts.MarkDownloaded(episode.Id, destination, written);
+            podcasts.ExportCover(podcast);
             history.Add(HistoryEventType.Imported, MediaType.Podcast, label, episode.Id, podcast.Id, destination);
             logger.LogInformation("Downloaded {Episode} to {Path}", label, destination);
             return true;

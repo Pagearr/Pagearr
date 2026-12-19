@@ -13,12 +13,14 @@ public class PodcastTests
 {
     private const string Feed = """
         <rss version="2.0"><channel><title>Fake Cast</title>
+          <image><url>https://feeds.example.com/cover.png</url></image>
           <item><title>One</title><guid>1</guid><pubDate>Mon, 09 Jun 2025 10:00:00 +0000</pubDate>
             <enclosure url="https://feeds.example.com/one.mp3" type="audio/mpeg"/></item>
         </channel></rss>
         """;
 
     private static readonly byte[] Audio = Encoding.ASCII.GetBytes("ID3-fake-audio");
+    private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47];
 
     [Test]
     public async Task Adds_root_folder_and_podcast_and_downloads_episode()
@@ -62,6 +64,7 @@ public class PodcastTests
             Assert.That(file, Is.EqualTo(Path.Combine(library, "Fake Cast", "2025-06-09 - One.mp3")));
             Assert.That(File.ReadAllBytes(file!), Is.EqualTo(Audio));
             Assert.That(Directory.GetFiles(Path.Combine(library, "Fake Cast"), "*.partial"), Is.Empty);
+            Assert.That(File.ReadAllBytes(Path.Combine(library, "Fake Cast", "cover.png")), Is.EqualTo(Png), "cover copied for media servers");
         });
 
         var history = await client.GetFromJsonAsync<JsonElement>("/api/v1/history");
@@ -73,6 +76,7 @@ public class PodcastTests
         var delete = await client.DeleteAsync($"/api/v1/podcast/{podcastId}?deleteFiles=true");
         Assert.That(delete.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That(File.Exists(file), Is.False);
+        Assert.That(Directory.Exists(Path.Combine(library, "Fake Cast")), Is.False, "the cover alone does not keep the folder");
     }
 
     [Test]
@@ -127,6 +131,7 @@ public class PodcastTests
             {
                 "/rss" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Feed, Encoding.UTF8, "application/rss+xml") },
                 "/one.mp3" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Audio) },
+                "/cover.png" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Png) { Headers = { ContentType = new("image/png") } } },
                 _ => new HttpResponseMessage(HttpStatusCode.NotFound),
             };
             return Task.FromResult(response);

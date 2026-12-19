@@ -442,6 +442,8 @@ public sealed class PodcastService(
             await covers.SaveAsync(MediaType.Podcast, id, feed.ImageUrl, cancellationToken);
         }
 
+        ExportCover(podcast);
+
         if (added > 0)
         {
             logger.LogInformation("{Title}: {Count} new episodes", feed.Title, added);
@@ -562,12 +564,47 @@ public sealed class PodcastService(
         }
     }
 
+    /// <summary>
+    /// Copies the cached cover art into the podcast folder as cover.jpg (or .png, ...), so media servers
+    /// such as Audiobookshelf and Plex show it. Only when the folder exists, so nothing is created early.
+    /// </summary>
+    public void ExportCover(Podcast podcast)
+    {
+        if (covers.Find(MediaType.Podcast, podcast.Id) is not { } source || !Directory.Exists(podcast.Path))
+        {
+            return;
+        }
+
+        var target = System.IO.Path.Combine(podcast.Path, "cover" + System.IO.Path.GetExtension(source));
+        try
+        {
+            if (!File.Exists(target) || File.GetLastWriteTimeUtc(source) > File.GetLastWriteTimeUtc(target))
+            {
+                File.Copy(source, target, overwrite: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Could not copy cover art to {Path}: {Error}", target, e.Message);
+        }
+    }
+
+    private static bool IsCoverFile(string path) =>
+        File.Exists(path) && System.IO.Path.GetFileNameWithoutExtension(path).Equals("cover", StringComparison.OrdinalIgnoreCase)
+        && MediaCoverService.ContentTypes.ContainsKey(System.IO.Path.GetExtension(path).ToLowerInvariant());
+
     private static void TryDeleteEmptyFolder(string path)
     {
         try
         {
-            if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+            // The exported cover alone does not keep the folder.
+            if (Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).All(IsCoverFile))
             {
+                foreach (var cover in Directory.EnumerateFiles(path))
+                {
+                    File.Delete(cover);
+                }
+
                 Directory.Delete(path);
             }
         }

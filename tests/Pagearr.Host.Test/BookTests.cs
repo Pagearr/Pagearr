@@ -151,7 +151,19 @@ public class BookTests
             Assert.That(book.GetProperty("format").GetString(), Is.EqualTo("epub"));
             Assert.That(File.ReadAllText(target), Is.EqualTo("epub-content"));
             Assert.That(File.Exists(Path.Combine(downloads, "The Hobbit - J.R.R. Tolkien.epub")), Is.True, "source kept for seeding");
+            Assert.That(fakeClient.Removed, Is.Empty, "still seeding");
         });
+
+        // Seed goal met: removed from the client with its data, like Sonarr; the library copy stays.
+        fakeClient.SeedingDone = true;
+        await client.PostAsJsonAsync("/api/v1/command", new { name = "CheckDownloads" });
+        for (var i = 0; i < 50 && fakeClient.Removed.Count == 0; i++)
+        {
+            await Task.Delay(200);
+        }
+
+        Assert.That(fakeClient.Removed, Is.EqualTo(new[] { true }));
+        Assert.That(File.ReadAllText(target), Is.EqualTo("epub-content"));
 
         // Already at the cutoff: the next search rejects everything.
         var again = await client.GetFromJsonAsync<JsonElement>($"/api/v1/release?bookId={bookId}");
@@ -238,6 +250,10 @@ public class BookTests
     {
         public List<string> Added { get; } = [];
 
+        public List<bool> Removed { get; } = [];
+
+        public bool SeedingDone { get; set; }
+
         public override ProviderKind Kind => ProviderKind.DownloadClient;
 
         public override string DisplayName => "Fake client";
@@ -252,9 +268,13 @@ public class BookTests
 
         public Task<IReadOnlyList<DownloadClientItem>> GetItemsAsync(IProviderSettings settings, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<DownloadClientItem>>(
-                [.. Added.Select((title, i) => new DownloadClientItem("hash1", title, "pagearr", 100, 0, DownloadItemStatus.Completed, downloads, null))]);
+                [.. Added.Select((title, i) => new DownloadClientItem("hash1", title, "pagearr", 100, 0, DownloadItemStatus.Completed, downloads, null, SeedingDone))]);
 
-        public Task RemoveAsync(IProviderSettings settings, string downloadId, bool deleteData, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task RemoveAsync(IProviderSettings settings, string downloadId, bool deleteData, CancellationToken cancellationToken)
+        {
+            Removed.Add(deleteData);
+            return Task.CompletedTask;
+        }
 
         protected override Task<string?> TestAsync(EmptySettings settings, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     }

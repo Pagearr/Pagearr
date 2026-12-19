@@ -374,7 +374,8 @@ public sealed class DownloadTracker(
 
         try
         {
-            await client.RemoveAsync(clientDefinition.Settings, download.DownloadId, deleteData: false, cancellationToken);
+            // Like Sonarr (RemoveItem(item, true)): the library has its own hardlink or copy, so the client's files go too.
+            await client.RemoveAsync(clientDefinition.Settings, download.DownloadId, deleteData: true, cancellationToken);
             SetStatus(download.Id, DownloadStatus.Removed, "Imported and removed from the download client.");
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException)

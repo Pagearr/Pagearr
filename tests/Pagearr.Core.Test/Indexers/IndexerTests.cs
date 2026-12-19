@@ -8,6 +8,8 @@ namespace Pagearr.Core.Test.Indexers;
 
 public class IndexerTests
 {
+    private const string Indexers = """[{"id":4,"name":"The Pirate Bay","enable":true},{"id":9,"name":"Fast","enable":true},{"id":3,"name":"Off","enable":false}]""";
+
     private const string TorznabFeed = """
         <?xml version="1.0" encoding="UTF-8"?>
         <rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">
@@ -114,31 +116,49 @@ public class IndexerTests
         var fake = new Fake(_ => Respond(json));
         var releases = await new Prowlarr(fake).SearchAsync(new ProwlarrSettings { BaseUrl = "http://p:9696", ApiKey = "secret", IndexerIds = "1, 2" }, Book, default);
 
-        Assert.That(releases, Has.Count.EqualTo(1));
         var r = releases[0];
         Assert.That(r.DownloadUrl, Is.EqualTo("magnet:?xt=urn:btih:x"));
         Assert.That(r.Indexer, Is.EqualTo("MyTracker"));
         Assert.That(r.Peers, Is.EqualTo(7));
         Assert.That(r.Categories, Is.EqualTo(new[] { 7020 }));
+        Assert.That(releases, Has.Count.EqualTo(2), "one search per configured indexer");
         Assert.That(fake.Requests[0].Headers.GetValues("X-Api-Key"), Is.EqualTo(new[] { "secret" }));
-        var url = fake.Requests[0].RequestUri!.AbsoluteUri;
-        Assert.That(url, Does.Contain("categories=7000&categories=7020"));
-        Assert.That(url, Does.Contain("indexerIds=1&indexerIds=2"));
+        var urls = fake.Requests.Select(r => r.RequestUri!.AbsoluteUri).ToList();
+        Assert.That(urls, Has.All.Contain("categories=7000&categories=7020"));
+        Assert.That(urls.Count(u => u.EndsWith("indexerIds=1", StringComparison.Ordinal)), Is.EqualTo(1));
+        Assert.That(urls.Count(u => u.EndsWith("indexerIds=2", StringComparison.Ordinal)), Is.EqualTo(1));
     }
 
     [Test]
     public async Task Prowlarr_audiobook_category_and_test_messages()
     {
-        var fake = new Fake(_ => Respond("[]"));
+        var fake = new Fake(r => Respond(r.RequestUri!.AbsolutePath.EndsWith("/indexer", StringComparison.Ordinal) ? Indexers : "[]"));
         var settings = new ProwlarrSettings { BaseUrl = "http://p", ApiKey = "k" };
         await new Prowlarr(fake).SearchAsync(settings, Book with { MediaType = MediaType.Audiobook }, default);
-        Assert.That(fake.Requests[0].RequestUri!.Query, Does.Contain("categories=3030").And.Not.Contain("7000"));
+        Assert.That(fake.Requests[1].RequestUri!.Query, Does.Contain("categories=3030").And.Not.Contain("7000"));
 
         var denied = new Fake(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
         Assert.That(await Test(new Prowlarr(denied), settings), Is.EqualTo("Prowlarr rejected the API key."));
         var broken = new Fake(_ => new HttpResponseMessage(HttpStatusCode.BadGateway));
         Assert.That(await Test(new Prowlarr(broken), settings), Does.Contain("502"));
         Assert.That(await Test(new Prowlarr(new Fake(_ => Respond("{}"))), settings), Is.Null);
+    }
+
+    [Test]
+    public async Task Prowlarr_searches_enabled_indexers_and_skips_one_that_fails()
+    {
+        const string hit = """[{"guid":"a","title":"Dune","size":1,"downloadUrl":"http://d/1","indexer":"Fast","protocol":"usenet"}]""";
+        var fake = new Fake(r => r.RequestUri!.AbsolutePath.EndsWith("/indexer", StringComparison.Ordinal) ? Respond(Indexers)
+            : r.RequestUri.Query.Contains("indexerIds=4", StringComparison.Ordinal) ? throw new TaskCanceledException("timed out")
+            : Respond(hit));
+        var releases = await new Prowlarr(fake).SearchAsync(new ProwlarrSettings { BaseUrl = "http://p", ApiKey = "k" }, Book, default);
+
+        Assert.That(releases.Select(x => x.Indexer), Is.EqualTo(new[] { "Fast" }));
+        Assert.That(fake.Requests.Select(x => x.RequestUri!.Query).Count(q => q.Contains("indexerIds", StringComparison.Ordinal)), Is.EqualTo(2), "the disabled indexer is not searched");
+
+        var allDown = new Fake(r => r.RequestUri!.AbsolutePath.EndsWith("/indexer", StringComparison.Ordinal) ? Respond(Indexers) : new HttpResponseMessage(HttpStatusCode.BadGateway));
+        var ex = Assert.ThrowsAsync<HttpRequestException>(() => new Prowlarr(allDown).SearchAsync(new ProwlarrSettings { BaseUrl = "http://p", ApiKey = "k" }, Book, default));
+        Assert.That(ex!.Message, Does.Contain("The Pirate Bay").And.Contain("502"));
     }
 
     [Test]

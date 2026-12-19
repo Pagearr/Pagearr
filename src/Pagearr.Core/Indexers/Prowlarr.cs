@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Pagearr.Common;
 using Pagearr.Core.Providers;
 
@@ -27,8 +28,8 @@ public sealed class ProwlarrSettings : IProviderSettings
     public int? SeedTime { get; set; }
 }
 
-/// <summary>One entry searches all of Prowlarr's indexers.</summary>
-public sealed class Prowlarr(IHttpClientFactory http) : Provider<ProwlarrSettings>, IIndexer
+/// <summary>One entry searches all of Prowlarr's indexers, each on its own like Sonarr does, so one slow indexer cannot sink the search.</summary>
+public sealed class Prowlarr(IHttpClientFactory http, ILogger<Prowlarr>? logger = null) : Provider<ProwlarrSettings>, IIndexer
 {
     public override ProviderKind Kind => ProviderKind.Indexer;
 
@@ -38,22 +39,31 @@ public sealed class Prowlarr(IHttpClientFactory http) : Provider<ProwlarrSetting
 
     public override string? ProtocolName => null;
 
+    /// <summary>How long one Prowlarr indexer may take before its results are skipped.</summary>
+    public static TimeSpan IndexerTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
     public async Task<IReadOnlyList<ReleaseInfo>> SearchAsync(IProviderSettings settings, SearchCriteria criteria, CancellationToken cancellationToken)
     {
         var s = (ProwlarrSettings)settings;
         var cats = string.Concat(BookCategories.For(criteria.MediaType).Select(c => $"&categories={c}"));
-        var ids = string.IsNullOrWhiteSpace(s.IndexerIds)
-            ? string.Empty
-            : string.Concat(s.IndexerIds.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(i => $"&indexerIds={Uri.EscapeDataString(i)}"));
-        using var request = Request(s, $"/api/v1/search?query={Uri.EscapeDataString(criteria.Query)}&type=search&limit=100{cats}{ids}");
-        using var response = await http.CreateClient(ProviderHttp.ClientName).SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        var configured = s.IndexerIds.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        IReadOnlyList<(string Id, string Name)> indexers = configured.Length > 0
+            ? [.. configured.Select(i => (i, $"indexer {i}"))]
+            : await EnabledIndexersAsync(s, cancellationToken);
+
+        var results = await Task.WhenAll(indexers.Select(i => SearchOneAsync(s, i, $"/api/v1/search?query={Uri.EscapeDataString(criteria.Query)}&type=search&limit=100{cats}&indexerIds={Uri.EscapeDataString(i.Id)}", cancellationToken)));
+        var failed = results.Where(r => r.Error is not null).ToList();
+        if (failed.Count > 0 && failed.Count == results.Length)
         {
-            throw new HttpRequestException($"Prowlarr returned {(int)response.StatusCode} {response.ReasonPhrase}", null, response.StatusCode);
+            throw new HttpRequestException("Every Prowlarr indexer failed: " + string.Join("; ", failed.Select(f => $"{f.Name}: {f.Error}")));
         }
 
-        var items = await response.Content.ReadFromJsonAsync<List<Item>>(JsonSerializerOptions.Web, cancellationToken) ?? [];
-        return [.. items.Select(Map).OfType<ReleaseInfo>()
+        foreach (var f in failed)
+        {
+            logger?.LogWarning("Prowlarr indexer {Indexer} skipped: {Error}", f.Name, f.Error);
+        }
+
+        return [.. results.SelectMany(r => r.Releases)
             .Select(r => r.Protocol == DownloadProtocol.Torrent ? r with { MinimumSeeders = s.MinimumSeeders, SeedRatio = s.SeedRatio, SeedTimeMinutes = s.SeedTime } : r)];
     }
 
@@ -70,6 +80,45 @@ public sealed class Prowlarr(IHttpClientFactory http) : Provider<ProwlarrSetting
         catch (HttpRequestException ex)
         {
             return ex.Message;
+        }
+    }
+
+    private async Task<IReadOnlyList<(string Id, string Name)>> EnabledIndexersAsync(ProwlarrSettings s, CancellationToken cancellationToken)
+    {
+        using var request = Request(s, "/api/v1/indexer");
+        using var response = await http.CreateClient(ProviderHttp.ClientName).SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"Prowlarr returned {(int)response.StatusCode} {response.ReasonPhrase}", null, response.StatusCode);
+        }
+
+        var list = await response.Content.ReadFromJsonAsync<List<IndexerResource>>(JsonSerializerOptions.Web, cancellationToken) ?? [];
+        return [.. list.Where(i => i.Enable).Select(i => (i.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), i.Name ?? $"indexer {i.Id}"))];
+    }
+
+    private async Task<(string Name, IReadOnlyList<ReleaseInfo> Releases, string? Error)> SearchOneAsync(ProwlarrSettings s, (string Id, string Name) indexer, string path, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(IndexerTimeout);
+        try
+        {
+            using var request = Request(s, path);
+            using var response = await http.CreateClient(ProviderHttp.ClientName).SendAsync(request, timeout.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                return (indexer.Name, [], $"Prowlarr returned {(int)response.StatusCode} {response.ReasonPhrase}");
+            }
+
+            var items = await response.Content.ReadFromJsonAsync<List<Item>>(JsonSerializerOptions.Web, timeout.Token) ?? [];
+            return (indexer.Name, [.. items.Select(Map).OfType<ReleaseInfo>()], null);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return (indexer.Name, [], $"no answer within {IndexerTimeout.TotalSeconds:0} seconds");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException)
+        {
+            return (indexer.Name, [], ex.Message);
         }
     }
 
@@ -119,4 +168,6 @@ public sealed class Prowlarr(IHttpClientFactory http) : Provider<ProwlarrSetting
         List<Category>? Categories);
 
     private sealed record Category(int Id);
+
+    private sealed record IndexerResource(int Id, string? Name, bool Enable);
 }

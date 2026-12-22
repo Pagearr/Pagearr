@@ -15,7 +15,8 @@ namespace Pagearr.Core.Http;
 public sealed class ExternalHttp(IHttpClientFactory factory)
 {
     public const string ClientName = "external";
-    private const int MaxRedirects = 5;
+    // Podcast ad trackers chain redirects (podtrac -> pdst.fm -> ... -> megaphone is 8 hops).
+    private const int MaxRedirects = 15;
 
     public static void Register(IServiceCollection services)
     {

@@ -49,4 +49,33 @@ public class SafetyTests
     [TestCase("https://user:secret@host/feed", ExpectedResult = "https://user:(removed)@host/feed")]
     [TestCase("Overriding address(es) 'http://*:8080'", ExpectedResult = "Overriding address(es) 'http://*:8080'")]
     public string Cleanses_secrets(string message) => LogCleanser.Cleanse(message);
+
+    [Test]
+    public async Task Follows_long_podcast_tracker_redirect_chains()
+    {
+        var http = new ExternalHttp(new StubFactory(new RedirectChain(8)));
+        using var result = await http.GetAsync(new Uri("https://www.podtrac.com/pts/redirect.mp3/x"), CancellationToken.None);
+        Assert.That(result.FinalUri.AbsolutePath, Is.EqualTo("/hop/8"));
+    }
+
+    private sealed class RedirectChain(int hops) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var hop = request.RequestUri!.AbsolutePath.StartsWith("/hop/") ? int.Parse(request.RequestUri.AbsolutePath[5..]) : 0;
+            if (hop >= hops)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+            }
+
+            var response = new HttpResponseMessage(HttpStatusCode.Found);
+            response.Headers.Location = new Uri($"https://tracker{hop + 1}.example/hop/{hop + 1}");
+            return Task.FromResult(response);
+        }
+    }
+
+    private sealed class StubFactory(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
 }

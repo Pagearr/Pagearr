@@ -159,10 +159,20 @@ internal static class BookEndpoints
             return error is not null && results.Count == 0 ? LibraryEndpoints.Validation("term", error) : Results.Ok(results);
         });
 
-        api.MapPost("/book", async (AddBookRequest request, BookService books, CancellationToken ct) =>
+        api.MapPost("/book", async (AddBookRequest request, BookService books, TaskManager tasks, CancellationToken ct) =>
         {
             var (book, error) = await books.AddAsync(request, ct);
-            return book is null ? LibraryEndpoints.Validation("book", error!) : Results.Created($"/api/v1/book/{book.Id}", book);
+            if (book is null)
+            {
+                return LibraryEndpoints.Validation("book", error!);
+            }
+
+            if (request.SearchNow)
+            {
+                tasks.Push("BookSearch", book.Id, "added");
+            }
+
+            return Results.Created($"/api/v1/book/{book.Id}", book);
         });
 
         api.MapGet("/follow", (FollowService follows) => follows.All());

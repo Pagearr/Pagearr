@@ -101,8 +101,10 @@ public class BookTests
         var rootId = (await root.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
         var profiles = await client.GetFromJsonAsync<JsonElement>("/api/v1/qualityprofile");
         var audio = profiles.EnumerateArray().First(p => p.GetProperty("mediaType").GetString() == "audiobook").GetProperty("id").GetInt32();
-        var add = await client.PostAsJsonAsync("/api/v1/book", new { foreignId = "openlibrary:OL1W", mediaType = "audiobook", rootFolderId = rootId, qualityProfileId = audio, monitored = true, searchNow = false });
+        var add = await client.PostAsJsonAsync("/api/v1/book", new { foreignId = "openlibrary:OL1W", mediaType = "audiobook", rootFolderId = rootId, qualityProfileId = audio, monitored = true, searchNow = true });
         var bookId = (await add.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        var commands = await client.GetFromJsonAsync<JsonElement>("/api/v1/command");
+        Assert.That(commands.EnumerateArray().Any(c => c.GetProperty("name").GetString() == "BookSearch" && c.GetProperty("itemId").GetInt32() == bookId), Is.True);
 
         var overlapping = await client.PostAsJsonAsync("/api/v1/watchfolder", new { path = library, mediaType = 2 });
         Assert.That(await overlapping.Content.ReadAsStringAsync(), Does.Contain("cannot overlap"));

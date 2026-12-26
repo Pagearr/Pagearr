@@ -130,18 +130,15 @@ function AddBookModal({
   const qualityProfileId = profileId || profiles.data?.[0]?.id
 
   const add = useMutation({
-    mutationFn: async () => {
-      const book = await post<Book>('/book', {
+    mutationFn: () =>
+      post<Book>('/book', {
         foreignId: result.foreignId,
         mediaType,
         rootFolderId: folderId,
         qualityProfileId,
         monitored,
-        searchNow: false,
-      })
-      if (searchNow) await post('/command', { name: 'BookSearch', itemId: book.id })
-      return book
-    },
+        searchNow,
+      }),
     onSuccess: (book) => {
       void client.invalidateQueries({ queryKey: booksKey })
       navigate(`${route}/${book.id}`)

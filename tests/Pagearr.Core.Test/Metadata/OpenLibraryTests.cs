@@ -57,6 +57,8 @@ public class OpenLibraryTests
     }
 
     [TestCase(7, 9)] // the work's cover is the Spanish edition's
+    [TestCase(5, 9)] // no language, but a translated title
+    [TestCase(6, 6)] // no language, same title: kept
     [TestCase(9, 9)]
     [TestCase(8, 8)] // already English: kept, even when another English edition comes first
     public async Task Get_prefers_a_cover_in_the_books_language(int workCover, int expected)
@@ -67,6 +69,8 @@ public class OpenLibraryTests
             ["/works/OL1W/editions.json"] = """
                 {"entries":[
                  {"languages":[{"key":"/languages/spa"}],"covers":[7]},
+                 {"title":"Amanecer","covers":[5]},
+                 {"title":"T","covers":[6]},
                  {"languages":[{"key":"/languages/eng"}],"covers":[-1]},
                  {"languages":[{"key":"/languages/eng"}],"covers":[9]},
                  {"languages":[{"key":"/languages/eng"}],"covers":[8]}]}

@@ -108,7 +108,10 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
             .Where(l => l is not null).GroupBy(l => l).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
         var cover = work["covers"]?.AsArray().FirstOrDefault()?.GetValue<long>();
         // The work's cover can come from a translation (a Spanish one for Red Rising); prefer one in the book's language.
-        if (editions.FirstOrDefault(e => cover is > 0 && EditionCovers(e).Contains(cover.Value)) is not { } coverEdition || (EditionLanguage(coverEdition) is { } l && l != language))
+        // Many editions have no language, and then only the title tells.
+        var title = work["title"]?.GetValue<string>() ?? id;
+        var coverEdition = editions.FirstOrDefault(e => cover is > 0 && EditionCovers(e).Contains(cover.Value));
+        if (coverEdition is null || (EditionLanguage(coverEdition) is { } l ? l != language : coverEdition["title"]?.GetValue<string>().Contains(title, StringComparison.OrdinalIgnoreCase) != true))
         {
             cover = editions.Where(e => EditionLanguage(e) == language && language is not null).SelectMany(EditionCovers).FirstOrDefault() is > 0 and var better ? better : cover;
         }
@@ -121,7 +124,7 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
         }
         return new BookMetadata(
             foreignId,
-            work["title"]?.GetValue<string>() ?? id,
+            title,
             authors,
             year.Success ? int.Parse(year.Value, System.Globalization.CultureInfo.InvariantCulture) : null,
             isbns,

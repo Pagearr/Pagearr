@@ -6,6 +6,9 @@ Self-hosted manager and automation for **books, audiobooks and podcasts**, in on
 Inspired by [Sonarr](https://github.com/Sonarr/Sonarr) and [Radarr](https://github.com/Radarr/Radarr),
 and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlarr) in the Arr ecosystem.
 
+> **Built with help from [Claude Code](https://claude.com/claude-code), reviewed by humans, and looking for
+> more developers.** See [how AI is used](#ai-assistance) and [how you can help](#help-wanted).
+
 ![The library in dark mode](docs/screenshots/library.png)
 
 ## Features
@@ -101,12 +104,23 @@ On first start Pagearr asks you to create the login account. The API key for oth
 scripts is under **Settings → General** and is sent in the `X-Api-Key` header. The OpenAPI
 document is served at `/api/v1/openapi.json` (sign-in or API key required).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+## Help wanted
+
+Pagearr is a small project and would like help from other developers. Good places to start:
+
+- Try it with your own indexers, download clients and library, and [report what breaks](https://github.com/Pagearr/Pagearr/issues)
+- More metadata sources (Hardcover, Google Books, Audnexus)
+- Import lists, books in the calendar and naming formats for podcasts
+- Review of existing code, especially download client handling and import
+
+C#, TypeScript, testing, design and documentation all help. Read [CONTRIBUTING.md](CONTRIBUTING.md) first,
+and open an issue before you start on something large.
 
 ## AI assistance
 
-This project is developed with assistance from AI tools. AI-assisted contributions are reviewed,
-tested and maintained by the project maintainers.
+Pagearr is made with help from [Claude Code](https://claude.com/claude-code), for code, tests, design and
+documentation. The work is reviewed by humans, and the maintainers are responsible for what is released.
+Found something that looks wrong? Please open an issue.
 
 ## Support
 

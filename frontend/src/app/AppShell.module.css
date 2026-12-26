@@ -4,6 +4,7 @@
   grid-template-columns: var(--sidebarWidth) minmax(0, 1fr);
   grid-template-rows: var(--headerHeight) minmax(0, 1fr);
   height: 100%;
+  background-color: var(--sidebarBackgroundColor);
 }
 
 .skip {
@@ -43,8 +44,9 @@
   padding-left: 20px;
   color: var(--pageHeaderBrandColor);
   font-weight: 600;
-  font-size: 15px;
-  letter-spacing: -0.01em;
+  font-size: 19px;
+  font-family: var(--font-title);
+  letter-spacing: -0.02em;
 }
 
 .brand:hover {
@@ -212,16 +214,9 @@
   font-weight: 600;
 }
 
-.bar::before {
-  position: absolute;
-  top: 50%;
-  left: -4px;
-  width: 2px;
-  height: 14px;
-  margin-top: -7px;
-  border-radius: 999px;
-  background-color: var(--accent);
-  content: '';
+.active svg {
+  color: var(--accentDeep);
+  opacity: 1;
 }
 
 .status {
@@ -230,12 +225,21 @@
 
 .main {
   overflow-y: auto;
+  border: 1px solid var(--borderColor);
+  border-width: 1px 0 0 1px;
+  border-top-left-radius: 18px;
+  background-color: var(--pageBackground);
   outline: none;
 }
 
 @media (max-width: 768px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .main {
+    border-width: 1px 0 0;
+    border-top-left-radius: 0;
   }
 
   .header {

@@ -86,18 +86,11 @@ export function AppShell() {
             {group.items.map((item) => {
               const section = item.children ? '/' + item.to.split('/')[1] : item.to
               const active = pathname === section || pathname.startsWith(section + '/')
-              const childActive = item.children?.some((c) => c.to === pathname)
               return (
                 <div key={item.label}>
                   <NavLink
                     to={item.to}
-                    className={[
-                      styles.navItem,
-                      active && styles.active,
-                      active && !childActive && styles.bar,
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
+                    className={[styles.navItem, active && styles.active].filter(Boolean).join(' ')}
                   >
                     <item.icon size={18} aria-hidden="true" />
                     <span>{item.label}</span>
@@ -109,7 +102,7 @@ export function AppShell() {
                         key={child.to}
                         to={child.to}
                         className={({ isActive }) =>
-                          `${styles.navChild} ${isActive ? `${styles.active} ${styles.bar}` : ''}`
+                          `${styles.navChild} ${isActive ? styles.active : ''}`
                         }
                       >
                         {child.label}

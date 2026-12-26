@@ -145,7 +145,8 @@
   margin: 0 0 24px;
   color: var(--ink);
   font-weight: 600;
-  font-size: 24px;
+  font-size: 28px;
+  font-family: var(--font-title);
   line-height: 1.25;
   letter-spacing: -0.02em;
 }
@@ -158,7 +159,8 @@
   margin: 0 0 16px;
   color: var(--ink);
   font-weight: 600;
-  font-size: 18px;
+  font-size: 19px;
+  font-family: var(--font-title);
   line-height: 1.25;
   letter-spacing: -0.01em;
 }

@@ -9,6 +9,8 @@
     Inter, ui-sans-serif, system-ui, 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --monoSpaceFontFamily: 'JetBrains Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;
 
+  /* Made for reading e-books; used for titles only. */
+  --font-title: Literata, Georgia, 'Times New Roman', serif;
   --font-sans: var(--defaultFontFamily);
   --font-mono: var(--monoSpaceFontFamily);
 

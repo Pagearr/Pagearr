@@ -3,7 +3,13 @@
   place-items: center;
   min-height: 100%;
   padding: var(--space-4);
-  background: var(--bg);
+  background:
+    radial-gradient(
+      80% 60% at 50% 0%,
+      color-mix(in oklch, var(--accent) 16%, transparent),
+      transparent
+    ),
+    var(--bg);
 }
 
 .card {
@@ -11,7 +17,7 @@
   max-width: 400px;
   padding: 32px;
   border: 1px solid var(--borderColor);
-  border-radius: 12px;
+  border-radius: 18px;
   background-color: var(--paperCard);
   box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.4);
 }
@@ -22,7 +28,8 @@
   gap: 12px;
   color: var(--ink);
   font-weight: 600;
-  font-size: 24px;
+  font-size: 28px;
+  font-family: var(--font-title);
   letter-spacing: -0.02em;
 }
 

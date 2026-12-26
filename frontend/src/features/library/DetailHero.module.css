@@ -41,7 +41,7 @@
   flex-shrink: 0;
   overflow: hidden;
   width: clamp(160px, 20cqi, 200px);
-  border-radius: 12px;
+  border-radius: 4px 12px 12px 4px;
   box-shadow:
     0 24px 60px -16px rgb(0 0 0 / 0.55),
     0 6px 14px -2px rgb(0 0 0 / 0.3);
@@ -62,9 +62,10 @@
 
 .titleRow h1 {
   margin: 0;
-  color: var(--white);
+  color: oklch(98% 0.005 85);
   font-weight: 600;
-  font-size: clamp(2rem, 4.5cqi, 3rem);
+  font-size: clamp(2rem, 4.5cqi, 3.1rem);
+  font-family: var(--font-title);
   line-height: 1.2;
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
@@ -158,19 +159,10 @@
   align-items: center;
   gap: 10px;
   margin: 0 0 10px;
-  color: var(--accentDeep);
+  color: var(--ink);
   font-weight: 600;
-  font-size: 12px;
-  font-family: var(--monoSpaceFontFamily);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.overview h2::after {
-  flex: 1;
-  height: 1px;
-  background-color: var(--borderColor);
-  content: '';
+  font-size: 19px;
+  font-family: var(--font-title);
 }
 
 .overview p {

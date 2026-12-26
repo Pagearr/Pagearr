@@ -16,12 +16,12 @@ The web interface contains code adapted from [Sonarr](https://github.com/Sonarr/
 | `features/library/*` | `Series/Index`, `Series/Details` |
 
 Changes made in December 2026: rewritten as plain CSS and Pagearr's own React components, Sonarr's
-blue accent replaced with purple, and series and episodes replaced with books, audiobooks and podcasts.
+colors replaced with Pagearr's own palette, own title font and cover style, and series and episodes replaced with books, audiobooks and podcasts.
 
 Pagearr is a separate project. It is not affiliated with or endorsed by Sonarr, and does not use its
 name or logo as its own.
 
 ## Fonts
 
-[Inter](https://github.com/rsms/inter) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono),
-both under the SIL Open Font License 1.1.
+[Inter](https://github.com/rsms/inter), [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) and
+[Literata](https://github.com/googlefonts/literata), all under the SIL Open Font License 1.1.

@@ -155,13 +155,13 @@ export function Section({
   plain,
   children,
 }: {
-  legend: string
+  legend?: string
   plain?: boolean
   children: ReactNode
 }) {
   return (
     <section className={styles.section}>
-      <h2 className={styles.legend}>{legend}</h2>
+      {legend && <h2 className={styles.legend}>{legend}</h2>}
       {plain ? children : <div className={styles.fieldSet}>{children}</div>}
     </section>
   )

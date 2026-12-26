@@ -1,39 +1,40 @@
 /*
  * From Sonarr v5 (frontend/src/Styles/Themes/themes.css, GPL-3.0, see NOTICE.md).
- * Changed: Sonarr's blue accent (hue 215-228) is Pagearr's purple (295); unused variables removed.
+ * Pagearr's own look: warm paper by day (hue 80-85), violet ink by night (295), purple accent,
+ * and a header that belongs to the sidebar. The variable names are Sonarr's.
  */
 :root {
   /* Surfaces */
-  --paper: oklch(97% 0.01 260);
+  --paper: oklch(98.5% 0.006 85);
   --pageBackground: var(--paper);
-  --paperWarm: oklch(92% 0.012 260);
-  --paperCard: oklch(95% 0.01 260);
-  --hairline: oklch(84% 0.012 260);
-  --hairlineStrong: oklch(76% 0.014 260);
+  --paperWarm: oklch(94.5% 0.011 82);
+  --paperCard: oklch(100% 0.002 85);
+  --hairline: oklch(89% 0.012 80);
+  --hairlineStrong: oklch(79% 0.016 80);
 
   /* Text */
-  --ink: oklch(18% 0.014 260);
-  --inkSoft: oklch(32% 0.012 260);
-  --inkMuted: oklch(44% 0.012 260);
-  --inkFaint: oklch(72% 0.007 260);
+  --ink: oklch(18% 0.014 80);
+  --inkSoft: oklch(32% 0.012 80);
+  --inkMuted: oklch(44% 0.012 80);
+  --inkFaint: oklch(72% 0.007 80);
 
   /* Accent */
-  --accent: oklch(78% 0.13 295);
+  --accent: oklch(62% 0.17 295);
   --accentDeep: oklch(50% 0.13 295);
   --accentGlow: oklch(85% 0.1 295);
 
   /* Status */
   --statusAiring: oklch(62% 0.105 195);
   --statusUpcoming: oklch(74% 0.145 75);
-  --statusFinished: oklch(60% 0.008 260);
-  --statusHiatus: oklch(58% 0.008 260);
+  --statusFinished: oklch(60% 0.008 80);
+  --statusHiatus: oklch(58% 0.008 80);
   --statusMissing: oklch(58% 0.165 28);
 
   /* Semantic & brand aliases */
-  --textColor: oklch(32% 0.012 260);
-  --defaultColor: oklch(18% 0.014 260);
-  --disabledColor: oklch(56% 0.01 260);
-  --dimColor: oklch(52% 0.01 260);
+  --textColor: oklch(32% 0.012 80);
+  --defaultColor: oklch(18% 0.014 80);
+  --disabledColor: oklch(56% 0.01 80);
+  --dimColor: oklch(52% 0.01 80);
   --white: oklch(100% 0 0);
   --primaryColor: oklch(100% 0 0);
   --selectedColor: oklch(78% 0.13 295);
@@ -43,45 +44,45 @@
   --infoColor: oklch(50% 0.13 295);
   --downloadingColor: oklch(68% 0.12 225);
   --brandColor: oklch(78% 0.13 295);
-  --helpTextColor: oklch(52% 0.01 260);
-  --themeDarkColor: oklch(18% 0.014 260);
+  --helpTextColor: oklch(52% 0.01 80);
+  --themeDarkColor: oklch(18% 0.014 80);
   --pageFooterBackground: var(--paperWarm);
   --torrentColor: oklch(70% 0.12 175);
   --usenetColor: oklch(68% 0.13 265);
-  --inverseLabelColor: oklch(90% 0.007 260);
-  --inverseLabelTextColor: oklch(32% 0.012 260);
-  --disabledLabelColor: oklch(72% 0.007 260);
+  --inverseLabelColor: oklch(90% 0.007 80);
+  --inverseLabelTextColor: oklch(32% 0.012 80);
+  --disabledLabelColor: oklch(72% 0.007 80);
   --infoTextColor: oklch(100% 0 0);
 
   /* Links */
-  --defaultLinkHoverColor: oklch(18% 0.014 260);
+  --defaultLinkHoverColor: oklch(18% 0.014 80);
   --linkColor: oklch(44% 0.13 295);
   --linkHoverColor: oklch(36% 0.13 295);
 
   /* Page header & sidebar */
   --pageHeaderAccentColor: oklch(61.5% 0.108 295);
-  --pageHeaderBackgroundColor: var(--pageHeaderAccentColor);
+  --pageHeaderBackgroundColor: var(--sidebarBackgroundColor);
   --pageHeaderBackgroundImage: none;
-  --pageHeaderBrandColor: oklch(100% 0 0);
-  --pageHeaderBorderColor: oklch(56% 0.105 295);
-  --pageHeaderColor: oklch(100% 0 0);
+  --pageHeaderBrandColor: var(--ink);
+  --pageHeaderBorderColor: transparent;
+  --pageHeaderColor: var(--inkSoft);
   --pageHeaderMutedColor: oklch(100% 0 0 / 0.85);
-  --pageHeaderHoverBackgroundColor: oklch(100% 0 0 / 0.16);
-  --pageHeaderDonateColor: oklch(100% 0 0);
-  --pageHeaderSearchBorderColor: transparent;
-  --pageHeaderSearchBackgroundColor: oklch(100% 0 0 / 0.45);
-  --pageHeaderSearchHoverBackgroundColor: oklch(100% 0 0 / 0.6);
+  --pageHeaderHoverBackgroundColor: oklch(0% 0 0 / 0.06);
+  --pageHeaderDonateColor: oklch(56% 0.17 15);
+  --pageHeaderSearchBorderColor: var(--hairline);
+  --pageHeaderSearchBackgroundColor: var(--paperCard);
+  --pageHeaderSearchHoverBackgroundColor: var(--paperCard);
   --pageHeaderSearchFocusBackgroundColor: var(--inputBackgroundColor);
-  --pageHeaderSearchFocusBorderColor: transparent;
-  --pageHeaderSearchFocusPlaceholderColor: oklch(58% 0.012 260);
+  --pageHeaderSearchFocusBorderColor: var(--accent);
+  --pageHeaderSearchFocusPlaceholderColor: oklch(58% 0.012 80);
   --sidebarColor: var(--ink);
-  --sidebarBackgroundColor: oklch(86% 0.013 260);
-  --sidebarActiveBackgroundColor: oklch(95% 0.008 250);
-  --toolbarColor: oklch(32% 0.012 260);
-  --toolbarBackgroundColor: oklch(91% 0.012 260);
+  --sidebarBackgroundColor: oklch(94.5% 0.011 82);
+  --sidebarActiveBackgroundColor: color-mix(in oklch, var(--accent) 14%, transparent);
+  --toolbarColor: oklch(32% 0.012 80);
+  --toolbarBackgroundColor: var(--paper);
   --toolbarMenuItemBackgroundColor: var(--toolbarBackgroundColor);
   --toolbarMenuItemHoverBackgroundColor: var(--paper);
-  --toolbarLabelColor: oklch(52% 0.01 260);
+  --toolbarLabelColor: oklch(52% 0.01 80);
   --borderColor: var(--hairline);
 
   /* Forms, buttons, modals, popovers, alerts */
@@ -93,16 +94,16 @@
   --inputErrorBoxShadowColor: oklch(58% 0.165 28 / 0.16);
   --inputWarningBorderColor: oklch(72% 0.13 65);
   --inputWarningBoxShadowColor: oklch(72% 0.13 65 / 0.16);
-  --defaultButtonTextColor: oklch(18% 0.014 260);
+  --defaultButtonTextColor: oklch(18% 0.014 80);
   --defaultBackgroundColor: var(--paperCard);
   --defaultBorderColor: var(--hairlineStrong);
   --defaultHoverBackgroundColor: var(--paperWarm);
   --defaultHoverBorderColor: oklch(78% 0.13 295);
-  --primaryBackgroundColor: oklch(80% 0.055 295);
-  --primaryBorderColor: oklch(80% 0.055 295);
-  --primaryButtonColor: oklch(18% 0 0);
-  --primaryHoverBackgroundColor: oklch(74% 0.055 295);
-  --primaryHoverBorderColor: oklch(74% 0.055 295);
+  --primaryBackgroundColor: oklch(50% 0.19 295);
+  --primaryBorderColor: oklch(50% 0.19 295);
+  --primaryButtonColor: oklch(100% 0 0);
+  --primaryHoverBackgroundColor: oklch(44% 0.18 295);
+  --primaryHoverBorderColor: oklch(44% 0.18 295);
   --successBackgroundColor: oklch(62% 0.115 148);
   --successBorderColor: oklch(62% 0.115 148);
   --successHoverBackgroundColor: oklch(55% 0.1 148);
@@ -115,18 +116,18 @@
   --dangerBorderColor: oklch(58% 0.165 28);
   --dangerHoverBackgroundColor: oklch(52% 0.15 28);
   --dangerHoverBorderColor: oklch(48% 0.135 28);
-  --iconButtonDisabledColor: oklch(72% 0.007 260);
-  --iconButtonHoverColor: oklch(32% 0.012 260);
-  --iconButtonHoverLightColor: oklch(18% 0.014 260);
+  --iconButtonDisabledColor: oklch(72% 0.007 80);
+  --iconButtonHoverColor: oklch(32% 0.012 80);
+  --iconButtonHoverLightColor: oklch(18% 0.014 80);
   --modalBackdropBackgroundColor: oklch(0% 0 0 / 0.45);
   --modalBackgroundColor: var(--paper);
-  --modalCloseButtonHoverColor: oklch(32% 0.012 260);
-  --menuItemColor: oklch(32% 0.012 260);
-  --menuItemHoverColor: oklch(18% 0.014 260);
+  --modalCloseButtonHoverColor: oklch(32% 0.012 80);
+  --menuItemColor: oklch(32% 0.012 80);
+  --menuItemHoverColor: oklch(18% 0.014 80);
   --menuItemHoverBackgroundColor: var(--paperWarm);
   --toolbarButtonHoverColor: oklch(78% 0.13 295);
   --scrollbarBackgroundColor: var(--hairlineStrong);
-  --scrollbarHoverBackgroundColor: oklch(52% 0.01 260);
+  --scrollbarHoverBackgroundColor: oklch(52% 0.01 80);
   --cardBackgroundColor: var(--paperCard);
   --cardShadowColor: oklch(0% 0 0 / 0.08);
   --cardAlternateBackgroundColor: var(--paperWarm);
@@ -147,18 +148,18 @@
   --inputBackgroundColor: var(--paper);
   --inputReadOnlyBackgroundColor: var(--paperWarm);
   --inputHoverBackgroundColor: var(--paperCard);
-  --searchInputBackgroundColor: oklch(84% 0.013 260);
-  --searchInputFocusBackgroundColor: oklch(92% 0.012 260);
+  --searchInputBackgroundColor: oklch(84% 0.013 80);
+  --searchInputFocusBackgroundColor: oklch(92% 0.012 80);
   --inputSelectedBackgroundColor: color-mix(in oklch, var(--accent) 6%, transparent);
   --advancedFormLabelColor: oklch(72% 0.13 65);
   --disabledCheckInputColor: var(--hairline);
-  --disabledInputColor: oklch(72% 0.007 260);
+  --disabledInputColor: oklch(72% 0.007 80);
   --popoverTitleBackgroundColor: var(--paperWarm);
   --popoverTitleBorderColor: var(--hairline);
   --popoverBodyBackgroundColor: var(--paper);
   --popoverShadowColor: oklch(0% 0 0 / 0.18);
-  --popoverTitleBackgroundInverseColor: oklch(18% 0.014 260);
-  --popoverTitleBorderInverseColor: oklch(32% 0.012 260);
+  --popoverTitleBackgroundInverseColor: oklch(18% 0.014 80);
+  --popoverTitleBorderInverseColor: oklch(32% 0.012 80);
   --popoverShadowInverseColor: oklch(0% 0 0 / 0.32);
 
   /* Calendar, series, progress */
@@ -170,23 +171,23 @@
   --calendarUnairedColor: oklch(60% 0.095 255);
   --calendarBackgroundColor: var(--paperCard);
   --calendarBorderColor: var(--hairline);
-  --calendarTextDim: oklch(52% 0.01 260);
-  --calendarTextDimAlternate: oklch(32% 0.012 260);
+  --calendarTextDim: oklch(52% 0.01 80);
+  --calendarTextDimAlternate: oklch(32% 0.012 80);
   --tableRowHoverBackgroundColor: oklch(0% 0 0 / 0.04);
   --addSeriesBackgroundColor: var(--paperWarm);
   --seriesBackgroundColor: var(--paperWarm);
 
   /* Sit on artwork, so theme-independent: no dark-block override */
-  --seriesOverlayBackdrop: oklch(15% 0.008 260 / 0.82);
-  --seriesOverlayInk: oklch(90% 0.007 260);
-  --posterSelectBackgroundColor: oklch(32% 0.012 260);
+  --seriesOverlayBackdrop: oklch(15% 0.008 80 / 0.82);
+  --seriesOverlayInk: oklch(90% 0.007 80);
+  --posterSelectBackgroundColor: oklch(32% 0.012 80);
 
   --searchIconContainerBackgroundColor: var(--paper);
   --collapseButtonBackgroundColor: var(--paper);
   --seasonBackgroundColor: var(--paperCard);
   --episodesBackgroundColor: var(--paper);
   --progressBarFrontTextColor: oklch(100% 0 0);
-  --progressBarBackTextColor: oklch(32% 0.012 260);
+  --progressBarBackTextColor: oklch(32% 0.012 80);
   --progressBarBackgroundColor: var(--hairline);
   --progressBarPrimaryColor: oklch(64% 0.14 252);
   --progressBarSuccessColor: oklch(64% 0.18 148);
@@ -207,17 +208,17 @@
 
 [data-theme='dark'] {
   /* Surfaces */
-  --paper: oklch(24% 0.014 260);
-  --paperWarm: oklch(27% 0.014 260);
-  --paperCard: oklch(29% 0.015 260);
-  --hairline: oklch(36% 0.016 260);
-  --hairlineStrong: oklch(45% 0.017 260);
+  --paper: oklch(20.5% 0.022 295);
+  --paperWarm: oklch(23.5% 0.024 295);
+  --paperCard: oklch(25% 0.026 295);
+  --hairline: oklch(32% 0.028 295);
+  --hairlineStrong: oklch(42% 0.03 295);
 
   /* Text */
-  --ink: oklch(90% 0.007 260);
-  --inkSoft: oklch(82% 0.009 260);
-  --inkMuted: oklch(68% 0.011 260);
-  --inkFaint: oklch(53% 0.011 260);
+  --ink: oklch(90% 0.0095 295);
+  --inkSoft: oklch(82% 0.0121 295);
+  --inkMuted: oklch(68% 0.0149 295);
+  --inkFaint: oklch(53% 0.0149 295);
 
   /* Accent */
   --accent: oklch(82% 0.115 295);
@@ -227,16 +228,16 @@
   /* Status */
   --statusAiring: oklch(66% 0.105 195);
   --statusUpcoming: oklch(82% 0.15 80);
-  --statusFinished: oklch(60% 0.008 260);
-  --statusHiatus: oklch(58% 0.008 260);
+  --statusFinished: oklch(60% 0.0108 295);
+  --statusHiatus: oklch(58% 0.0108 295);
   --statusMissing: oklch(62% 0.15 28);
 
   /* Semantic & brand aliases */
-  --textColor: oklch(90% 0.007 260);
-  --defaultColor: oklch(90% 0.007 260);
-  --disabledColor: oklch(53% 0.011 260);
-  --dimColor: oklch(66% 0.011 260);
-  --white: oklch(90% 0.007 260);
+  --textColor: oklch(90% 0.0095 295);
+  --defaultColor: oklch(90% 0.0095 295);
+  --disabledColor: oklch(53% 0.0149 295);
+  --dimColor: oklch(66% 0.0149 295);
+  --white: oklch(90% 0.0095 295);
   --primaryColor: oklch(82% 0.115 295);
   --selectedColor: oklch(82% 0.115 295);
   --successColor: oklch(66% 0.115 148);
@@ -245,49 +246,49 @@
   --infoColor: oklch(82% 0.115 295);
   --downloadingColor: oklch(68% 0.12 225);
   --brandColor: oklch(82% 0.115 295);
-  --helpTextColor: oklch(66% 0.011 260);
-  --themeDarkColor: oklch(27% 0.014 260);
+  --helpTextColor: oklch(66% 0.0149 295);
+  --themeDarkColor: oklch(27% 0.0189 295);
   --pageFooterBackground: oklch(0% 0 0 / 0.25);
   --torrentColor: oklch(74% 0.135 175);
   --usenetColor: oklch(70% 0.15 265);
-  --inverseLabelColor: oklch(36% 0.016 260);
-  --inverseLabelTextColor: oklch(90% 0.007 260);
-  --disabledLabelColor: oklch(53% 0.011 260);
-  --infoTextColor: oklch(90% 0.007 260);
+  --inverseLabelColor: oklch(36% 0.0216 295);
+  --inverseLabelTextColor: oklch(90% 0.0095 295);
+  --disabledLabelColor: oklch(53% 0.0149 295);
+  --infoTextColor: oklch(90% 0.0095 295);
 
   /* Links */
-  --defaultLinkHoverColor: oklch(90% 0.007 260);
+  --defaultLinkHoverColor: oklch(90% 0.0095 295);
   --linkColor: oklch(74% 0.125 295);
   --linkHoverColor: oklch(88% 0.095 295);
 
   /* Page header & sidebar */
   --pageHeaderAccentColor: oklch(42% 0.085 295);
-  --pageHeaderBackgroundColor: var(--pageHeaderAccentColor);
+  --pageHeaderBackgroundColor: var(--sidebarBackgroundColor);
   --pageHeaderBackgroundImage: none;
-  --pageHeaderBrandColor: oklch(97% 0.005 295);
-  --pageHeaderBorderColor: oklch(36% 0.075 295);
-  --pageHeaderColor: oklch(97% 0.005 295);
+  --pageHeaderBrandColor: var(--ink);
+  --pageHeaderBorderColor: transparent;
+  --pageHeaderColor: var(--inkSoft);
   --pageHeaderMutedColor: oklch(97% 0.005 295 / 0.85);
-  --pageHeaderHoverBackgroundColor: oklch(100% 0 0 / 0.12);
-  --pageHeaderDonateColor: oklch(97% 0.005 295);
-  --pageHeaderSearchBorderColor: transparent;
-  --pageHeaderSearchBackgroundColor: oklch(20% 0.015 260 / 0.4);
-  --pageHeaderSearchHoverBackgroundColor: oklch(20% 0.015 260 / 0.55);
+  --pageHeaderHoverBackgroundColor: oklch(100% 0 0 / 0.08);
+  --pageHeaderDonateColor: oklch(74% 0.14 10);
+  --pageHeaderSearchBorderColor: var(--hairline);
+  --pageHeaderSearchBackgroundColor: oklch(22% 0.024 295);
+  --pageHeaderSearchHoverBackgroundColor: oklch(25% 0.026 295);
   --pageHeaderSearchFocusBackgroundColor: var(--searchInputFocusBackgroundColor);
-  --pageHeaderSearchFocusBorderColor: transparent;
+  --pageHeaderSearchFocusBorderColor: var(--accentDeep);
   --pageHeaderSearchFocusPlaceholderColor: var(--inkFaint);
-  --sidebarColor: oklch(90% 0.007 260);
-  --sidebarBackgroundColor: oklch(20% 0.015 260);
-  --sidebarActiveBackgroundColor: oklch(29% 0.015 260);
-  --toolbarColor: oklch(90% 0.007 260);
-  --toolbarBackgroundColor: oklch(27% 0.014 260);
-  --toolbarMenuItemBackgroundColor: oklch(29% 0.015 260);
-  --toolbarMenuItemHoverBackgroundColor: oklch(33% 0.015 260);
-  --toolbarLabelColor: oklch(76% 0.011 260);
-  --borderColor: oklch(36% 0.016 260);
+  --sidebarColor: oklch(90% 0.0095 295);
+  --sidebarBackgroundColor: oklch(16.5% 0.021 295);
+  --sidebarActiveBackgroundColor: color-mix(in oklch, var(--accent) 15%, transparent);
+  --toolbarColor: oklch(90% 0.0095 295);
+  --toolbarBackgroundColor: var(--paper);
+  --toolbarMenuItemBackgroundColor: oklch(29% 0.0203 295);
+  --toolbarMenuItemHoverBackgroundColor: oklch(33% 0.0203 295);
+  --toolbarLabelColor: oklch(76% 0.0149 295);
+  --borderColor: var(--hairline);
 
   /* Forms, buttons, modals, popovers, alerts */
-  --inputBorderColor: oklch(45% 0.017 260);
+  --inputBorderColor: oklch(45% 0.023 295);
   --inputBoxShadowColor: oklch(0% 0 0 / 0.18);
   --inputFocusBorderColor: oklch(82% 0.115 295);
   --inputFocusBoxShadowColor: color-mix(in oklch, var(--accent) 18%, transparent);
@@ -295,16 +296,16 @@
   --inputErrorBoxShadowColor: oklch(62% 0.15 28 / 0.18);
   --inputWarningBorderColor: oklch(76% 0.12 65);
   --inputWarningBoxShadowColor: oklch(76% 0.12 65 / 0.18);
-  --defaultButtonTextColor: oklch(90% 0.007 260);
-  --defaultBackgroundColor: oklch(29% 0.015 260);
-  --defaultBorderColor: oklch(45% 0.017 260);
-  --defaultHoverBackgroundColor: oklch(33% 0.015 260);
+  --defaultButtonTextColor: oklch(90% 0.0095 295);
+  --defaultBackgroundColor: var(--paperCard);
+  --defaultBorderColor: oklch(45% 0.023 295);
+  --defaultHoverBackgroundColor: oklch(33% 0.0203 295);
   --defaultHoverBorderColor: oklch(82% 0.115 295);
-  --primaryBackgroundColor: oklch(40% 0.022 260);
-  --primaryBorderColor: oklch(40% 0.022 260);
-  --primaryButtonColor: oklch(96% 0.006 260);
-  --primaryHoverBackgroundColor: oklch(46% 0.022 260);
-  --primaryHoverBorderColor: oklch(46% 0.022 260);
+  --primaryBackgroundColor: oklch(54% 0.2 295);
+  --primaryBorderColor: oklch(54% 0.2 295);
+  --primaryButtonColor: oklch(100% 0 0);
+  --primaryHoverBackgroundColor: oklch(49% 0.19 295);
+  --primaryHoverBorderColor: oklch(49% 0.19 295);
   --successBackgroundColor: oklch(66% 0.115 148);
   --successBorderColor: oklch(66% 0.115 148);
   --successHoverBackgroundColor: oklch(59% 0.1 148);
@@ -317,50 +318,50 @@
   --dangerBorderColor: oklch(62% 0.15 28);
   --dangerHoverBackgroundColor: oklch(56% 0.135 28);
   --dangerHoverBorderColor: oklch(52% 0.12 28);
-  --iconButtonDisabledColor: oklch(53% 0.011 260);
-  --iconButtonHoverColor: oklch(66% 0.011 260);
-  --iconButtonHoverLightColor: oklch(90% 0.007 260);
+  --iconButtonDisabledColor: oklch(53% 0.0149 295);
+  --iconButtonHoverColor: oklch(66% 0.0149 295);
+  --iconButtonHoverLightColor: oklch(90% 0.0095 295);
   --modalBackdropBackgroundColor: oklch(0% 0 0 / 0.65);
-  --modalBackgroundColor: oklch(29% 0.015 260);
-  --modalCloseButtonHoverColor: oklch(66% 0.011 260);
-  --menuItemColor: oklch(90% 0.007 260);
+  --modalBackgroundColor: oklch(23.5% 0.024 295);
+  --modalCloseButtonHoverColor: oklch(66% 0.0149 295);
+  --menuItemColor: oklch(90% 0.0095 295);
   --menuItemHoverColor: oklch(82% 0.115 295);
-  --menuItemHoverBackgroundColor: oklch(33% 0.015 260);
+  --menuItemHoverBackgroundColor: oklch(33% 0.0203 295);
   --toolbarButtonHoverColor: oklch(82% 0.115 295);
-  --scrollbarBackgroundColor: oklch(45% 0.017 260);
-  --scrollbarHoverBackgroundColor: oklch(53% 0.011 260);
-  --cardBackgroundColor: oklch(29% 0.015 260);
+  --scrollbarBackgroundColor: oklch(45% 0.023 295);
+  --scrollbarHoverBackgroundColor: oklch(53% 0.0149 295);
+  --cardBackgroundColor: var(--paperCard);
   --cardShadowColor: oklch(0% 0 0 / 0.45);
-  --cardAlternateBackgroundColor: oklch(29% 0.015 260);
-  --cardCenterBackgroundColor: oklch(27% 0.014 260);
+  --cardAlternateBackgroundColor: oklch(29% 0.0203 295);
+  --cardCenterBackgroundColor: oklch(27% 0.0189 295);
   --alertDangerBorderColor: oklch(62% 0.15 28);
   --alertDangerBackgroundColor: oklch(62% 0.15 28 / 0.1);
-  --alertDangerColor: oklch(90% 0.007 260);
+  --alertDangerColor: oklch(90% 0.0095 295);
   --alertInfoBorderColor: oklch(82% 0.115 295);
   --alertInfoBackgroundColor: color-mix(in oklch, var(--accent) 10%, transparent);
-  --alertInfoColor: oklch(90% 0.007 260);
+  --alertInfoColor: oklch(90% 0.0095 295);
   --alertSuccessBorderColor: oklch(66% 0.115 148);
   --alertSuccessBackgroundColor: oklch(66% 0.115 148 / 0.1);
-  --alertSuccessColor: oklch(90% 0.007 260);
+  --alertSuccessColor: oklch(90% 0.0095 295);
   --alertWarningBorderColor: oklch(76% 0.12 65);
   --alertWarningBackgroundColor: oklch(76% 0.12 65 / 0.1);
-  --alertWarningColor: oklch(90% 0.007 260);
+  --alertWarningColor: oklch(90% 0.0095 295);
   --sliderAccentColor: oklch(58% 0.105 295);
-  --inputBackgroundColor: oklch(27% 0.014 260);
-  --inputReadOnlyBackgroundColor: oklch(24% 0.014 260);
-  --inputHoverBackgroundColor: oklch(29% 0.015 260);
-  --searchInputBackgroundColor: oklch(27% 0.014 260);
-  --searchInputFocusBackgroundColor: oklch(32% 0.015 260);
+  --inputBackgroundColor: oklch(19% 0.022 295);
+  --inputReadOnlyBackgroundColor: oklch(24% 0.0189 295);
+  --inputHoverBackgroundColor: oklch(21% 0.023 295);
+  --searchInputBackgroundColor: oklch(27% 0.0189 295);
+  --searchInputFocusBackgroundColor: oklch(32% 0.0203 295);
   --inputSelectedBackgroundColor: color-mix(in oklch, var(--accent) 6%, transparent);
   --advancedFormLabelColor: oklch(76% 0.12 65);
-  --disabledCheckInputColor: oklch(45% 0.017 260);
-  --disabledInputColor: oklch(53% 0.011 260);
-  --popoverTitleBackgroundColor: oklch(33% 0.015 260);
-  --popoverTitleBorderColor: oklch(36% 0.016 260);
-  --popoverBodyBackgroundColor: oklch(29% 0.015 260);
+  --disabledCheckInputColor: oklch(45% 0.023 295);
+  --disabledInputColor: oklch(53% 0.0149 295);
+  --popoverTitleBackgroundColor: oklch(33% 0.0203 295);
+  --popoverTitleBorderColor: oklch(36% 0.0216 295);
+  --popoverBodyBackgroundColor: oklch(29% 0.0203 295);
   --popoverShadowColor: oklch(0% 0 0 / 0.32);
-  --popoverTitleBackgroundInverseColor: oklch(90% 0.007 260);
-  --popoverTitleBorderInverseColor: oklch(66% 0.011 260);
+  --popoverTitleBackgroundInverseColor: oklch(90% 0.0095 295);
+  --popoverTitleBorderInverseColor: oklch(66% 0.0149 295);
   --popoverShadowInverseColor: oklch(0% 0 0 / 0.32);
 
   /* Calendar, series, progress */
@@ -369,25 +370,25 @@
   --calendarDownloadedColor: oklch(66% 0.115 148);
   --calendarMissingColor: oklch(60% 0.165 22);
   --calendarUnairedColor: oklch(66% 0.085 255);
-  --calendarBackgroundColor: oklch(27% 0.014 260);
-  --calendarBorderColor: oklch(36% 0.016 260);
-  --calendarTextDim: oklch(66% 0.011 260);
-  --calendarTextDimAlternate: oklch(90% 0.007 260);
+  --calendarBackgroundColor: var(--paperWarm);
+  --calendarBorderColor: oklch(36% 0.0216 295);
+  --calendarTextDim: oklch(66% 0.0149 295);
+  --calendarTextDimAlternate: oklch(90% 0.0095 295);
   --tableRowHoverBackgroundColor: oklch(100% 0 0 / 0.04);
-  --addSeriesBackgroundColor: oklch(27% 0.014 260);
-  --seriesBackgroundColor: oklch(27% 0.014 260);
-  --searchIconContainerBackgroundColor: oklch(27% 0.014 260);
-  --collapseButtonBackgroundColor: oklch(27% 0.014 260);
-  --seasonBackgroundColor: oklch(29% 0.015 260);
-  --episodesBackgroundColor: oklch(27% 0.014 260);
-  --progressBarFrontTextColor: oklch(90% 0.007 260);
-  --progressBarBackTextColor: oklch(90% 0.007 260);
-  --progressBarBackgroundColor: oklch(36% 0.016 260);
+  --addSeriesBackgroundColor: oklch(27% 0.0189 295);
+  --seriesBackgroundColor: var(--paperWarm);
+  --searchIconContainerBackgroundColor: oklch(27% 0.0189 295);
+  --collapseButtonBackgroundColor: oklch(27% 0.0189 295);
+  --seasonBackgroundColor: oklch(29% 0.0203 295);
+  --episodesBackgroundColor: oklch(27% 0.0189 295);
+  --progressBarFrontTextColor: oklch(90% 0.0095 295);
+  --progressBarBackTextColor: oklch(90% 0.0095 295);
+  --progressBarBackgroundColor: oklch(36% 0.0216 295);
   --progressBarPrimaryColor: color-mix(in oklab, var(--accent) 80%, oklch(0% 0 0));
   --progressBarSuccessColor: color-mix(in oklab, var(--successColor) 80%, oklch(0% 0 0));
   --progressBarDangerColor: color-mix(in oklab, var(--dangerColor) 80%, oklch(0% 0 0));
   --progressBarWarningColor: color-mix(in oklab, var(--warningColor) 80%, oklch(0% 0 0));
-  --logEventsBackgroundColor: oklch(27% 0.014 260);
+  --logEventsBackgroundColor: oklch(27% 0.0189 295);
 
   --shadowChip: 0 1px 4px oklch(0% 0 0 / 0.45);
   --shadowDropdown: 0 12px 32px -12px oklch(0% 0 0 / 0.65), 0 2px 8px -2px oklch(0% 0 0 / 0.35);

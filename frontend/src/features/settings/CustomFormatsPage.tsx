@@ -35,7 +35,7 @@ export function CustomFormatsPage() {
   return (
     <Page title="Custom Formats">
       {formats.error && <Alert kind="danger">{formats.error.message}</Alert>}
-      <Section plain legend="Custom Formats">
+      <Section plain>
         <p className={styles.intro}>
           A custom format recognizes releases by title, language, indexer or size. Give it a score
           in a quality profile to prefer or avoid those releases.

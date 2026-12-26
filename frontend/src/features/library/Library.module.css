@@ -380,3 +380,40 @@
     width: 72px;
   }
 }
+
+.selectBox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Covers the poster, so a click anywhere on it selects instead of opening the book. */
+.selectOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.poster[data-selected] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-md);
+}
+
+.bulkBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface, var(--bg));
+}

@@ -3,6 +3,7 @@ import {
   Bookmark,
   Funnel,
   LayoutGrid,
+  ListChecks,
   Search,
   type LucideIcon,
 } from 'lucide-react'
@@ -10,8 +11,8 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Alert } from '../../components/Alert'
 import { EmptyState } from '../../components/EmptyState'
-import { DescriptionList } from '../../components/Form'
-import { Page, ToolbarMenu } from '../../components/Page'
+import { CheckInput, DescriptionList } from '../../components/Form'
+import { Page, ToolbarButton, ToolbarMenu } from '../../components/Page'
 import { Cell, IconButton, SortHeader, Table } from '../../components/Table'
 import { formatBytes, formatDate } from '../../utils/format'
 import {
@@ -77,6 +78,8 @@ type Props = Actions & {
   error?: Error | null
   square?: boolean
   hasYear?: boolean
+  /** Bulk actions for the selected ids; without it nothing can be selected. */
+  bulk?: (ids: number[], clear: () => void) => ReactNode
   /** Legend text for the "downloaded" colour. */
   doneLabel?: string
 }
@@ -87,6 +90,16 @@ export function LibraryPage(props: Props) {
   const [prefs, update] = usePrefs(route.slice(1))
   const { view, sort, descending, filter } = prefs
   const shown = items && arrange(items, sort, descending, filter)
+  // null = not selecting
+  const [selection, setSelection] = useState<ReadonlySet<number> | null>(null)
+  const selected = shown?.filter((i) => selection?.has(i.id)).map((i) => i.id) ?? []
+  const toggle = (id: number) =>
+    setSelection((s) => {
+      const next = new Set(s)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  const allSelected = !!shown?.length && selected.length === shown.length
   const setSort = (key: SortKey) =>
     update({ sort: key, descending: key === sort ? !descending : false })
 
@@ -108,7 +121,13 @@ export function LibraryPage(props: Props) {
     }
   }
 
-  const common = { route, icon: Icon, square, ...pick(props) }
+  const common = {
+    route,
+    icon: Icon,
+    square,
+    ...pick(props),
+    onSelect: selection ? toggle : undefined,
+  }
 
   return (
     <Page
@@ -118,6 +137,13 @@ export function LibraryPage(props: Props) {
       toolbarRight={
         !!items?.length && (
           <>
+            {props.bulk && (
+              <ToolbarButton
+                icon={<ListChecks size={16} />}
+                label={selection ? 'Stop Selecting' : 'Select'}
+                onClick={() => setSelection(selection ? null : new Set())}
+              />
+            )}
             <ToolbarMenu
               icon={<LayoutGrid size={16} />}
               label="View"
@@ -158,11 +184,14 @@ export function LibraryPage(props: Props) {
           {view === 'posters' && (
             <div className={styles.grid}>
               {shown.map((i) => (
-                <Poster key={i.id} item={i} {...common} />
+                <Poster key={i.id} item={i} selected={selection?.has(i.id)} {...common} />
               ))}
             </div>
           )}
-          {view === 'overview' && shown.map((i) => <Overview key={i.id} item={i} {...common} />)}
+          {view === 'overview' &&
+            shown.map((i) => (
+              <Overview key={i.id} item={i} selected={selection?.has(i.id)} {...common} />
+            ))}
           {view === 'table' && (
             <Table
               columns={[
@@ -182,7 +211,11 @@ export function LibraryPage(props: Props) {
               {shown.map((i) => (
                 <tr key={i.id} id={`library-${i.id}`}>
                   <Cell className={styles.monitorCell}>
-                    <MonitorButton item={i} onToggle={props.onToggleMonitored} />
+                    {selection ? (
+                      <SelectBox item={i} selected={selection.has(i.id)} onSelect={toggle} />
+                    ) : (
+                      <MonitorButton item={i} onToggle={props.onToggleMonitored} />
+                    )}
                   </Cell>
                   <Cell>
                     <Link className={styles.rowTitle} to={`${route}/${i.id}`}>
@@ -221,6 +254,16 @@ export function LibraryPage(props: Props) {
           ))}
         </nav>
       )}
+      {selection && props.bulk && (
+        <div className={styles.bulkBar} role="region" aria-label="Bulk actions">
+          <CheckInput
+            label={`${selected.length} selected`}
+            checked={allSelected}
+            onChange={() => setSelection(new Set(allSelected ? [] : shown?.map((i) => i.id)))}
+          />
+          {props.bulk(selected, () => setSelection(null))}
+        </div>
+      )}
       {!!items?.length && (
         <LibraryFooter title={title} items={items} doneLabel={props.doneLabel ?? 'Downloaded'} />
       )}
@@ -238,12 +281,49 @@ type ItemProps = Actions & {
   route: string
   icon: LucideIcon
   square?: boolean
+  selected?: boolean
+  /** Set while selecting. */
+  onSelect?: (id: number) => void
 }
 
-function Poster({ item, route, icon, square, onToggleMonitored, onSearch }: ItemProps) {
+function SelectBox({
+  item,
+  selected,
+  onSelect,
+}: {
+  item: LibraryItem
+  selected?: boolean
+  onSelect: (id: number) => void
+}) {
   return (
-    <div className={styles.poster} id={`library-${item.id}`}>
+    <input
+      type="checkbox"
+      className={styles.selectBox}
+      aria-label={`Select ${item.title}`}
+      checked={!!selected}
+      onChange={() => onSelect(item.id)}
+    />
+  )
+}
+
+function Poster({
+  item,
+  route,
+  icon,
+  square,
+  onToggleMonitored,
+  onSearch,
+  selected,
+  onSelect,
+}: ItemProps) {
+  return (
+    <div className={styles.poster} id={`library-${item.id}`} data-selected={selected || undefined}>
       <div className={styles.posterContainer}>
+        {onSelect && (
+          <label className={styles.selectOverlay}>
+            <SelectBox item={item} selected={selected} onSelect={onSelect} />
+          </label>
+        )}
         <Link to={`${route}/${item.id}`} aria-label={item.title}>
           <LibraryCover src={item.cover} title={item.title} icon={icon} square={square} />
         </Link>
@@ -268,7 +348,16 @@ function Poster({ item, route, icon, square, onToggleMonitored, onSearch }: Item
   )
 }
 
-function Overview({ item, route, icon, square, onToggleMonitored, onSearch }: ItemProps) {
+function Overview({
+  item,
+  route,
+  icon,
+  square,
+  onToggleMonitored,
+  onSearch,
+  selected,
+  onSelect,
+}: ItemProps) {
   return (
     <div className={styles.overview} id={`library-${item.id}`}>
       <Link to={`${route}/${item.id}`} className={styles.overviewPoster} aria-label={item.title}>
@@ -277,6 +366,7 @@ function Overview({ item, route, icon, square, onToggleMonitored, onSearch }: It
       </Link>
       <div className={styles.overviewInfo}>
         <div className={styles.overviewTop}>
+          {onSelect && <SelectBox item={item} selected={selected} onSelect={onSelect} />}
           <Link to={`${route}/${item.id}`} className={styles.overviewTitle}>
             {item.title}
           </Link>

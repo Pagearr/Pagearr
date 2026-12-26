@@ -146,6 +146,18 @@ public sealed record UnmappedFolder(string Path, string RelativePath, string Aut
 /// <param name="Tags">Null keeps the current tags.</param>
 public sealed record UpdateBookRequest(bool Monitored, int QualityProfileId, string? Tags = null);
 
+/// <summary>Changes many books at once; null leaves a value as it is.</summary>
+public sealed record BookEditorRequest(IReadOnlyList<int>? BookIds, bool? Monitored = null, int? QualityProfileId = null, string? Tags = null, TagChange ApplyTags = TagChange.Add);
+
+public sealed record DeleteBooksRequest(IReadOnlyList<int>? BookIds, bool DeleteFiles);
+
+public enum TagChange
+{
+    Add = 1,
+    Remove = 2,
+    Replace = 3,
+}
+
 public sealed record QualityProfileInput(string? Name, MediaType MediaType, string? Formats, string? Cutoff, bool UpgradeAllowed, int? MinSizeMb, int? MaxSizeMb, string? Language = null,
     string? FormatScores = null, int MinFormatScore = 0, int CutoffFormatScore = 0);
 
@@ -340,6 +352,47 @@ public sealed partial class BookService(
         connection.Execute("UPDATE \"Books\" SET \"Monitored\" = @Monitored, \"QualityProfileId\" = @QualityProfileId, \"Tags\" = @tags WHERE \"Id\" = @id",
             new { id, request.Monitored, request.QualityProfileId, tags = request.Tags is null ? book.Tags : Tags.Normalize(request.Tags) });
         return Get(id);
+    }
+
+    /// <returns>Why nothing was changed, or null.</returns>
+    public string? UpdateMany(BookEditorRequest request)
+    {
+        var ids = (request.BookIds ?? []).ToHashSet();
+        var selected = All().Where(b => ids.Contains(b.Id)).ToList();
+        if (selected.Count == 0)
+        {
+            return "Choose at least one book.";
+        }
+
+        if (request.QualityProfileId is { } profileId && (Profile(profileId) is not { } profile || selected.Any(b => b.MediaType != profile.MediaType)))
+        {
+            return "Choose a profile that fits all the selected books.";
+        }
+
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var book in selected)
+        {
+            var tags = Tags.List(book.Tags);
+            var change = Tags.List(request.Tags);
+            connection.Execute("UPDATE \"Books\" SET \"Monitored\" = @monitored, \"QualityProfileId\" = @profile, \"Tags\" = @tags WHERE \"Id\" = @Id",
+                new
+                {
+                    book.Id,
+                    monitored = request.Monitored ?? book.Monitored,
+                    profile = request.QualityProfileId ?? book.QualityProfileId,
+                    tags = request.Tags is null ? book.Tags : Tags.Normalize(string.Join(',', request.ApplyTags switch
+                    {
+                        TagChange.Remove => tags.Except(change),
+                        TagChange.Replace => change,
+                        _ => tags.Concat(change),
+                    })),
+                },
+                transaction);
+        }
+
+        transaction.Commit();
+        return null;
     }
 
     public bool Delete(int id, bool deleteFiles)

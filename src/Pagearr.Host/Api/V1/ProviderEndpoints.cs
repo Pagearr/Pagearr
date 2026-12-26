@@ -179,6 +179,19 @@ internal static class BookEndpoints
 
         api.MapDelete("/follow/{id:int}", (int id, FollowService follows) => follows.Delete(id) ? Results.Ok() : Results.NotFound());
 
+        api.MapPut("/book/editor", (BookEditorRequest request, BookService books) =>
+            books.UpdateMany(request) is { } error ? LibraryEndpoints.Validation("bookIds", error) : Results.NoContent());
+
+        api.MapPost("/book/editor/delete", (DeleteBooksRequest request, BookService books) =>
+        {
+            foreach (var id in request.BookIds ?? [])
+            {
+                books.Delete(id, request.DeleteFiles);
+            }
+
+            return Results.NoContent();
+        });
+
         api.MapGet("/book/unmapped", (int rootFolderId, BookService books) => books.Unmapped(rootFolderId));
 
         api.MapGet("/book/{id:int}", (int id, BookService books) => books.Get(id) is { } b ? Results.Ok(b) : Results.NotFound());

@@ -8,6 +8,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { ToolbarButton } from '../../components/Page'
 import { bookItem } from '../library/libraryItems'
 import { LibraryPage } from '../library/LibraryPage'
+import { BulkActions } from './BulkActions'
 import type { BookMediaType } from './bookTypes'
 import { mediaLabels } from './bookUtils'
 import { bookCoverUrl, booksKey, useBookQueue, useBooks } from './useBooks'
@@ -44,6 +45,7 @@ export function BooksLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
         bookItem(b, bookCoverUrl(mediaType, b.id, b.added), downloading.has(b.id)),
       )}
       error={books.error ?? monitor.error ?? search.error}
+      bulk={(ids, clear) => <BulkActions mediaType={mediaType} ids={ids} onDone={clear} />}
       onToggleMonitored={(i) => monitor.mutate(i.id)}
       onSearch={(i) => search.run(i.id)}
       toolbar={

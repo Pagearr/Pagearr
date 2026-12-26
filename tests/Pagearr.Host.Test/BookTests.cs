@@ -450,6 +450,31 @@ public class BookTests
     }
 
     [Test]
+    public async Task Editor_changes_many_books()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary())));
+        var client = await PodcastTests.SignedIn(app);
+        var first = await AddHobbit(client, library);
+        var books = app.Services.GetRequiredService<BookService>();
+        var root = (await client.GetFromJsonAsync<JsonElement>("/api/v1/rootfolder"))[0].GetProperty("id").GetInt32();
+        var (other, _) = await books.AddAsync(new AddBookRequest("openlibrary:OL2W", MediaType.Book, root, books.Get(first)!.QualityProfileId, true, false, Tags: "old"), default);
+        int[] both = [first, other!.Id];
+
+        Assert.That((await client.PutAsJsonAsync("/api/v1/book/editor", new { bookIds = both, monitored = false, tags = "New" })).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(both.Select(i => (books.Get(i)!.Monitored, books.Get(i)!.Tags)), Is.EqualTo(new[] { (false, "new"), (false, "new,old") }));
+        await client.PutAsJsonAsync("/api/v1/book/editor", new { bookIds = both, tags = "new", applyTags = "remove" });
+        Assert.That(both.Select(i => (books.Get(i)!.Monitored, books.Get(i)!.Tags)), Is.EqualTo(new[] { (false, ""), (false, "old") }));
+
+        var audio = books.Profiles().First(p => p.MediaType == MediaType.Audiobook).Id;
+        Assert.That((await client.PutAsJsonAsync("/api/v1/book/editor", new { bookIds = both, qualityProfileId = audio })).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        await client.PostAsJsonAsync("/api/v1/book/editor/delete", new { bookIds = both, deleteFiles = false });
+        Assert.That(books.All(), Is.Empty);
+    }
+
+    [Test]
     public async Task Tags_delay_and_custom_formats_decide_what_is_grabbed()
     {
         var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;

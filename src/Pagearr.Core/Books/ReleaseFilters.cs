@@ -192,11 +192,18 @@ public static partial class ReleaseLanguage
         ["jpn"] = "ja",
     };
 
-    public static string Detect(string title)
+    public static IEnumerable<string> LanguageWords => Words.Keys;
+
+    /// <param name="ignore">Book title and author: "The German Girl" and "Dan Brown" say nothing about the language.</param>
+    public static string Detect(string title, params string[] ignore)
     {
+        var ignored = ignore.SelectMany(ReleaseTitle.Words).ToHashSet();
         foreach (Match word in WordRegex().Matches(title))
         {
-            if (Words.TryGetValue(word.Value, out var code))
+            // Codes like DAN, FIN and POR are also names and words, so they only count in capitals or as a [tag] or .tag.
+            if (Words.TryGetValue(word.Value, out var code)
+                && !ReleaseTitle.Words(word.Value).Any(ignored.Contains)
+                && (word.Length > 3 || word.Value == word.Value.ToUpperInvariant() || IsTag(title, word)))
             {
                 return code;
             }
@@ -204,6 +211,9 @@ public static partial class ReleaseLanguage
 
         return "en";
     }
+
+    private static bool IsTag(string title, Match word) =>
+        word.Index > 0 && "[(._".Contains(title[word.Index - 1]) && word.Index + word.Length < title.Length && "])._".Contains(title[word.Index + word.Length]);
 
     [GeneratedRegex(@"[\p{L}]+")]
     private static partial Regex WordRegex();

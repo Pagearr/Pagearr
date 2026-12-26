@@ -1,0 +1,83 @@
+using Pagearr.Common;
+using Pagearr.Core.Books;
+
+namespace Pagearr.Core.Test;
+
+public class ReleaseTitleTests
+{
+    [TestCase("Frank Herbert - Dune (1965) [EPUB]", "Dune", "Frank Herbert")]
+    [TestCase("Herbert, Frank - Dune [1965] retail epub", "Dune", "Frank Herbert")]
+    [TestCase("Frank.Herbert.Dune.1965.Retail.EPUB.eBook-GRP", "Dune", "Frank Herbert")]
+    [TestCase("Dune by Frank Herbert Unabridged Audiobook 64kbps", "Dune", "Frank Herbert")]
+    [TestCase("Frank Herbert - Dune 01 - Dune", "Dune", "Frank Herbert")]
+    [TestCase("Frank Herbert - Dune - Dune Chronicles 1 epub", "Dune", "Frank Herbert")]
+    [TestCase("Dune - Frank Herbert (CD 1-10) mp3", "Dune", "Frank Herbert")]
+    [TestCase("Frank Herbert - Dune 02 - Dune Messiah", "Dune Messiah", "Frank Herbert")]
+    [TestCase("JRR Tolkien - The Hobbit epub", "The Hobbit", "J. R. R. Tolkien")]
+    [TestCase("The Hobbit - J.R.R. Tolkien.epub", "The Hobbit", "J. R. R. Tolkien")]
+    [TestCase("Stephen King - It epub", "It", "Stephen King")]
+    [TestCase("George Orwell - 1984 (1949) epub", "1984", "George Orwell")]
+    [TestCase("Joseph.Heller.Catch-22.epub", "Catch-22", "Joseph Heller")]
+    [TestCase("Orson Scott Card - Enders Game epub", "Ender's Game", "Orson Scott Card")]
+    [TestCase("Anne Lamott - Bird by Bird epub", "Bird by Bird", "Anne Lamott")]
+    [TestCase("Yuval Noah Harari - Sapiens A Brief History of Humankind epub", "Sapiens: A Brief History of Humankind", "Yuval Noah Harari")]
+    [TestCase("Jo Nesbo - Snomannen epub", "Snømannen", "Jo Nesbø")]
+    [TestCase("Jo Nesboe - Snoemannen epub", "Snømannen", "Jo Nesbø")]
+    [TestCase("Maja Lunde - Blaa epub", "Blå", "Maja Lunde")]
+    public void Matches_the_book(string release, string title, string author) =>
+        Assert.That(ReleaseTitle.Matches(release, title, author), Is.True);
+
+    [TestCase("Frank Herbert - Dune Messiah (epub)", "Dune", "Frank Herbert")]
+    [TestCase("Frank Herbert - Children of Dune EPUB", "Dune", "Frank Herbert")]
+    [TestCase("Frank.Herbert.Dune.Messiah.epub", "Dune", "Frank Herbert")]
+    [TestCase("Frank Herbert - Dune 02 - Dune Messiah", "Dune", "Frank Herbert")]
+    [TestCase("Frank Herbert - Dune - Dune Messiah epub", "Dune", "Frank Herbert")]
+    [TestCase("Frank Herbert - Heretics (Dune) epub", "Dune", "Frank Herbert")]
+    [TestCase("Frank Herbert Dune 1-6 Complete epub", "Dune", "Frank Herbert")]
+    [TestCase("Frank Herbert - Dune (Books 1-6) epub", "Dune", "Frank Herbert")]
+    [TestCase("Frank Herbert - Dune - Omnibus epub", "Dune", "Frank Herbert")]
+    [TestCase("Stephen King - If It Bleeds epub", "It", "Stephen King")]
+    [TestCase("Brian Someone - Dune epub", "Dune", "Frank Herbert")]
+    public void Rejects_other_books_and_collections(string release, string title, string author) =>
+        Assert.That(ReleaseTitle.Matches(release, title, author), Is.False);
+
+    [TestCase("The Da Vinci Code Dan Brown epub", "The Da Vinci Code", "Dan Brown", "en")]
+    [TestCase("DAN BROWN - THE DA VINCI CODE EPUB", "The Da Vinci Code", "Dan Brown", "en")]
+    [TestCase("Armando Lucas Correa - The German Girl epub", "The German Girl", "Armando Lucas Correa", "en")]
+    [TestCase("Neither Here nor There - Bill Bryson", "Neither Here nor There", "Bill Bryson", "en")]
+    [TestCase("Dan Brown - Da Vinci Mysteriet DANISH epub", "The Da Vinci Code", "Dan Brown", "da")]
+    [TestCase("Frank Herbert - Dune [ger] epub", "Dune", "Frank Herbert", "de")]
+    [TestCase("Frank Herbert - Dune NOR epub", "Dune", "Frank Herbert", "no")]
+    public void Language_ignores_the_title_and_author(string release, string title, string author, string expected) =>
+        Assert.That(ReleaseLanguage.Detect(release, title, author), Is.EqualTo(expected));
+
+    [Test]
+    public void Audiobook_words_are_not_an_ebook()
+    {
+        Assert.That(ReleaseService.IsOtherMediaType("Frank Herbert - Dune (Unabridged Audiobook)", MediaType.Book), Is.True);
+        Assert.That(ReleaseService.IsOtherMediaType("Frank Herbert - Dune", MediaType.Book), Is.False);
+        Assert.That(ReleaseService.IsOtherMediaType("Frank Herbert - Dune eBook", MediaType.Audiobook), Is.True);
+        Assert.That(ReleaseService.IsOtherMediaType("Frank Herbert - Dune Unabridged", MediaType.Audiobook), Is.False);
+    }
+
+    [Test]
+    public void Failed_import_keeps_the_old_files()
+    {
+        var folder = Directory.CreateTempSubdirectory("pagearr-place-").FullName;
+        var source = Path.Combine(folder, "new.epub");
+        var target = Path.Combine(folder, "book.epub");
+        File.WriteAllText(source, "new");
+        File.WriteAllText(target, "old");
+
+        Assert.Throws<FileNotFoundException>(() => ImportService.Place([(source, target), (Path.Combine(folder, "gone.epub"), Path.Combine(folder, "b.epub"))]));
+        Assert.That(File.ReadAllText(target), Is.EqualTo("old"));
+        Assert.That(Directory.GetFiles(folder, "*.partial"), Is.Empty);
+
+        ImportService.Place([(source, target)]);
+        Assert.That(File.ReadAllText(target), Is.EqualTo("new"));
+        Assert.That(File.Exists(source), Is.True);
+        ImportService.Place([(target, target)]);
+        Assert.That(File.ReadAllText(target), Is.EqualTo("new"));
+        Directory.Delete(folder, recursive: true);
+    }
+}

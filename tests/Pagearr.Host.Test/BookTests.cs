@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Pagearr.Core.Books;
 using Pagearr.Core.Datastore;
 using Pagearr.Core.Providers;
 
@@ -239,6 +240,47 @@ public class BookTests
         // Already at the cutoff: the next search rejects everything.
         var again = await client.GetFromJsonAsync<JsonElement>($"/api/v1/release?bookId={bookId}");
         Assert.That(again.GetProperty("decisions").EnumerateArray().All(d => d.GetProperty("rejections").GetArrayLength() > 0), Is.True);
+    }
+
+    [Test]
+    public async Task Blocked_import_is_not_grabbed_again_by_the_automatic_search()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
+        var fakeClient = new FakeClient(Directory.CreateTempSubdirectory("pagearr-empty-").FullName); // nothing to import
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary());
+            services.AddSingleton<IProvider, FakeIndexer>();
+            services.AddSingleton<IProvider>(fakeClient);
+        }));
+        var client = await PodcastTests.SignedIn(app);
+        var root = await client.PostAsJsonAsync("/api/v1/rootfolder", new { path = library, mediaType = 1 });
+        var rootId = (await root.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        await Create(client, "/api/v1/indexer", "FakeIndexer", "Fake indexer");
+        await Create(client, "/api/v1/downloadclient", "FakeClient", "Fake client");
+        var profiles = await client.GetFromJsonAsync<JsonElement>("/api/v1/qualityprofile");
+        var ebook = profiles.EnumerateArray().First(p => p.GetProperty("mediaType").GetString() == "book").GetProperty("id").GetInt32();
+        var add = await client.PostAsJsonAsync("/api/v1/book", new { foreignId = "openlibrary:OL1W", mediaType = "book", rootFolderId = rootId, qualityProfileId = ebook, monitored = true, searchNow = false });
+        var bookId = (await add.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        var releases = app.Services.GetRequiredService<ReleaseService>();
+        await releases.SearchMissingAsync(null, CancellationToken.None);
+        Assert.That(fakeClient.Added, Has.Count.EqualTo(1));
+        await app.Services.GetRequiredService<DownloadTracker>().CheckAsync(CancellationToken.None);
+        Assert.That((await client.GetFromJsonAsync<JsonElement>("/api/v1/queue/book"))[0].GetProperty("status").GetString(), Is.EqualTo("importBlocked"));
+
+        using (var connection = app.Services.GetRequiredService<DbConnectionFactory>().Open())
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE \"Books\" SET \"LastSearch\" = NULL";
+            command.ExecuteNonQuery();
+        }
+
+        await releases.SearchMissingAsync(null, CancellationToken.None);
+        Assert.That(fakeClient.Added, Has.Count.EqualTo(1), "waits for the user");
+        await releases.SearchMissingAsync(bookId, CancellationToken.None);
+        Assert.That(fakeClient.Added, Has.Count.EqualTo(2), "an explicit search may replace it");
     }
 
     [Test]

@@ -29,7 +29,6 @@ public sealed partial class ReleaseService(
     ReleaseProfileService releaseProfiles,
     ILogger<ReleaseService> logger)
 {
-    private static readonly string[] StopWords = ["the", "a", "an", "and", "of", "en", "et", "og", "i", "der", "die", "das", "le", "la"];
     private readonly Dictionary<string, (DateTime At, IReadOnlyList<ReleaseDecision> Decisions)> _cache = [];
 
     /// <summary>Detects the file format from a release title: explicit extensions or common tags.</summary>
@@ -48,14 +47,13 @@ public sealed partial class ReleaseService(
         return mediaType == MediaType.Audiobook && lower.Contains("kbps", StringComparison.Ordinal) ? "mp3" : null;
     }
 
-    /// <summary>True when every significant word of the book title (and the author's last name) is in the release title.</summary>
-    public static bool Matches(string releaseTitle, string bookTitle, string author)
+    /// <summary>A name without a file format can still say it is the other media type.</summary>
+    public static bool IsOtherMediaType(string title, MediaType mediaType) => mediaType switch
     {
-        var release = Words(releaseTitle).ToHashSet();
-        var titleWords = Words(bookTitle.Split(':')[0]).Where(w => !StopWords.Contains(w)).ToList();
-        var lastName = Words(author).LastOrDefault();
-        return titleWords.Count > 0 && titleWords.All(release.Contains) && (lastName is null || release.Contains(lastName));
-    }
+        MediaType.Book => AudiobookWords().IsMatch(title),
+        MediaType.Audiobook => EbookWords().IsMatch(title),
+        _ => false,
+    };
 
     public async Task<(IReadOnlyList<ReleaseDecision> Decisions, IReadOnlyList<string> Errors)> SearchAsync(Book book, CancellationToken cancellationToken, bool interactive = true)
     {
@@ -79,7 +77,11 @@ public sealed partial class ReleaseService(
         // Like Readarr: posts often leave the author out or mangle it, so fall back to the title alone.
         if (!decisions.Any(d => d.Approved) && !string.IsNullOrWhiteSpace(book.AuthorName))
         {
-            releases = [.. releases.Concat(await GatherAsync(criteria with { Query = title })).DistinctBy(r => (r.IndexerId, r.Guid))];
+            foreach (var query in new[] { title, ReleaseTitle.WithoutAccents(title) }.Distinct())
+            {
+                releases = [.. releases.Concat(await GatherAsync(criteria with { Query = query })).DistinctBy(r => (r.IndexerId, r.Guid))];
+            }
+
             decisions = Decide(book, profile, releases);
         }
 
@@ -131,17 +133,22 @@ public sealed partial class ReleaseService(
                 rejections.Add($"{format.ToUpperInvariant()} is not allowed by the profile '{profile.Name}'.");
             }
 
+            if (format is null && IsOtherMediaType(release.Title, book.MediaType))
+            {
+                rejections.Add(book.MediaType == MediaType.Book ? "This is an audiobook." : "This is an ebook.");
+            }
+
             if (IsPartOfPost(release.Title))
             {
                 rejections.Add("One file of a multi-part usenet post, not a complete release.");
             }
 
-            if (!Matches(release.Title, book.Title, book.AuthorName))
+            if (!ReleaseTitle.Matches(release.Title, book.Title, book.AuthorName))
             {
                 rejections.Add("The title does not match the book or author.");
             }
 
-            var language = ReleaseLanguage.Detect(release.Title);
+            var language = ReleaseLanguage.Detect(release.Title, book.Title, book.AuthorName);
             if (profile.Language != "any" && language != profile.Language)
             {
                 rejections.Add($"Language is {ReleaseLanguage.Names.GetValueOrDefault(language, language)}, the profile wants {ReleaseLanguage.Names.GetValueOrDefault(profile.Language, profile.Language)}.");
@@ -301,7 +308,8 @@ public sealed partial class ReleaseService(
     /// <summary>Automatic search: grabs the best approved release for monitored books that are missing or below the cutoff.</summary>
     public async Task SearchMissingAsync(int? bookId, CancellationToken cancellationToken)
     {
-        var active = ActiveDownloadBookIds();
+        // A blocked import waits for the user; only an explicit search for the book may grab another release.
+        var active = ActiveDownloadBookIds(includeBlocked: bookId is null);
         var candidates = books.All()
             .Where(b => bookId is null ? b.Monitored && (b.LastSearch is null || b.LastSearch < DateTime.UtcNow.AddHours(-12)) : b.Id == bookId)
             .Where(b => !active.Contains(b.Id))
@@ -318,10 +326,11 @@ public sealed partial class ReleaseService(
         }
     }
 
-    public HashSet<int> ActiveDownloadBookIds()
+    public HashSet<int> ActiveDownloadBookIds(bool includeBlocked)
     {
         using var connection = db.Open();
-        return [.. connection.Query<int>("SELECT \"BookId\" FROM \"Downloads\" WHERE \"Status\" IN (@a, @b)", new { a = (int)DownloadStatus.Downloading, b = (int)DownloadStatus.ImportPending })];
+        return [.. connection.Query<int>("SELECT \"BookId\" FROM \"Downloads\" WHERE \"Status\" IN (@a, @b, @c)",
+            new { a = (int)DownloadStatus.Downloading, b = (int)DownloadStatus.ImportPending, c = (int)(includeBlocked ? DownloadStatus.ImportBlocked : DownloadStatus.ImportPending) })];
     }
 
     private HashSet<string> Blocklist(int bookId)
@@ -359,16 +368,17 @@ public sealed partial class ReleaseService(
         throw new InvalidOperationException("Too many redirects from the indexer.");
     }
 
-    private static IEnumerable<string> Words(string text) => WordRegex().Matches(text.ToLowerInvariant()).Select(m => m.Value);
-
     public static bool IsPartOfPost(string title) => PartOfPost().IsMatch(title);
 
     // Usenet file subjects like: [NMR] [ The Martian ]-[31/31] "Andy Weir - The Martian.mp3" yEnc
     [GeneratedRegex(@"\[\s*\d+\s*/\s*\d+\s*\]\s*-?\s*""")]
     private static partial Regex PartOfPost();
 
-    [GeneratedRegex(@"[\p{L}\p{N}]+")]
-    private static partial Regex WordRegex();
+    [GeneratedRegex(@"\b(audio[\s.-]?books?|unabridged|abridged|narrated|lydbok|uforkortet)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex AudiobookWords();
+
+    [GeneratedRegex(@"\be-?(book|bok)s?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex EbookWords();
 }
 
 public enum DownloadStatus

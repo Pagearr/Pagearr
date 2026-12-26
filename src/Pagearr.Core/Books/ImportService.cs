@@ -78,21 +78,13 @@ public sealed class ImportService(BookService books, HistoryService history, Not
         {
             Directory.CreateDirectory(book.Path);
             var baseName = FileNames.Clean(label);
-            for (var i = 0; i < chosen.Count; i++)
-            {
-                var name = chosen.Count == 1 ? $"{baseName}.{format}" : $"{baseName} - Part {i + 1:D2}.{format}";
-                var target = FileNames.Inside(book.Path, name);
-                Transfer(chosen[i].Path, target);
-                imported.Add((target, new FileInfo(target).Length, format));
-            }
+            var placed = chosen.Select((file, i) => (file.Path, Target: FileNames.Inside(
+                book.Path, chosen.Count == 1 ? $"{baseName}.{format}" : $"{baseName} - Part {i + 1:D2}.{format}"))).ToList();
+            Place(placed);
+            imported.AddRange(placed.Select(f => (f.Target, new FileInfo(f.Target).Length, format)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            foreach (var file in imported)
-            {
-                TryDelete(file.Path);
-            }
-
             history.Add(HistoryEventType.ImportFailed, book.MediaType, label, book.Id, message: $"{sourceTitle}: {e.Message}");
             notifications.Notify(NotificationEvent.ImportFailed, "Import failed", $"{label}\n{e.Message}");
             logger.LogWarning("Import of {Title} failed: {Error}", sourceTitle, e.Message);
@@ -106,25 +98,39 @@ public sealed class ImportService(BookService books, HistoryService history, Not
         return null;
     }
 
-    /// <summary>Hardlink when source and target are on the same filesystem, otherwise copy via a temporary file.</summary>
-    private static void Transfer(string source, string target)
+    /// <summary>
+    /// Puts files in place: hardlink when source and target are on the same filesystem, otherwise copy. Every file is
+    /// complete next to its target before any existing file is replaced, so a full disk never costs the old copy.
+    /// </summary>
+    public static void Place(IReadOnlyList<(string Source, string Target)> files)
     {
-        if (string.Equals(System.IO.Path.GetFullPath(source), System.IO.Path.GetFullPath(target), StringComparison.Ordinal))
+        var staged = new List<(string Temp, string Target)>();
+        try
         {
-            return;
-        }
+            foreach (var (source, target) in files.Where(f => !string.Equals(System.IO.Path.GetFullPath(f.Source), System.IO.Path.GetFullPath(f.Target), StringComparison.Ordinal)))
+            {
+                var temp = target + ".partial";
+                File.Delete(temp);
+                staged.Add((temp, target));
+                var linked = OperatingSystem.IsWindows() ? CreateHardLink(temp, source, IntPtr.Zero) : link(source, temp) == 0;
+                if (!linked)
+                {
+                    File.Copy(source, temp, overwrite: true);
+                }
+            }
 
-        if (File.Exists(target))
-        {
-            File.Delete(target);
+            foreach (var (temp, target) in staged)
+            {
+                File.Move(temp, target, overwrite: true);
+            }
         }
-
-        var linked = OperatingSystem.IsWindows() ? CreateHardLink(target, source, IntPtr.Zero) : link(source, target) == 0;
-        if (!linked)
+        finally
         {
-            var temp = target + ".partial";
-            File.Copy(source, temp, overwrite: true);
-            File.Move(temp, target, overwrite: true);
+            // Also after success: rename() leaves the temporary name when both already are the same file.
+            foreach (var (temp, _) in staged)
+            {
+                TryDelete(temp);
+            }
         }
     }
 

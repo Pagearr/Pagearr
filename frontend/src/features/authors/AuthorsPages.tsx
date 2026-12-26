@@ -1,31 +1,84 @@
-import { useQuery } from '@tanstack/react-query'
-import { Users } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BellPlus, RefreshCw, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { api } from '../../api/client'
+import { api, del } from '../../api/client'
+import { useCommand } from '../../app/useCommand'
 import { Alert } from '../../components/Alert'
 import { EmptyState } from '../../components/EmptyState'
 import { TextInput } from '../../components/Form'
-import { Page } from '../../components/Page'
-import { Cell, Label, Table } from '../../components/Table'
+import { Page, Section, ToolbarButton } from '../../components/Page'
+import { Cell, IconButton, Label, Table } from '../../components/Table'
 import type { Book } from '../books/bookTypes'
 import { mediaLabels } from '../books/bookUtils'
 import { booksKey } from '../books/useBooks'
-import { formatBytes } from '../../utils/format'
+import { formatBytes, formatDate } from '../../utils/format'
 import styles from '../activity/Activity.module.css'
 import { summarizeAuthors } from './authorUtils'
+import { FollowModal } from './FollowModal'
+import { followsKey, useFollows } from './useFollows'
 
 const useAllBooks = () =>
   useQuery({ queryKey: [...booksKey, 'all'], queryFn: () => api<Book[]>('/book') })
 
+function FollowingSection() {
+  const follows = useFollows()
+  const client = useQueryClient()
+  const remove = useMutation({
+    mutationFn: (id: number) => del(`/follow/${id}`),
+    onSettled: () => client.invalidateQueries({ queryKey: followsKey }),
+  })
+  if (follows.error) return <Alert kind="danger">{follows.error.message}</Alert>
+  if (!follows.data?.length) return null
+
+  return (
+    <Section plain legend="Following">
+      {remove.error && <Alert kind="danger">{remove.error.message}</Alert>}
+      <Table columns={['Name', 'Type', 'Adds', 'Last Refresh', '']}>
+        {follows.data.map((f) => (
+          <tr key={f.id}>
+            <Cell>
+              {f.name}
+              {f.lastError && <div className={styles.muted}>{f.lastError}</div>}
+            </Cell>
+            <Cell>{f.kind === 'author' ? 'Author' : 'Series'}</Cell>
+            <Cell>
+              {f.newOnly ? 'New' : 'All'} {mediaLabels[f.mediaType].plural.toLowerCase()}
+            </Cell>
+            <Cell className={styles.nowrap}>{f.lastRefresh ? formatDate(f.lastRefresh) : '-'}</Cell>
+            <Cell>
+              <IconButton title={`Stop following ${f.name}`} onClick={() => remove.mutate(f.id)}>
+                <X size={16} />
+              </IconButton>
+            </Cell>
+          </tr>
+        ))}
+      </Table>
+    </Section>
+  )
+}
+
 export function AuthorsPage() {
+  const refresh = useCommand('RefreshAuthors', [followsKey, booksKey])
   const books = useAllBooks()
   const [filter, setFilter] = useState('')
   const authors = books.data ? summarizeAuthors(books.data) : undefined
   const term = filter.trim().toLowerCase()
 
   return (
-    <Page title="Authors">
+    <Page
+      title="Authors"
+      toolbar={
+        <ToolbarButton
+          icon={<RefreshCw size={20} />}
+          label={refresh.running ? 'Refreshing…' : 'Refresh Followed'}
+          disabled={refresh.running}
+          onClick={() => refresh.run()}
+        />
+      }
+    >
+      {refresh.error && <Alert kind="danger">{refresh.error.message}</Alert>}
+      <FollowingSection />
       {books.error && <Alert kind="danger">{books.error.message}</Alert>}
       {authors?.length === 0 && (
         <EmptyState icon={<Users size={28} />} title="No authors yet">
@@ -72,10 +125,32 @@ export function AuthorDetailPage() {
   const id = Number(useParams().id)
   const books = useAllBooks()
   const own = books.data?.filter((b) => b.authorId === id)
-  const name = own?.[0]?.authorName ?? 'Author'
+  const first = own?.[0]
+  const name = first?.authorName ?? 'Author'
+  const [following, setFollowing] = useState(false)
 
   return (
-    <Page title={name}>
+    <Page
+      title={name}
+      toolbar={
+        first?.authorForeignId && (
+          <ToolbarButton
+            icon={<BellPlus size={20} />}
+            label="Follow"
+            onClick={() => setFollowing(true)}
+          />
+        )
+      }
+    >
+      {following && first?.authorForeignId && (
+        <FollowModal
+          kind="author"
+          foreignId={first.authorForeignId}
+          name={name}
+          initialMediaType={first.mediaType}
+          onClose={() => setFollowing(false)}
+        />
+      )}
       {books.error && <Alert kind="danger">{books.error.message}</Alert>}
       {own?.length === 0 && <Alert kind="warning">This author has no books in the library.</Alert>}
       {!!own?.length && (

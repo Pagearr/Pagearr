@@ -29,6 +29,8 @@ public sealed record Book
 
     public string AuthorName { get; init; } = string.Empty;
 
+    public string? AuthorForeignId { get; init; }
+
     public MediaType MediaType { get; init; }
 
     public string Title { get; init; } = string.Empty;
@@ -137,7 +139,7 @@ public sealed partial class BookService(
     };
 
     private const string BookSelect = """
-        SELECT b.*, a."Name" AS "AuthorName",
+        SELECT b.*, a."Name" AS "AuthorName", a."ForeignId" AS "AuthorForeignId",
                (SELECT COUNT(*) FROM "BookFiles" f WHERE f."BookId" = b."Id") AS "FileCount",
                (SELECT COALESCE(SUM(f."Size"), 0) FROM "BookFiles" f WHERE f."BookId" = b."Id") AS "SizeOnDisk"
         FROM "Books" b JOIN "Authors" a ON a."Id" = b."AuthorId"
@@ -165,30 +167,35 @@ public sealed partial class BookService(
             .Select(f => f with { DateAdded = DateTime.SpecifyKind(f.DateAdded, DateTimeKind.Utc) })];
     }
 
+    /// <summary>Why books of this type cannot be added with this root folder and profile, or null.</summary>
+    internal string? ValidateTarget(MediaType mediaType, int rootFolderId, int qualityProfileId)
+    {
+        if (mediaType is not (MediaType.Book or MediaType.Audiobook))
+        {
+            return "Choose books or audiobooks.";
+        }
+
+        if (Profile(qualityProfileId) is not { } profile || profile.MediaType != mediaType)
+        {
+            return "Choose a profile for this media type.";
+        }
+
+        if (rootFolders.Get(rootFolderId) is not { } root || root.MediaType != mediaType)
+        {
+            return $"Choose a root folder for {(mediaType == MediaType.Book ? "books" : "audiobooks")}. Add one under Settings > Media Management.";
+        }
+
+        return root.Accessible ? null : $"Root folder '{root.Path}' is not available.";
+    }
+
     public async Task<(Book? Book, string? Error)> AddAsync(AddBookRequest request, CancellationToken cancellationToken)
     {
-        if (request.MediaType is not (MediaType.Book or MediaType.Audiobook))
+        if (ValidateTarget(request.MediaType, request.RootFolderId, request.QualityProfileId) is { } targetError)
         {
-            return (null, "Choose books or audiobooks.");
+            return (null, targetError);
         }
 
-        var profile = Profile(request.QualityProfileId);
-        if (profile is null || profile.MediaType != request.MediaType)
-        {
-            return (null, "Choose a profile for this media type.");
-        }
-
-        var root = rootFolders.Get(request.RootFolderId);
-        if (root is null || root.MediaType != request.MediaType)
-        {
-            return (null, $"Choose a root folder for {(request.MediaType == MediaType.Book ? "books" : "audiobooks")}. Add one under Settings > Media Management.");
-        }
-
-        if (!root.Accessible)
-        {
-            return (null, $"Root folder '{root.Path}' is not available.");
-        }
-
+        var root = rootFolders.Get(request.RootFolderId)!;
         if (string.IsNullOrWhiteSpace(request.ForeignId))
         {
             return (null, "Choose a book from the search results.");

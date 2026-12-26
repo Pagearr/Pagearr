@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
+  BellPlus,
   BookOpen,
   Folder,
   HardDrive,
@@ -25,6 +26,7 @@ import { Cell, IconButton, Label, Table } from '../../components/Table'
 import { useCommand } from '../../app/useCommand'
 import { formatBytes, formatDate } from '../../utils/format'
 import { languageName, plainText } from '../../utils/text'
+import { FollowModal } from '../authors/FollowModal'
 import { DetailHero, DetailOverview, HeroChip } from '../library/DetailHero'
 import type { Book } from './bookTypes'
 import { mediaLabels } from './bookUtils'
@@ -51,6 +53,7 @@ export function BookDetailPage() {
   const search = useCommand('BookSearch', [booksKey])
   const rescan = useCommand('RescanBooks', [booksKey])
   const [renaming, setRenaming] = useState(false)
+  const [following, setFollowing] = useState(false)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [manual, setManual] = useState(false)
@@ -132,6 +135,13 @@ export function BookDetailPage() {
             label="Manual Search"
             onClick={() => setManual(true)}
           />
+          {b.series && (
+            <ToolbarButton
+              icon={<BellPlus size={20} />}
+              label="Follow Series"
+              onClick={() => setFollowing(true)}
+            />
+          )}
           <ToolbarSeparator />
           <ToolbarButton
             icon={<FolderPen size={20} />}
@@ -209,6 +219,15 @@ export function BookDetailPage() {
       </Section>
 
       {manual && <ReleaseSearchModal book={b} onClose={() => setManual(false)} />}
+      {following && b.series && (
+        <FollowModal
+          kind="series"
+          foreignId={b.series}
+          name={b.series}
+          initialMediaType={b.mediaType}
+          onClose={() => setFollowing(false)}
+        />
+      )}
       {renaming && <RenameModal book={b} onClose={() => setRenaming(false)} />}
       {editing && <EditBookModal book={b} onClose={() => setEditing(false)} />}
       {deleting && (

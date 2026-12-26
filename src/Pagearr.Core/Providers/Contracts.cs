@@ -248,10 +248,19 @@ public sealed record BookMetadata(
     string? Series,
     string Source);
 
+public enum WorkSource
+{
+    Author = 1,
+    Series = 2,
+}
+
 public interface IMetadataProvider : IProvider
 {
     Task<IReadOnlyList<BookMetadata>> SearchAsync(IProviderSettings settings, string term, MediaType mediaType, CancellationToken cancellationToken);
 
     /// <summary>Full details for an id this provider returned; null when unknown.</summary>
     Task<BookMetadata?> GetAsync(IProviderSettings settings, string foreignId, CancellationToken cancellationToken);
+
+    /// <summary>The real books of an author (provider id) or series (name), without translations, collections and duplicates; null when unknown.</summary>
+    Task<IReadOnlyList<BookMetadata>?> WorksAsync(IProviderSettings settings, WorkSource source, string id, CancellationToken cancellationToken);
 }

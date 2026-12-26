@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Pagearr.Common;
 using Pagearr.Core.Metadata;
+using Pagearr.Core.Providers;
 
 namespace Pagearr.Core.Test.Metadata;
 
@@ -53,6 +54,31 @@ public class OpenLibraryTests
         Assert.That(b.Isbns, Is.EqualTo(new[] { "9780261102217", "0261102214" }));
         Assert.That(b.Language, Is.EqualTo("eng"));
         Assert.That(b.Year, Is.EqualTo(1937));
+    }
+
+    [Test]
+    public async Task Works_leave_out_translations_collections_and_duplicates()
+    {
+        var year = DateTime.UtcNow.Year;
+        var fake = new Fake { ["/search.json"] = $$"""
+            {"docs":[
+             {"key":"/works/OL1W","title":"The Maze Runner","author_key":["OL9A"],"author_name":["D"],"edition_count":4,"first_publish_year":2014},
+             {"key":"/works/OL2W","title":"The Maze Runner","author_key":["OL9A"],"author_name":["D"],"edition_count":21,"first_publish_year":2009},
+             {"key":"/works/OL3W","title":"Carl el Mazmorrero","author_key":["OL9A"],"author_name":["D"],"edition_count":1,"first_publish_year":{{year}},"language":["spa"]},
+             {"key":"/works/OL4W","title":"One / Two / Three","author_key":["OL9A"],"author_name":["D"],"edition_count":5,"first_publish_year":2022},
+             {"key":"/works/OL5W","title":"Brand New","author_key":["OL9A"],"author_name":["D"],"edition_count":1,"first_publish_year":{{year}},"language":["eng"]},
+             {"key":"/works/OL6W","title":"Anthology","author_key":["OL8A","OL9A"],"author_name":["E","D"],"edition_count":9,"first_publish_year":2001},
+             {"key":"/works/OL7W","title":"Book Seven","author_key":["OL9A"],"author_name":["D"],"edition_count":1,"series_name":["Saga"]}]}
+            """ };
+        var provider = new OpenLibrary(fake);
+
+        var author = await provider.WorksAsync(Settings, WorkSource.Author, "openlibrary:OL9A", default);
+        Assert.That(author!.Select(w => w.ForeignId), Is.EqualTo(new[] { "openlibrary:OL2W", "openlibrary:OL5W", "openlibrary:OL7W" }));
+        Assert.That(fake.Urls[^1], Does.Contain("author_key=OL9A"));
+
+        var series = await provider.WorksAsync(Settings, WorkSource.Series, "Saga", default);
+        Assert.That(series!.Select(w => w.Title), Is.EqualTo(new[] { "Book Seven" }));
+        Assert.That(await provider.WorksAsync(Settings, WorkSource.Author, "other:1", default), Is.Null);
     }
 
     [Test]

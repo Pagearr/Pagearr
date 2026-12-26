@@ -157,6 +157,22 @@ internal static class BookEndpoints
             return book is null ? LibraryEndpoints.Validation("book", error!) : Results.Created($"/api/v1/book/{book.Id}", book);
         });
 
+        api.MapGet("/follow", (FollowService follows) => follows.All());
+
+        api.MapPost("/follow", (FollowInput input, FollowService follows, TaskManager tasks) =>
+        {
+            var (follow, error) = follows.Add(input);
+            if (follow is null)
+            {
+                return LibraryEndpoints.Validation("follow", error!);
+            }
+
+            tasks.Push("RefreshAuthors", follow.Id, "added");
+            return Results.Created($"/api/v1/follow/{follow.Id}", follow);
+        });
+
+        api.MapDelete("/follow/{id:int}", (int id, FollowService follows) => follows.Delete(id) ? Results.Ok() : Results.NotFound());
+
         api.MapGet("/book/unmapped", (int rootFolderId, BookService books) => books.Unmapped(rootFolderId));
 
         api.MapGet("/book/{id:int}", (int id, BookService books) => books.Get(id) is { } b ? Results.Ok(b) : Results.NotFound());

@@ -1,0 +1,146 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { post } from '../../api/client'
+import { Alert } from '../../components/Alert'
+import { Button } from '../../components/Button'
+import { FormGroup, SelectInput } from '../../components/Form'
+import { Modal } from '../../components/Modal'
+import type { BookMediaType } from '../books/bookTypes'
+import { mediaLabels } from '../books/bookUtils'
+import { booksKey, useBookProfiles, useBookRootFolders } from '../books/useBooks'
+import { followsKey, type Follow } from './useFollows'
+
+export function FollowModal({
+  kind,
+  foreignId,
+  name,
+  initialMediaType,
+  onClose,
+}: {
+  kind: Follow['kind']
+  foreignId: string
+  name: string
+  initialMediaType: BookMediaType
+  onClose: () => void
+}) {
+  const [mediaType, setMediaType] = useState(initialMediaType)
+  const [newOnly, setNewOnly] = useState(true)
+  const [folder, setFolder] = useState<number | ''>('')
+  const [profile, setProfile] = useState<number | ''>('')
+  const folders = useBookRootFolders(mediaType)
+  const profiles = useBookProfiles(mediaType)
+  const client = useQueryClient()
+  const rootFolderId = folder || folders.data?.[0]?.id
+  const qualityProfileId = profile || profiles.data?.[0]?.id
+
+  const follow = useMutation({
+    mutationFn: () =>
+      post<Follow>('/follow', {
+        kind,
+        foreignId,
+        name,
+        mediaType,
+        rootFolderId,
+        qualityProfileId,
+        newOnly,
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: followsKey })
+      void client.invalidateQueries({ queryKey: booksKey })
+      onClose()
+    },
+  })
+
+  return (
+    <Modal
+      title={`Follow ${name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            busy={follow.isPending}
+            disabled={!rootFolderId || !qualityProfileId}
+            onClick={() => follow.mutate()}
+          >
+            Follow
+          </Button>
+        </>
+      }
+    >
+      {follow.error && <Alert kind="danger">{follow.error.message}</Alert>}
+      {folders.data?.length === 0 && (
+        <Alert kind="warning">
+          Add a root folder for {mediaLabels[mediaType].plural.toLowerCase()} under Settings → Media
+          Management first.
+        </Alert>
+      )}
+      <FormGroup label="Media Type">
+        {(id) => (
+          <SelectInput
+            id={id}
+            value={mediaType}
+            onChange={(e) => {
+              setMediaType(e.target.value as BookMediaType)
+              setFolder('')
+              setProfile('')
+            }}
+          >
+            <option value="book">Books</option>
+            <option value="audiobook">Audiobooks</option>
+          </SelectInput>
+        )}
+      </FormGroup>
+      <FormGroup
+        label="Monitor"
+        help={
+          newOnly
+            ? 'Books that are published from now on are added and searched for.'
+            : 'Every known book is added and searched for right away.'
+        }
+      >
+        {(id) => (
+          <SelectInput
+            id={id}
+            value={newOnly ? 'new' : 'all'}
+            onChange={(e) => setNewOnly(e.target.value === 'new')}
+          >
+            <option value="new">New Books</option>
+            <option value="all">All Books</option>
+          </SelectInput>
+        )}
+      </FormGroup>
+      <FormGroup label="Root Folder">
+        {(id) => (
+          <SelectInput
+            id={id}
+            value={rootFolderId ?? ''}
+            onChange={(e) => setFolder(Number(e.target.value))}
+          >
+            {folders.data?.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.path}
+              </option>
+            ))}
+          </SelectInput>
+        )}
+      </FormGroup>
+      <FormGroup label="Quality Profile">
+        {(id) => (
+          <SelectInput
+            id={id}
+            value={qualityProfileId ?? ''}
+            onChange={(e) => setProfile(Number(e.target.value))}
+          >
+            {profiles.data?.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </SelectInput>
+        )}
+      </FormGroup>
+    </Modal>
+  )
+}

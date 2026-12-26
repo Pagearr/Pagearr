@@ -122,8 +122,65 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
             description,
             cover is null or < 0 ? null : $"https://covers.openlibrary.org/b/id/{cover}-L.jpg",
             language,
-            null,
+            await SeriesAsync(baseUrl, id, cancellationToken),
             Source);
+    }
+
+    public async Task<IReadOnlyList<BookMetadata>?> WorksAsync(IProviderSettings settings, WorkSource source, string id, CancellationToken cancellationToken)
+    {
+        var s = (OpenLibrarySettings)settings;
+        if (source == WorkSource.Author && !id.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var authorKey = source == WorkSource.Author ? id[Prefix.Length..] : null;
+        var filter = authorKey is not null ? $"author_key={Uri.EscapeDataString(authorKey)}" : $"q={Uri.EscapeDataString($"series_name:\"{id.Replace("\"", string.Empty)}\"")}";
+        var url = $"{Base(s)}/search.json?{filter}&fields=key,title,author_name,author_key,first_publish_year,language,series_name,edition_count&limit=1000";
+        var json = await GetJsonAsync(url, cancellationToken) ?? throw new HttpRequestException("Open Library returned 404");
+        var language = string.IsNullOrWhiteSpace(s.Language) ? "eng" : s.Language;
+        var works = new List<(BookMetadata Work, int Editions)>();
+        foreach (var doc in json["docs"]?.AsArray() ?? [])
+        {
+            if (doc?["key"]?.GetValue<string>() is not { } key || doc["title"]?.GetValue<string>() is not { } title)
+            {
+                continue;
+            }
+
+            var keys = Strings(doc["author_key"]);
+            var names = Strings(doc["author_name"]);
+            var series = Strings(doc["series_name"]);
+            var year = doc["first_publish_year"]?.GetValue<int>();
+            var editions = doc["edition_count"]?.GetValue<int>() ?? 0;
+            // Anyone can add a record. Real books have several editions or belong to a series; a new book has at least its language.
+            var established = editions >= 3 || series.Count > 0
+                || (year >= DateTime.UtcNow.Year - 1 && keys.Count == 1 && editions > 0 && Strings(doc["language"]).Contains(language));
+            var wanted = authorKey is not null ? keys.FirstOrDefault() == authorKey : series.Contains(id, StringComparer.OrdinalIgnoreCase);
+            if (!established || !wanted || title.Contains(" / ", StringComparison.Ordinal) || title.StartsWith("__", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            works.Add((new BookMetadata(Prefix + key.Replace("/works/", ""), title, [.. keys.Zip(names, (k, n) => new AuthorMetadata(Prefix + k, n))],
+                year, [], null, null, null, series.FirstOrDefault(), Source), editions));
+        }
+
+        // The same book is often registered more than once; the record with most editions is the real one.
+        return [.. works.GroupBy(w => w.Work.Title.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.MaxBy(w => w.Editions).Work).OrderBy(w => w.Year ?? int.MaxValue).ThenBy(w => w.Title, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    private async Task<string?> SeriesAsync(string baseUrl, string id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var json = await GetJsonAsync($"{baseUrl}/search.json?q={Uri.EscapeDataString($"key:\"/works/{id}\"")}&fields=key,series_name&limit=1", cancellationToken);
+            return Strings(json?["docs"]?.AsArray().FirstOrDefault()?["series_name"]).FirstOrDefault();
+        }
+        catch (HttpRequestException)
+        {
+            return null; // nice to have; the book itself was found
+        }
     }
 
     protected override async Task<string?> TestAsync(OpenLibrarySettings settings, CancellationToken cancellationToken)

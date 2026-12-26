@@ -51,6 +51,27 @@ public sealed class MetadataService(ProviderService providers, ILogger<MetadataS
 
         return (null, null);
     }
+
+    public async Task<(IReadOnlyList<BookMetadata> Works, string? Error)> WorksAsync(WorkSource source, string id, CancellationToken cancellationToken)
+    {
+        foreach (var (definition, provider, settings) in providers.Available<IMetadataProvider, IProviderSettings>(ProviderKind.Metadata))
+        {
+            try
+            {
+                if (await provider.WorksAsync(settings, source, id, cancellationToken) is { } works)
+                {
+                    return (works, null);
+                }
+            }
+            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                logger.LogWarning("{Provider} could not load the books of {Id}: {Error}", definition.Name, id, e.Message);
+                return ([], $"{definition.Name}: {e.Message}");
+            }
+        }
+
+        return ([], "No metadata provider knows this author or series.");
+    }
 }
 
 /// <summary>Sends events to every enabled notification that wants them. Never throws: failures are logged and backed off.</summary>

@@ -65,6 +65,8 @@ builder.Services.AddSingleton<ProviderService>();
 builder.Services.AddSingleton<MetadataService>();
 builder.Services.AddSingleton<NotificationService>();
 builder.Services.AddSingleton<BookService>();
+builder.Services.AddSingleton<FollowService>();
+builder.Services.AddSingleton<IPagearrTask, RefreshFollowsTask>();
 builder.Services.AddSingleton<ReleaseProfileService>();
 builder.Services.AddSingleton<ReleaseService>();
 builder.Services.AddSingleton<ImportService>();

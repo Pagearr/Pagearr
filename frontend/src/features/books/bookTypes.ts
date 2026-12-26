@@ -4,6 +4,7 @@ export type Book = {
   id: number
   authorId: number
   authorName: string
+  authorForeignId: string | null
   mediaType: BookMediaType
   title: string
   foreignId: string

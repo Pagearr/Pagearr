@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Pagearr.Common;
 using Pagearr.Core.Books;
 using Pagearr.Core.Datastore;
 using Pagearr.Core.MediaFiles;
@@ -448,6 +449,39 @@ public class BookTests
         async Task<string?[]> Names() => [.. (await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/{bookId}/files")).EnumerateArray().Select(f => Path.GetFileName(f.GetProperty("path").GetString()))];
     }
 
+    [Test]
+    public async Task Following_an_author_adds_new_books_once()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
+        var openLibrary = new FakeOpenLibrary();
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => openLibrary)));
+        var client = await PodcastTests.SignedIn(app);
+        await AddHobbit(client, library);
+        var books = app.Services.GetRequiredService<BookService>();
+        var follows = app.Services.GetRequiredService<FollowService>();
+        var hobbit = books.All().Single();
+        Assert.That(hobbit.AuthorForeignId, Is.EqualTo("openlibrary:OL1A"));
+        var root = (await client.GetFromJsonAsync<JsonElement>("/api/v1/rootfolder"))[0].GetProperty("id").GetInt32();
+        FollowInput Input(bool newOnly) => new(WorkSource.Author, hobbit.AuthorForeignId, hobbit.AuthorName, MediaType.Book, root, hobbit.QualityProfileId, newOnly);
+
+        var (follow, _) = follows.Add(Input(newOnly: true));
+        Assert.That(follows.Add(Input(newOnly: true)).Error, Does.Contain("already follow"));
+        Assert.That(await follows.RefreshAsync(follow!.Id, default), Is.Empty, "existing books stay out");
+        openLibrary.Announced = true;
+        var added = await follows.RefreshAsync(follow.Id, default);
+        Assert.That(added.Select(i => books.Get(i)!.Title), Is.EqualTo(new[] { "Lost Tale" }), "an old book listed late is not new");
+
+        books.Delete(added[0], deleteFiles: false);
+        Assert.That(await follows.RefreshAsync(follow.Id, default), Is.Empty, "a deleted book does not come back");
+
+        Assert.That((await client.DeleteAsync($"/api/v1/follow/{follow.Id}")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        openLibrary.Announced = false;
+        var all = follows.Add(Input(newOnly: false)).Follow!;
+        Assert.That((await follows.RefreshAsync(all.Id, default)).Select(i => books.Get(i)!.Title), Is.EqualTo(new[] { "The Silmarillion" }));
+    }
+
     private static async Task<int> AddHobbit(HttpClient client, string library, bool audiobook = false)
     {
         var type = audiobook ? "audiobook" : "book";
@@ -537,6 +571,8 @@ public class BookTests
 
     private sealed class FakeOpenLibrary : HttpMessageHandler
     {
+        public bool Announced { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri!.AbsolutePath == "/dl/1")
@@ -548,6 +584,12 @@ public class BookTests
 
             var json = request.RequestUri!.AbsolutePath switch
             {
+                "/search.json" when request.RequestUri.Query.Contains("author_key=", StringComparison.Ordinal) => $$"""
+                    {"docs":[{"key":"/works/OL1W","title":"The Hobbit","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1937,"edition_count":90},
+                             {"key":"/works/OL2W","title":"The Silmarillion","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1977,"edition_count":50}{{(Announced ? $$""",{"key":"/works/OL3W","title":"Lost Tale","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":{{DateTime.UtcNow.Year}},"edition_count":3},{"key":"/works/OL4W","title":"Old Letters","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1950,"edition_count":3}""" : "")}}]}
+                    """,
+                "/works/OL2W.json" => """{"title":"The Silmarillion","authors":[{"author":{"key":"/authors/OL1A"}}],"first_publish_date":"1977"}""",
+                "/works/OL3W.json" => """{"title":"Lost Tale","authors":[{"author":{"key":"/authors/OL1A"}}]}""",
                 "/search.json" => """{"numFound":1,"docs":[{"key":"/works/OL1W","title":"The Hobbit","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1937}]}""",
                 "/works/OL1W.json" => """{"title":"The Hobbit","description":"There and back again.","authors":[{"author":{"key":"/authors/OL1A"}}],"first_publish_date":"1937"}""",
                 "/authors/OL1A.json" => """{"name":"J. R. R. Tolkien"}""",

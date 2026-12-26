@@ -325,6 +325,10 @@ public sealed partial class ReleaseService(
             logger.LogInformation("Grabbed {Release} for {Book} with {Client}", release.Title, book.Title, client.Definition.Name);
             return null;
         }
+        catch (DuplicateDownloadException e)
+        {
+            return e.Message;
+        }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             providers.RecordFailure(client.Definition, e.Message);

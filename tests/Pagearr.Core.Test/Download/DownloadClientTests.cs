@@ -100,6 +100,31 @@ public class DownloadClientTests
         Assert.That(handler.Requests.Any(r => r.Path == "/api/v2/torrents/add"), Is.True);
     }
 
+    [TestCase("pagearr", HttpStatusCode.Conflict, null)]
+    [TestCase("done", HttpStatusCode.Conflict, null)]
+    [TestCase("done", HttpStatusCode.OK, null)]
+    [TestCase("movies", HttpStatusCode.Conflict, "'movies'")]
+    [TestCase("", HttpStatusCode.Conflict, "without a category")]
+    public async Task QBittorrentReusesItsOwnTorrentButNotOthers(string category, HttpStatusCode answer, string? error)
+    {
+        var handler = new FakeHandler(r => r.Path switch
+        {
+            "/api/v2/torrents/add" => new HttpResponseMessage(answer) { Content = new StringContent("Fails.") },
+            "/api/v2/torrents/info" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"[{{\"category\":\"{category}\"}}]") },
+            _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") },
+        });
+        var add = () => new QBittorrent(new Factory(handler)).AddAsync(new QBittorrentSettings { PostImportCategory = "done" }, Release("x"), Torrent(), CancellationToken.None);
+
+        if (error is not null)
+        {
+            Assert.That(async () => await add(), Throws.TypeOf<DuplicateDownloadException>().With.Message.Contain(error));
+            return;
+        }
+
+        Assert.That(await add(), Has.Length.EqualTo(40));
+        Assert.That(handler.Requests.Any(r => r.Path == "/api/v2/torrents/setCategory"), Is.EqualTo(category == "done"));
+    }
+
     [Test]
     public async Task QBittorrentAddsMagnetAsUrl()
     {

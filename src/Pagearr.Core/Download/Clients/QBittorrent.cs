@@ -139,10 +139,11 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
             content = () => new FormUrlEncodedContent([.. fields, new("urls", release.DownloadUrl)]);
         }
 
-        var body = await SendAsync(s, HttpMethod.Post, "/api/v2/torrents/add", content, cancellationToken);
+        // qBittorrent refuses a torrent it already has: 5.2+ with HTTP 409, older versions with "Fails.".
+        var body = await SendAsync(s, HttpMethod.Post, "/api/v2/torrents/add", content, cancellationToken, conflict: "Fails.");
         if (body.Trim() == "Fails.")
         {
-            throw new InvalidOperationException("qBittorrent refused the torrent.");
+            await AdoptAsync(s, hash, ((IDownloadClientSettings)s).CategoryFor(release.MediaType), cancellationToken);
         }
 
         if (s.Priority == 1)
@@ -156,6 +157,30 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
         }
 
         return hash;
+    }
+
+    /// <summary>
+    /// Uses a torrent that is already there, typically still seeding after its book was deleted. Only from Pagearr's own
+    /// categories: a failed import removes the download with its files, which must never hit someone else's torrent.
+    /// </summary>
+    private async Task AdoptAsync(QBittorrentSettings s, string hash, string category, CancellationToken cancellationToken)
+    {
+        using var doc = JsonDocument.Parse(await SendAsync(s, HttpMethod.Get, $"/api/v2/torrents/info?hashes={hash}", null, cancellationToken));
+        if (doc.RootElement.GetArrayLength() == 0)
+        {
+            throw new InvalidOperationException("qBittorrent refused the torrent.");
+        }
+
+        var current = Str(doc.RootElement[0], "category") ?? string.Empty;
+        if (current.Length == 0 || (current != s.PostImportCategory && !((IDownloadClientSettings)s).AllCategories.Contains(current)))
+        {
+            throw new DuplicateDownloadException($"qBittorrent already has this torrent {(current.Length == 0 ? "without a category" : $"in the category '{current}'")}, which Pagearr does not manage.");
+        }
+
+        if (current != category)
+        {
+            await PostHashesAsync(s, "/api/v2/torrents/setCategory", hash, ("category", category), cancellationToken);
+        }
     }
 
     public async Task MarkImportedAsync(IProviderSettings settings, string downloadId, CancellationToken cancellationToken)
@@ -293,7 +318,7 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64() : 0;
 
     /// <summary>Sends an authenticated request; on 403 logs in again once and retries. Returns the body.</summary>
-    private async Task<string> SendAsync(QBittorrentSettings s, HttpMethod method, string path, Func<HttpContent>? content, CancellationToken ct)
+    private async Task<string> SendAsync(QBittorrentSettings s, HttpMethod method, string path, Func<HttpContent>? content, CancellationToken ct, string? conflict = null)
     {
         var baseUrl = ClientUrl.Base(s.Host, s.Port, s.UseSsl, s.UrlBase);
         var key = $"{baseUrl}|{s.Username}|{s.Password}";
@@ -324,6 +349,11 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
             {
                 sid = await LoginAsync(client, s, baseUrl, key, ct);
                 continue;
+            }
+
+            if (res.StatusCode == HttpStatusCode.Conflict && conflict is not null)
+            {
+                return conflict;
             }
 
             if (!res.IsSuccessStatusCode)

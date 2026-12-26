@@ -133,6 +133,9 @@ public sealed record DownloadClientItem(
     long? BytesPerSecond = null,
     TimeSpan? Eta = null);
 
+/// <summary>The client already has this download for something else. Not a fault in the client, so it is not paused.</summary>
+public sealed class DuplicateDownloadException(string message) : Exception(message);
+
 public interface IDownloadClient : IProvider
 {
     DownloadProtocol Protocol { get; }

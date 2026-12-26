@@ -87,6 +87,7 @@ export const navigation: { label?: string; items: NavItem[] }[] = [
           { label: 'Metadata', to: '/settings/metadata' },
           { label: 'Indexers', to: '/settings/indexers' },
           { label: 'Download Clients', to: '/settings/downloadclients' },
+          { label: 'Import Lists', to: '/settings/importlists' },
           { label: 'Connect', to: '/settings/connect' },
           { label: 'Tags', to: '/settings/tags' },
           { label: 'General', to: '/settings/general' },

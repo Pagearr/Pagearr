@@ -33,7 +33,7 @@ public static class RequestProtection
     public static bool IsCrossSiteWrite(HttpRequest request)
     {
         if (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method)
-            || !request.Path.StartsWithSegments("/api") || ApiKeyAuthenticationHandler.HasApiKey(request))
+            || !(request.Path.StartsWithSegments("/api") || request.Path.StartsWithSegments("/arr")) || ApiKeyAuthenticationHandler.HasApiKey(request))
         {
             return false;
         }

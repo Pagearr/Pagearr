@@ -68,7 +68,7 @@ export function GeneralSettingsPage() {
         {host.error && <Alert kind="danger">Could not load settings: {host.error.message}</Alert>}
         <FormGroup
           label="API Key"
-          help="Used by Prowlarr, dashboards and scripts. Send it in the X-Api-Key header."
+          help="Used by indexer managers, dashboards and scripts. Arr-compatible programs use this server with /arr at the end of the address."
           error={reset.error?.message}
         >
           {(id) => (

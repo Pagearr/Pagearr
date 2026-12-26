@@ -33,7 +33,7 @@ public class NotificationTests
     {
         var fake = new Fake();
         var settings = new WebhookSettings { Url = "https://example.com/hook", Method = "PUT", Username = "u", Password = "p" };
-        await new Webhook(fake).SendAsync(settings, new NotificationMessage(NotificationEvent.DownloadFailed, "T", "M"), default);
+        await new Webhook(fake).SendAsync(settings, new NotificationMessage(NotificationEvent.DownloadFailed, "T", "M", new Core.Books.Book { Id = 5, Title = "Dune", ForeignId = "x:1", MediaType = Common.MediaType.Audiobook, Tags = "a,b" }), default);
 
         var request = fake.Requests[0];
         Assert.That(request.Method, Is.EqualTo(HttpMethod.Put));
@@ -41,6 +41,7 @@ public class NotificationTests
         var body = JsonNode.Parse(fake.Bodies[0])!;
         Assert.That((string?)body["eventType"], Is.EqualTo("downloadFailed"));
         Assert.That((string?)body["message"], Is.EqualTo("M"));
+        Assert.That(((int?)body["book"]!["id"], (string?)body["book"]!["mediaType"], body["book"]!["tags"]!.AsArray().Count), Is.EqualTo((5, "audiobook", 2)));
     }
 
     [Test]

@@ -60,6 +60,7 @@ public sealed partial class ReleaseService(
 
     public async Task<(IReadOnlyList<ReleaseDecision> Decisions, IReadOnlyList<string> Errors)> SearchAsync(Book book, CancellationToken cancellationToken, bool interactive = true)
     {
+        book = await books.WithAlternateTitlesAsync(book, cancellationToken);
         var profile = books.Profile(book.QualityProfileId) ?? throw new InvalidOperationException("The book has no profile.");
         var indexers = providers.Available<IIndexer, IProviderSettings>(ProviderKind.Indexer)
             .Where(x => Tags.Apply(x.Definition.Tags, book.Tags))
@@ -81,7 +82,7 @@ public sealed partial class ReleaseService(
         // Like Readarr: posts often leave the author out or mangle it, so fall back to the title alone.
         if (!decisions.Any(d => d.Approved) && !string.IsNullOrWhiteSpace(book.AuthorName))
         {
-            foreach (var query in new[] { title, ReleaseTitle.WithoutAccents(title) }.Distinct())
+            foreach (var query in new[] { title, ReleaseTitle.WithoutAccents(title) }.Concat(book.AlternateTitleList.Take(2).Select(t => $"{book.AuthorName} {t}")).Distinct())
             {
                 releases = [.. releases.Concat(await GatherAsync(indexers, criteria with { Query = query }, errors, cancellationToken)).DistinctBy(r => (r.IndexerId, r.Guid))];
             }
@@ -154,7 +155,7 @@ public sealed partial class ReleaseService(
                 rejections.Add("One file of a multi-part usenet post, not a complete release.");
             }
 
-            if (!ReleaseTitle.Matches(release.Title, book.Title, book.AuthorName))
+            if (!ReleaseTitle.Matches(release.Title, book))
             {
                 rejections.Add("The title does not match the book or author.");
             }
@@ -321,7 +322,7 @@ public sealed partial class ReleaseService(
 
             delays.ClearPending(book.Id);
             history.Add(HistoryEventType.DownloadStarted, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: $"{release.Title} ({release.Indexer} → {client.Definition.Name})");
-            notifications.Notify(NotificationEvent.Grab, "Release grabbed", $"{release.Title}\n{book.AuthorName} - {book.Title}", book.Tags);
+            notifications.Notify(NotificationEvent.Grab, "Release grabbed", $"{release.Title}\n{book.AuthorName} - {book.Title}", book);
             logger.LogInformation("Grabbed {Release} for {Book} with {Client}", release.Title, book.Title, client.Definition.Name);
             return null;
         }
@@ -390,7 +391,7 @@ public sealed partial class ReleaseService(
             {
                 // Pending first: it keeps the date the delay counts from when the feed has none.
                 var matching = pending.Where(p => p.BookId == book.Id).Select(p => p.Release)
-                    .Concat(releases.Where(r => ReleaseTitle.Matches(r.Title, book.Title, book.AuthorName)
+                    .Concat(releases.Where(r => ReleaseTitle.Matches(r.Title, book)
                         && Tags.Apply(indexers.FirstOrDefault(i => i.Definition.Id == r.IndexerId).Definition?.Tags, book.Tags)))
                     .DistinctBy(r => (r.IndexerId, r.Guid)).ToList();
                 if (matching.Count == 0 || books.Profile(book.QualityProfileId) is not { } profile)

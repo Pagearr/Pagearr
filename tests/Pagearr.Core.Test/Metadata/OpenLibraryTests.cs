@@ -106,6 +106,25 @@ public class OpenLibraryTests
     }
 
     [Test]
+    public async Task Reading_lists_give_their_books()
+    {
+        var fake = new Fake
+        {
+            ["/people/me/books/want-to-read.json"] = """{"reading_log_entries":[{"work":{"title":"Dune","key":"/works/OL1W","author_keys":["/authors/OL9A"],"author_names":["Frank Herbert"]}},{"work":null}]}""",
+            ["/people/me/lists/OL5L.json"] = """{"seeds":[{"key":"/works/OL2W"},{"key":"/books/OL7M"},{"thing":{"key":"/works/OL2W"},"notes":"n"},{"key":"/authors/OL1A"},"subject:x"]}""",
+            ["/search.json"] = """{"docs":[{"key":"/works/OL2W","title":"Emma","author_key":["OL3A"],"author_name":["Jane Austen"]}]}""",
+        };
+        var provider = new OpenLibrary(fake);
+        var shelf = await provider.WorksAsync(Settings, WorkSource.List, "https://openlibrary.org/people/me/books/want-to-read?page=2", default);
+        Assert.That(shelf!.Single().ForeignId, Is.EqualTo("openlibrary:OL1W"));
+        Assert.That(shelf![0].Authors.Single(), Is.EqualTo(new AuthorMetadata("openlibrary:OL9A", "Frank Herbert")));
+        var list = await provider.WorksAsync(Settings, WorkSource.List, "https://openlibrary.org/people/me/lists/OL5L/My_List", default);
+        Assert.That(list!.Single().Title, Is.EqualTo("Emma"));
+        Assert.That(Uri.UnescapeDataString(fake.Urls[^1]), Does.Contain("q=key:\"/works/OL2W\" OR edition_key:OL7M&"));
+        Assert.That(OpenLibrary.ListPath("https://evil.example/people/me/books/want-to-read"), Is.Null);
+    }
+
+    [Test]
     public async Task Get_returns_null_on_404_or_foreign_id()
     {
         var provider = new OpenLibrary(new Fake());

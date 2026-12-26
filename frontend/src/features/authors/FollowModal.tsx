@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { post } from '../../api/client'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
-import { FormGroup, SelectInput } from '../../components/Form'
+import { FormGroup, SelectInput, TextInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
 import { TagInput } from '../../components/TagInput'
 import type { BookMediaType } from '../books/bookTypes'
@@ -13,19 +13,22 @@ import { followsKey, type Follow } from './useFollows'
 
 export function FollowModal({
   kind,
-  foreignId,
-  name,
+  foreignId: initialForeignId = '',
+  name: initialName = '',
   initialMediaType,
   onClose,
 }: {
   kind: Follow['kind']
-  foreignId: string
-  name: string
+  foreignId?: string
+  name?: string
   initialMediaType: BookMediaType
   onClose: () => void
 }) {
+  const isList = kind === 'list'
+  const [foreignId, setForeignId] = useState(initialForeignId)
+  const [name, setName] = useState(initialName)
   const [mediaType, setMediaType] = useState(initialMediaType)
-  const [newOnly, setNewOnly] = useState(true)
+  const [newOnly, setNewOnly] = useState(!isList)
   const [folder, setFolder] = useState<number | ''>('')
   const [profile, setProfile] = useState<number | ''>('')
   const [tags, setTags] = useState('')
@@ -56,7 +59,7 @@ export function FollowModal({
 
   return (
     <Modal
-      title={`Follow ${name}`}
+      title={isList ? 'Add Import List' : `Follow ${name}`}
       onClose={onClose}
       footer={
         <>
@@ -64,10 +67,10 @@ export function FollowModal({
           <Button
             variant="primary"
             busy={follow.isPending}
-            disabled={!rootFolderId || !qualityProfileId}
+            disabled={!rootFolderId || !qualityProfileId || !name.trim() || !foreignId.trim()}
             onClick={() => follow.mutate()}
           >
-            Follow
+            {isList ? 'Add' : 'Follow'}
           </Button>
         </>
       }
@@ -78,6 +81,26 @@ export function FollowModal({
           Add a root folder for {mediaLabels[mediaType].plural.toLowerCase()} under Settings → Media
           Management first.
         </Alert>
+      )}
+      {isList && (
+        <>
+          <FormGroup label="Name">
+            {(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} />}
+          </FormGroup>
+          <FormGroup
+            label="Address"
+            help="A public Open Library reading log or list, such as https://openlibrary.org/people/name/books/want-to-read"
+          >
+            {(id) => (
+              <TextInput
+                id={id}
+                type="url"
+                value={foreignId}
+                onChange={(e) => setForeignId(e.target.value)}
+              />
+            )}
+          </FormGroup>
+        </>
       )}
       <FormGroup label="Media Type">
         {(id) => (
@@ -98,9 +121,13 @@ export function FollowModal({
       <FormGroup
         label="Monitor"
         help={
-          newOnly
-            ? 'Books that are published from now on are added and searched for.'
-            : 'Every known book is added and searched for right away.'
+          isList
+            ? newOnly
+              ? 'Books put on the list from now on are added and searched for.'
+              : 'Every book on the list is added and searched for right away.'
+            : newOnly
+              ? 'Books that are published from now on are added and searched for.'
+              : 'Every known book is added and searched for right away.'
         }
       >
         {(id) => (

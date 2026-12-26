@@ -242,7 +242,7 @@ public sealed class WatchFolderService(DbConnectionFactory db, BookService books
 
         var name = BookService.CleanTitle(itemName);
         var library = books.All(folder.MediaType);
-        var candidates = library.Where(b => ReleaseTitle.Matches(name, b.Title, b.AuthorName)).ToList();
+        var candidates = library.Where(b => ReleaseTitle.Matches(name, b)).ToList();
         if (candidates.Count == 0)
         {
             // Drop folders often hold just the title; accept that only when one book fits.

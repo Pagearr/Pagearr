@@ -146,7 +146,8 @@ internal static class BookEndpoints
 
     public static void MapBookEndpoints(this RouteGroupBuilder api)
     {
-        api.MapGet("/book", (string? mediaType, BookService books) => books.All(ParseMediaType(mediaType)));
+        api.MapGet("/book", (string? mediaType, string? foreignId, BookService books) =>
+            books.All(ParseMediaType(mediaType)).Where(b => foreignId is null || b.ForeignId == foreignId));
 
         api.MapGet("/book/lookup", async (string? term, string? mediaType, MetadataService metadata, CancellationToken ct) =>
         {

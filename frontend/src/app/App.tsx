@@ -11,6 +11,7 @@ import { BookDetailPage } from '../features/books/BookDetailPage'
 import { BooksLibraryPage } from '../features/books/BooksLibraryPage'
 import { CustomFormatsPage } from '../features/settings/CustomFormatsPage'
 import { TagsPage } from '../features/settings/TagsPage'
+import { ImportListsPage } from '../features/settings/ImportListsPage'
 import { ProfilesPage } from '../features/settings/ProfilesPage'
 import { ProviderSettingsPage } from '../features/settings/ProviderSettingsPage'
 import { AddPodcastPage } from '../features/podcasts/AddPodcastPage'
@@ -69,6 +70,7 @@ export function App() {
         <Route path="settings/mediamanagement" element={<MediaManagementPage />} />
         <Route path="settings/profiles" element={<ProfilesPage />} />
         <Route path="settings/customformats" element={<CustomFormatsPage />} />
+        <Route path="settings/importlists" element={<ImportListsPage />} />
         <Route path="settings/tags" element={<TagsPage />} />
         <Route path="settings/metadata" element={<ProviderSettingsPage kind="metadata" />} />
         <Route path="settings/indexers" element={<ProviderSettingsPage kind="indexer" />} />

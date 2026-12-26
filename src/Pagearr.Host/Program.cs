@@ -15,6 +15,7 @@ using Pagearr.Core.Podcasts;
 using Pagearr.Core.Providers;
 using Pagearr.Core.RootFolders;
 using Pagearr.Host;
+using Pagearr.Host.Api;
 using Pagearr.Host.Api.V1;
 using Pagearr.Host.Authentication;
 using Pagearr.Host.Logging;
@@ -120,6 +121,11 @@ api.MapActivityEndpoints();
 api.MapProviderEndpoints();
 api.MapBookEndpoints();
 api.MapFallback(() => Results.NotFound());
+
+var arr = app.MapGroup("/arr/api/v1").RequireAuthorization().DisableCookieRedirect().ExcludeFromDescription();
+arr.MapArrApi();
+app.MapGroup("/arr").MapFallback(() => Results.NotFound());
+app.MapGroup("/feed/v1").RequireAuthorization().DisableCookieRedirect().MapCalendarFeed();
 
 app.MapFallbackToFile("index.html");
 

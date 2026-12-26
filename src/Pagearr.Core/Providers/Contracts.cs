@@ -196,7 +196,8 @@ public enum NotificationEvent
     ManualInteraction,
 }
 
-public sealed record NotificationMessage(NotificationEvent Event, string Title, string Body);
+/// <param name="Book">The book it is about, null for health and tests.</param>
+public sealed record NotificationMessage(NotificationEvent Event, string Title, string Body, Books.Book? Book = null);
 
 public interface INotification : IProvider
 {
@@ -269,12 +270,19 @@ public sealed record BookMetadata(
     string? CoverUrl,
     string? Language,
     string? Series,
-    string Source);
+    string Source)
+{
+    /// <summary>Other titles of the same book in the same language (Sonarr: alternate titles).</summary>
+    public IReadOnlyList<string> AlternateTitles { get; init; } = [];
+}
 
 public enum WorkSource
 {
     Author = 1,
     Series = 2,
+
+    /// <summary>A reading list; the id is its address.</summary>
+    List = 3,
 }
 
 public interface IMetadataProvider : IProvider
@@ -284,6 +292,6 @@ public interface IMetadataProvider : IProvider
     /// <summary>Full details for an id this provider returned; null when unknown.</summary>
     Task<BookMetadata?> GetAsync(IProviderSettings settings, string foreignId, CancellationToken cancellationToken);
 
-    /// <summary>The real books of an author (provider id) or series (name), without translations, collections and duplicates; null when unknown.</summary>
+    /// <summary>The real books of an author (provider id), series (name) or reading list (address), without translations, collections and duplicates; null when unknown.</summary>
     Task<IReadOnlyList<BookMetadata>?> WorksAsync(IProviderSettings settings, WorkSource source, string id, CancellationToken cancellationToken);
 }

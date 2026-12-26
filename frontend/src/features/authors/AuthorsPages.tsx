@@ -21,7 +21,8 @@ import { followsKey, useFollows } from './useFollows'
 const useAllBooks = () =>
   useQuery({ queryKey: [...booksKey, 'all'], queryFn: () => api<Book[]>('/book') })
 
-function FollowingSection() {
+/** Followed authors and series, or the import lists. */
+export function FollowingSection({ lists = false }: { lists?: boolean }) {
   const follows = useFollows()
   const client = useQueryClient()
   const remove = useMutation({
@@ -29,19 +30,22 @@ function FollowingSection() {
     onSettled: () => client.invalidateQueries({ queryKey: followsKey }),
   })
   if (follows.error) return <Alert kind="danger">{follows.error.message}</Alert>
-  if (!follows.data?.length) return null
+  const shown = follows.data?.filter((f) => (f.kind === 'list') === lists)
+  if (!shown?.length) return null
 
   return (
-    <Section plain legend="Following">
+    <Section plain legend={lists ? 'Lists' : 'Following'}>
       {remove.error && <Alert kind="danger">{remove.error.message}</Alert>}
       <Table columns={['Name', 'Type', 'Adds', 'Last Refresh', '']}>
-        {follows.data.map((f) => (
+        {shown.map((f) => (
           <tr key={f.id}>
             <Cell>
               {f.name}
               {f.lastError && <div className={styles.muted}>{f.lastError}</div>}
             </Cell>
-            <Cell>{f.kind === 'author' ? 'Author' : 'Series'}</Cell>
+            <Cell>
+              {f.kind === 'author' ? 'Author' : f.kind === 'series' ? 'Series' : 'Open Library'}
+            </Cell>
             <Cell>
               {f.newOnly ? 'New' : 'All'} {mediaLabels[f.mediaType].plural.toLowerCase()}
             </Cell>

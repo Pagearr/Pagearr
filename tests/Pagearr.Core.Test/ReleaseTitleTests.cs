@@ -95,4 +95,21 @@ public class ReleaseTitleTests
         Assert.That(File.ReadAllText(target), Is.EqualTo("new"));
         Directory.Delete(folder, recursive: true);
     }
+
+    [Test]
+    public void Alternate_titles_leave_out_shorter_longer_and_misplaced_ones()
+    {
+        string[] editions =
+        [
+            "Harry Potter and the Sorcerer's Stone", "Harry Potter and the Sorcerer's Stone: Illustrated", "Harry Potter", "Harry Potter",
+            "Harry Potter Collection 1-7", "Harry Potter Collection 1-7", "Something Else", "Something Else",
+        ];
+        var titles = ReleaseTitle.Alternates("Harry Potter and the Philosopher's Stone", editions);
+        Assert.That(titles, Is.EqualTo(new[] { "Harry Potter and the Sorcerer's Stone" }));
+        Assert.That(ReleaseTitle.Alternates("Dune", ["Dune Messiah", "Dune Messiah", "Dune Messiah"]), Is.Empty);
+
+        var book = new Book { Title = "Harry Potter and the Philosopher's Stone", AuthorName = "J. K. Rowling", AlternateTitles = titles[0] };
+        Assert.That(ReleaseTitle.Matches("J.K. Rowling - Harry Potter and the Sorcerer's Stone (1998) [EPUB]", book), Is.True);
+        Assert.That(ReleaseTitle.Matches("J.K. Rowling - Harry Potter and the Goblet of Fire [EPUB]", book), Is.False);
+    }
 }

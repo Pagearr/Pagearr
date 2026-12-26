@@ -36,6 +36,12 @@ export const settingsSections = [
     ready: true,
   },
   {
+    to: 'importlists',
+    title: 'Import Lists',
+    text: 'Add books from Open Library reading lists.',
+    ready: true,
+  },
+  {
     to: 'connect',
     title: 'Connect',
     text: 'Discord, Telegram and webhook notifications.',

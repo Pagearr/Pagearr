@@ -70,14 +70,14 @@ public sealed class MetadataService(ProviderService providers, ILogger<MetadataS
             }
         }
 
-        return ([], "No metadata provider knows this author or series.");
+        return ([], source == WorkSource.List ? "No metadata provider can read this list." : "No metadata provider knows this author or series.");
     }
 }
 
 /// <summary>Sends events to every enabled notification that wants them. Never throws: failures are logged and backed off.</summary>
 public sealed class NotificationService(ProviderService providers, ILogger<NotificationService> logger)
 {
-    public void Notify(NotificationEvent e, string title, string body, string? bookTags = null) => _ = SendAllAsync(new NotificationMessage(e, title, body), bookTags);
+    public void Notify(NotificationEvent e, string title, string body, Book? book = null) => _ = SendAllAsync(new NotificationMessage(e, title, body, book), book?.Tags);
 
     private async Task SendAllAsync(NotificationMessage message, string? bookTags)
     {

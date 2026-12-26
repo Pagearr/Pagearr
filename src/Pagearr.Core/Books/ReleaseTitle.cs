@@ -21,6 +21,25 @@ public static partial class ReleaseTitle
     // "Dune - Dune Chronicles 01" names the series, "Dune - Dune Messiah" another book.
     private static readonly HashSet<string> SeriesWords = ["chronicles", "saga", "series", "trilogy", "cycle", "universe", "vol", "volume", "part", "no"];
 
+    /// <summary>The same check for every title the book is known by.</summary>
+    public static bool Matches(string releaseTitle, Book book) =>
+        book.AlternateTitleList.Prepend(book.Title).Any(title => Matches(releaseTitle, title, book.AuthorName));
+
+    /// <summary>
+    /// Titles that can safely stand for the book, such as the American name of a British book. Shorter, longer and collected
+    /// forms ("Harry Potter", "Dune Messiah", "Dune 1-6") are left out: those are, or match, other books. A title must be on
+    /// several editions, as single ones are often registered under the wrong book.
+    /// </summary>
+    public static IReadOnlyList<string> Alternates(string title, IEnumerable<string> editionTitles)
+    {
+        var own = Significant(Words(title));
+        return [.. editionTitles.Select(t => t.Split(':')[0].Trim())
+            .Select(t => (Title: t, Words: Significant(Words(t))))
+            .Where(t => t.Words.Count >= 2 && t.Words.Except(own).Except(Noise).Any() && own.Except(t.Words).Any() && !t.Title.Contains(" / ", StringComparison.Ordinal) && !Bundle().IsMatch(t.Title))
+            .GroupBy(t => string.Join(' ', t.Words)).Where(g => g.Count() >= (own.Intersect(g.First().Words).Any() ? 2 : 3)).OrderByDescending(g => g.Count())
+            .Select(g => g.First().Title).Take(5)];
+    }
+
     /// <summary>
     /// True when the release is this one book: the author's last name is there and one part of the name is the title,
     /// apart from the author and noise such as format and year. Collections and other books that contain the title fail.

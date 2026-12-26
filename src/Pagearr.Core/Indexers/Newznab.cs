@@ -17,10 +17,10 @@ public class NewznabSettings : IProviderSettings
     [Field(2, "API Key", Type = FieldType.Password)]
     public string ApiKey { get; set; } = string.Empty;
 
-    [Field(3, "Categories", HelpText = "Comma-separated category ids. 7000 Books, 7020 Ebook, 7030 Comics")]
+    [Field(3, "Categories", HelpText = "Comma-separated category ids. 7000 Books, 7020 Ebook, 7030 Comics. Leave blank to not use this indexer for books")]
     public string Categories { get; set; } = "7000,7020";
 
-    [Field(4, "Audiobook Categories")]
+    [Field(4, "Audiobook Categories", HelpText = "3030 Audiobook. Leave blank to not use this indexer for audiobooks")]
     public string AudiobookCategories { get; set; } = "3030";
 
     [Field(5, "Additional Parameters", Advanced = true, HelpText = "Additional Newznab parameters, e.g. &maxage=100")]
@@ -56,6 +56,11 @@ public abstract class NewznabBase<TSettings>(IHttpClientFactory http) : Provider
     {
         var s = (TSettings)settings;
         var cats = criteria.MediaType == MediaType.Audiobook ? s.AudiobookCategories : s.Categories;
+        if (string.IsNullOrWhiteSpace(cats))
+        {
+            return []; // without a category the indexer would answer with films and series too
+        }
+
         var extra = s.AdditionalParameters.Trim();
         if (extra.Length > 0 && extra[0] != '&')
         {

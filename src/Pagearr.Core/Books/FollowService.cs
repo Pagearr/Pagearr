@@ -14,7 +14,7 @@ public sealed record Follow
 
     public WorkSource Kind { get; init; }
 
-    /// <summary>Author id from the metadata provider, or the series name.</summary>
+    /// <summary>Author id from the metadata provider, the series name, or the address of a reading list.</summary>
     public string ForeignId { get; init; } = string.Empty;
 
     public string Name { get; init; } = string.Empty;
@@ -59,7 +59,12 @@ public sealed class FollowService(DbConnectionFactory db, BookService books, Met
     {
         if (string.IsNullOrWhiteSpace(input.ForeignId) || string.IsNullOrWhiteSpace(input.Name) || !Enum.IsDefined(input.Kind))
         {
-            return (null, "Choose an author or a series.");
+            return (null, "Choose an author, a series or a list.");
+        }
+
+        if (input.Kind == WorkSource.List && Metadata.OpenLibrary.ListPath(input.ForeignId) is null)
+        {
+            return (null, "Enter the address of a public Open Library reading list, such as https://openlibrary.org/people/name/books/want-to-read");
         }
 
         if (books.ValidateTarget(input.MediaType, input.RootFolderId, input.QualityProfileId) is { } error)
@@ -119,7 +124,7 @@ public sealed class FollowService(DbConnectionFactory db, BookService books, Met
         foreach (var work in works.Where(w => !seen.Contains(w.ForeignId)))
         {
             var known = library.Any(b => b.ForeignId == work.ForeignId || (SameTitle(b.Title, work.Title) && SameAuthor(b.AuthorName, work)));
-            var old = follow.NewOnly && (follow.LastRefresh is null || work.Year < follow.Added.Year);
+            var old = follow.NewOnly && (follow.LastRefresh is null || (follow.Kind != WorkSource.List && work.Year < follow.Added.Year));
             if (!known && !old)
             {
                 var (book, addError) = await books.AddAsync(new AddBookRequest(work.ForeignId, follow.MediaType, follow.RootFolderId, follow.QualityProfileId, true, false, Tags: follow.Tags), cancellationToken);

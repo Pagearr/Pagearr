@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using Pagearr.Common;
 using Pagearr.Core.Providers;
 
 namespace Pagearr.Core.Notifications;
@@ -50,6 +51,18 @@ public sealed class Webhook(IHttpClientFactory http) : Provider<WebhookSettings>
                 message = message.Body,
                 instanceName = "Pagearr",
                 date = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                book = message.Book is not { } b ? null : new
+                {
+                    id = b.Id,
+                    foreignId = b.ForeignId,
+                    mediaType = b.MediaType.ToString().ToLowerInvariant(),
+                    title = b.Title,
+                    author = b.AuthorName,
+                    year = b.Year,
+                    isbn = b.Isbn,
+                    path = b.Path,
+                    tags = Tags.List(b.Tags),
+                },
             }),
         };
         if (!string.IsNullOrEmpty(settings.Username))

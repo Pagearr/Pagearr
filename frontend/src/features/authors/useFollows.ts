@@ -4,7 +4,7 @@ import type { BookMediaType } from '../books/bookTypes'
 
 export type Follow = {
   id: number
-  kind: 'author' | 'series'
+  kind: 'author' | 'series' | 'list'
   foreignId: string
   name: string
   mediaType: BookMediaType

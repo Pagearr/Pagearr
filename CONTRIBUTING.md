@@ -1,7 +1,8 @@
 # Contributing to Pagearr
 
 Thanks for helping. More developers are very welcome. Please open an issue to discuss larger
-changes before writing code.
+changes before writing code. [How Pagearr is built](docs/architecture.md) shows where things are, and
+[docs/api.md](docs/api.md) describes the API for other programs.
 
 ## Ground rules
 

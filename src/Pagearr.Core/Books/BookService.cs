@@ -63,6 +63,11 @@ public sealed record Book
 
     public string Tags { get; init; } = string.Empty;
 
+    /// <summary>Other titles of the same book, one per line; null until they are looked up.</summary>
+    public string? AlternateTitles { get; init; }
+
+    internal IReadOnlyList<string> AlternateTitleList => (AlternateTitles ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
     /// <summary>Best format on disk (lower-case extension), null when missing.</summary>
     public string? Format { get; init; }
 }
@@ -299,9 +304,9 @@ public sealed partial class BookService(
             id = connection.ExecuteScalar<int>(
                 """
                 INSERT INTO "Books" ("AuthorId", "MediaType", "Title", "ForeignId", "Isbn", "Year", "Description", "Language", "Series",
-                    "ImageUrl", "Path", "Monitored", "QualityProfileId", "Added", "Tags")
+                    "ImageUrl", "Path", "Monitored", "QualityProfileId", "Added", "Tags", "AlternateTitles")
                 VALUES (@authorId, @mediaType, @Title, @ForeignId, @isbn, @Year, @Description, @Language, @Series, @CoverUrl, @folder,
-                    @Monitored, @QualityProfileId, @now, @tags)
+                    @Monitored, @QualityProfileId, @now, @tags, @alternateTitles)
                 RETURNING "Id"
                 """,
                 new
@@ -321,6 +326,7 @@ public sealed partial class BookService(
                     request.QualityProfileId,
                     now = DateTime.UtcNow,
                     tags = Tags.Normalize(request.Tags),
+                    alternateTitles = string.Join('\n', meta.AlternateTitles),
                 },
                 transaction);
             transaction.Commit();
@@ -334,9 +340,23 @@ public sealed partial class BookService(
         await covers.SaveAsync(request.MediaType, id, meta.CoverUrl, cancellationToken);
         var label = $"{authorMeta.Name} - {meta.Title}";
         history.Add(HistoryEventType.Added, request.MediaType, label, id);
-        notifications.Notify(NotificationEvent.Added, $"Added {(request.MediaType == MediaType.Book ? "book" : "audiobook")}", label, Tags.Normalize(request.Tags));
+        notifications.Notify(NotificationEvent.Added, $"Added {(request.MediaType == MediaType.Book ? "book" : "audiobook")}", label, Get(id));
         logger.LogInformation("Added {MediaType} {Label}", request.MediaType, label);
         return (Get(id), null);
+    }
+
+    /// <summary>Books from before alternate titles existed get them the first time they are searched for.</summary>
+    internal async Task<Book> WithAlternateTitlesAsync(Book book, CancellationToken cancellationToken)
+    {
+        if (book.AlternateTitles is not null || (await metadata.GetAsync(book.ForeignId, cancellationToken)).Book is not { } meta)
+        {
+            return book;
+        }
+
+        var titles = string.Join('\n', meta.AlternateTitles);
+        using var connection = db.Open();
+        connection.Execute("UPDATE \"Books\" SET \"AlternateTitles\" = @titles WHERE \"Id\" = @Id", new { titles, book.Id });
+        return book with { AlternateTitles = titles };
     }
 
     public Book? Update(int id, UpdateBookRequest request)
@@ -423,7 +443,7 @@ public sealed partial class BookService(
         }
 
         covers.Delete(book.MediaType, id);
-        notifications.Notify(NotificationEvent.Deleted, deleteFiles ? "Deleted with files" : "Removed from library", $"{book.AuthorName} - {book.Title}", book.Tags);
+        notifications.Notify(NotificationEvent.Deleted, deleteFiles ? "Deleted with files" : "Removed from library", $"{book.AuthorName} - {book.Title}", book);
         return true;
     }
 
@@ -448,7 +468,7 @@ public sealed partial class BookService(
 
         connection.Execute("DELETE FROM \"BookFiles\" WHERE \"Id\" = @fileId", new { fileId });
         history.Add(HistoryEventType.FileDeleted, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: file.Path);
-        notifications.Notify(NotificationEvent.Deleted, "File deleted", $"{book.AuthorName} - {book.Title}\n{file.Path}", book.Tags);
+        notifications.Notify(NotificationEvent.Deleted, "File deleted", $"{book.AuthorName} - {book.Title}\n{file.Path}", book);
         return true;
     }
 

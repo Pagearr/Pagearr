@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Pagearr.Common;
+using Pagearr.Core.Books;
 using Pagearr.Core.Providers;
 
 namespace Pagearr.Core.Metadata;
@@ -101,7 +102,7 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
             }
         }
 
-        var editions = (await GetJsonAsync($"{baseUrl}/works/{Uri.EscapeDataString(id)}/editions.json?limit=50", cancellationToken))?["entries"]?.AsArray() ?? [];
+        var editions = (await GetJsonAsync($"{baseUrl}/works/{Uri.EscapeDataString(id)}/editions.json?limit=200", cancellationToken))?["entries"]?.AsArray() ?? [];
         var isbns = editions.SelectMany(e => Strings(e?["isbn_13"])).Concat(editions.SelectMany(e => Strings(e?["isbn_10"]))).Distinct().Take(10).ToList();
         // The language most editions are in, not whichever edition Open Library lists first (gave "spa" for Sapiens).
         var language = editions.Select(EditionLanguage)
@@ -132,7 +133,10 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
             cover is null or < 0 ? null : $"https://covers.openlibrary.org/b/id/{cover}-L.jpg",
             language,
             await SeriesAsync(baseUrl, id, cancellationToken),
-            Source);
+            Source)
+        {
+            AlternateTitles = ReleaseTitle.Alternates(title, editions.Where(e => language is not null && EditionLanguage(e) == language).Select(e => e?["title"]?.GetValue<string>()).OfType<string>()),
+        };
     }
 
     private static string? EditionLanguage(JsonNode? edition) =>
@@ -145,6 +149,11 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
     public async Task<IReadOnlyList<BookMetadata>?> WorksAsync(IProviderSettings settings, WorkSource source, string id, CancellationToken cancellationToken)
     {
         var s = (OpenLibrarySettings)settings;
+        if (source == WorkSource.List)
+        {
+            return ListPath(id) is { } path ? await ListAsync(Base(s), path, cancellationToken) : null;
+        }
+
         if (source == WorkSource.Author && !id.StartsWith(Prefix, StringComparison.Ordinal))
         {
             return null;
@@ -186,6 +195,53 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
             .Select(g => g.MaxBy(w => w.Editions).Work).OrderBy(w => w.Year ?? int.MaxValue).ThenBy(w => w.Title, StringComparer.OrdinalIgnoreCase)];
     }
 
+    /// <summary>The part of an Open Library address that names a public reading list, or null.</summary>
+    public static string? ListPath(string address) => ListRegex().Match(address) is { Success: true } m ? m.Groups["path"].Value : null;
+
+    private async Task<IReadOnlyList<BookMetadata>> ListAsync(string baseUrl, string path, CancellationToken cancellationToken)
+    {
+        const string notFound = "The list was not found. It must be public.";
+        var works = new List<BookMetadata>();
+        if (!path.Contains("/books/", StringComparison.Ordinal))
+        {
+            // The raw list, as /seeds.json fails for many lists. It holds works and single editions, next to authors and subjects.
+            var list = await GetJsonAsync($"{baseUrl}{path}.json?_raw=true", cancellationToken) ?? throw new HttpRequestException(notFound);
+            var keys = (list["seeds"]?.AsArray() ?? []).OfType<JsonObject>().Select(seed => (seed["key"] ?? seed["thing"]?["key"])?.GetValue<string>()).OfType<string>().ToList();
+            foreach (var chunk in keys.Select(key => SeedRegex().Match(key)).Where(m => m.Success).Select(m => m.Value).Distinct().Chunk(50))
+            {
+                var query = string.Join(" OR ", chunk.Select(key => key.StartsWith("/works/", StringComparison.Ordinal) ? $"key:\"{key}\"" : $"edition_key:{key["/books/".Length..]}"));
+                var json = await GetJsonAsync($"{baseUrl}/search.json?q={Uri.EscapeDataString(query)}&fields=key,title,author_key,author_name&limit=100", cancellationToken);
+                works.AddRange((json?["docs"]?.AsArray() ?? []).Select(doc => ListWork(doc, "author_key", "author_name")).OfType<BookMetadata>());
+            }
+
+            return [.. works.DistinctBy(w => w.ForeignId)];
+        }
+
+        // ponytail: reads at most 1000 books of a reading log, raise it when someone has a longer one.
+        const int pageSize = 100;
+        for (var page = 1; page <= 10; page++)
+        {
+            var json = await GetJsonAsync($"{baseUrl}{path}.json?limit={pageSize}&page={page}", cancellationToken) ?? throw new HttpRequestException(notFound);
+            var entries = json["reading_log_entries"]?.AsArray() ?? [];
+            works.AddRange(entries.Select(entry => ListWork(entry?["work"], "author_keys", "author_names")).OfType<BookMetadata>());
+            if (entries.Count < pageSize)
+            {
+                break;
+            }
+        }
+
+        return works;
+    }
+
+    private static BookMetadata? ListWork(JsonNode? work, string authorKeys, string authorNames) =>
+        work?["key"]?.GetValue<string>() is { } key && work["title"]?.GetValue<string>() is { } title
+            ? new BookMetadata(
+                Prefix + key.Replace("/works/", ""),
+                title,
+                [.. Strings(work[authorKeys]).Zip(Strings(work[authorNames]), (k, n) => new AuthorMetadata(Prefix + k.Replace("/authors/", ""), n))],
+                null, [], null, null, null, null, Source)
+            : null;
+
     private async Task<string?> SeriesAsync(string baseUrl, string id, CancellationToken cancellationToken)
     {
         try
@@ -207,6 +263,12 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
 
     [GeneratedRegex(@"^(\d{9}[\dXx]|\d{13})$")]
     private static partial Regex IsbnRegex();
+
+    [GeneratedRegex(@"^https?://(www\.)?openlibrary\.org(?<path>/people/[\w-]+/(books/(want-to-read|currently-reading|already-read)|lists/OL\d+L))(/|\?|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex ListRegex();
+
+    [GeneratedRegex(@"^/(works/OL\d+W|books/OL\d+M)$")]
+    private static partial Regex SeedRegex();
 
     [GeneratedRegex(@"\d{4}")]
     private static partial Regex YearRegex();

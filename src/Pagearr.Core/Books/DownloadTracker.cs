@@ -434,7 +434,7 @@ public sealed class DownloadTracker(
     private void Block(DownloadRecord download, Book book, string message)
     {
         SetStatus(download.Id, DownloadStatus.ImportBlocked, message);
-        notifications.Notify(NotificationEvent.ManualInteraction, "Manual interaction required", $"{download.Title}\n{message}", book.Tags);
+        notifications.Notify(NotificationEvent.ManualInteraction, "Manual interaction required", $"{download.Title}\n{message}", book);
     }
 
     /// <summary>After an import: tell the client (post-import category) and remove it when it may be removed, like Sonarr.</summary>
@@ -491,7 +491,7 @@ public sealed class DownloadTracker(
         if (book is not null)
         {
             history.Add(HistoryEventType.DownloadFailed, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: $"{download.Title}: {reason}");
-            notifications.Notify(NotificationEvent.DownloadFailed, "Download failed", $"{download.Title}\n{reason}", book.Tags);
+            notifications.Notify(NotificationEvent.DownloadFailed, "Download failed", $"{download.Title}\n{reason}", book);
         }
 
         if (clientDefinition.RemoveFailedDownloads)

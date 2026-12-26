@@ -16,7 +16,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 **Library**
 
 - Books, audiobooks and podcasts as sections of one app, with one database, API and container
-- Follow an author or a series, and new books are added on their own
+- Follow an author, a series or an Open Library reading list, and new books are added on their own
 - Poster, overview and table views, sorting, filters, and editing many books at once
 - Import of an existing library, disk rescans, naming formats with rename preview, and a recycle bin
 - Podcasts: RSS feeds, automatic episode downloads and retention
@@ -36,7 +36,8 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
   Audiobookshelf can be told to scan its library after an import
 - Sign-in with forms, Basic, OIDC single sign-on (Authentik, Keycloak, Authelia …) or a reverse proxy
 - Health checks, scheduled tasks, logs, and database backups before every upgrade that changes the database
-- REST API with API key and OpenAPI document
+- REST API with API key and OpenAPI document, an Arr-compatible API so indexer managers and dashboards work as
+  they are, webhooks and a calendar feed ([docs](docs/api.md))
 - SQLite by default, PostgreSQL if you want it
 
 | | |
@@ -47,7 +48,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 
 - Book data comes from [Open Library](https://openlibrary.org). It is free and open, but some books
   have a different title, cover or language than you expect.
-- Not there yet: import lists, books in the calendar, naming formats for podcasts, more metadata sources.
+- Not there yet: import lists from other sites, books in the calendar, naming formats for podcasts, more metadata sources.
 
 ## Installation
 
@@ -101,8 +102,10 @@ Settings are read from environment variables:
 | `PAGEARR_POSTGRES_PORT` / `_USER` / `_PASSWORD` / `_DATABASE` | `5432` / `pagearr` / empty / `pagearr` | PostgreSQL connection |
 
 On first start Pagearr asks you to create the login account. The API key for other apps and
-scripts is under **Settings → General** and is sent in the `X-Api-Key` header. The OpenAPI
-document is served at `/api/v1/openapi.json` (sign-in or API key required).
+scripts is under **Settings → General** and is sent in the `X-Api-Key` header.
+
+- [API for other programs](docs/api.md): connect your own tool, with examples
+- [How Pagearr is built](docs/architecture.md): a map of the code, and how to add an indexer, client or notification
 
 ## Help wanted
 
@@ -110,7 +113,8 @@ Pagearr is a small project and would like help from other developers. Good place
 
 - Try it with your own indexers, download clients and library, and [report what breaks](https://github.com/Pagearr/Pagearr/issues)
 - More metadata sources (Hardcover, Google Books, Audnexus)
-- Import lists, books in the calendar and naming formats for podcasts
+- More import lists, books in the calendar and naming formats for podcasts
+- Support for Pagearr in other programs, with the [API guide](docs/api.md)
 - Review of existing code, especially download client handling and import
 
 C#, TypeScript, testing, design and documentation all help. Read [CONTRIBUTING.md](CONTRIBUTING.md) first,

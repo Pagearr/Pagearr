@@ -111,7 +111,7 @@ public sealed class BookFileService(
             }
 
             BookService.DeleteEmptyFolders(book.Path, includeRoot: false);
-            notifications.Notify(Providers.NotificationEvent.Rename, "Files renamed", $"{book.AuthorName} - {book.Title}", book.Tags);
+            notifications.Notify(Providers.NotificationEvent.Rename, "Files renamed", $"{book.AuthorName} - {book.Title}", book);
             foreach (var change in changes)
             {
                 history.Add(HistoryEventType.FileRenamed, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: $"{change.ExistingPath} → {change.NewPath}");

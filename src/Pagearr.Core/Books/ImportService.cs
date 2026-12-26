@@ -89,7 +89,7 @@ public sealed class ImportService(BookService books, HistoryService history, Not
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 history.Add(HistoryEventType.ImportFailed, book.MediaType, label, book.Id, message: $"{sourceTitle}: {e.Message}");
-                notifications.Notify(NotificationEvent.ImportFailed, "Import failed", $"{label}\n{e.Message}");
+                notifications.Notify(NotificationEvent.ImportFailed, "Import failed", $"{label}\n{e.Message}", book.Tags);
                 logger.LogWarning("Import of {Title} failed: {Error}", sourceTitle, e.Message);
                 return $"Import failed: {e.Message}";
             }
@@ -98,7 +98,7 @@ public sealed class ImportService(BookService books, HistoryService history, Not
         }
 
         history.Add(manual ? HistoryEventType.ManuallyImported : HistoryEventType.Imported, book.MediaType, label, book.Id, message: $"{sourceTitle} → {book.Path}");
-        notifications.Notify(NotificationEvent.Import, "Imported", $"{label} ({format.ToUpperInvariant()})");
+        notifications.Notify(NotificationEvent.Import, "Imported", $"{label} ({format.ToUpperInvariant()})", book.Tags);
         logger.LogInformation("Imported {Count} file(s) for {Book} from {Source}", imported.Count, label, sourceTitle);
         return null;
     }

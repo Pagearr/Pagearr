@@ -25,9 +25,11 @@ public sealed record ReleaseProfile
 
     /// <summary>0 = all indexers.</summary>
     public int IndexerId { get; init; }
+
+    public string Tags { get; init; } = string.Empty;
 }
 
-public sealed record ReleaseProfileInput(string? Name, bool Enabled, string? Required, string? Ignored, MediaType? MediaType, int IndexerId);
+public sealed record ReleaseProfileInput(string? Name, bool Enabled, string? Required, string? Ignored, MediaType? MediaType, int IndexerId, string? Tags = null);
 
 public sealed partial class ReleaseProfileService(DbConnectionFactory db)
 {
@@ -78,15 +80,16 @@ public sealed partial class ReleaseProfileService(DbConnectionFactory db)
             ignored,
             mediaType = (int?)input.MediaType,
             indexerId = Math.Max(0, input.IndexerId),
+            tags = Tags.Normalize(input.Tags),
         };
         using var connection = db.Open();
         id = id is null
             ? connection.ExecuteScalar<int>(
-                "INSERT INTO \"ReleaseProfiles\" (\"Name\", \"Enabled\", \"Required\", \"Ignored\", \"MediaType\", \"IndexerId\") " +
-                "VALUES (@name, @Enabled, @required, @ignored, @mediaType, @indexerId) RETURNING \"Id\"", args)
+                "INSERT INTO \"ReleaseProfiles\" (\"Name\", \"Enabled\", \"Required\", \"Ignored\", \"MediaType\", \"IndexerId\", \"Tags\") " +
+                "VALUES (@name, @Enabled, @required, @ignored, @mediaType, @indexerId, @tags) RETURNING \"Id\"", args)
             : connection.Execute(
                 "UPDATE \"ReleaseProfiles\" SET \"Name\" = @name, \"Enabled\" = @Enabled, \"Required\" = @required, \"Ignored\" = @ignored, " +
-                "\"MediaType\" = @mediaType, \"IndexerId\" = @indexerId WHERE \"Id\" = @id", args) == 1 ? id : null;
+                "\"MediaType\" = @mediaType, \"IndexerId\" = @indexerId, \"Tags\" = @tags WHERE \"Id\" = @id", args) == 1 ? id : null;
         return (All().FirstOrDefault(p => p.Id == id), null);
     }
 
@@ -117,7 +120,7 @@ public sealed partial class ReleaseProfileService(DbConnectionFactory db)
 
     private static bool Contains(string title, string term) =>
         IsRegex(term)
-            ? Regex.IsMatch(title, term[1..^1], RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100))
+            ? CustomFormatService.RegexMatches(title, term[1..^1])
             : title.Contains(term, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRegex(string term) => term.Length > 2 && term[0] == '/' && term[^1] == '/';

@@ -7,6 +7,7 @@ import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, SelectInput, TextInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
 import { Page } from '../../components/Page'
+import { TagInput } from '../../components/TagInput'
 import { RemotePathMappings } from '../activity/BookActivity'
 import { buildInput, initialValues } from './providerHelpers'
 import { DownloadClientOptionsSection, IndexerOptionsSection } from './OptionsSections'
@@ -246,6 +247,7 @@ function EditModal({
   const [clientId, setClientId] = useState(provider.downloadClientId ?? 0)
   const [removeCompleted, setRemoveCompleted] = useState(provider.removeCompletedDownloads ?? true)
   const [removeFailed, setRemoveFailed] = useState(provider.removeFailedDownloads ?? true)
+  const [tags, setTags] = useState(provider.tags ?? '')
   const clients = useQuery({
     queryKey: ['provider', 'downloadclient'],
     queryFn: () => api<ProviderResource[]>('/downloadclient'),
@@ -263,6 +265,7 @@ function EditModal({
           enableAutomaticSearch: autoSearch,
           enableInteractiveSearch: interactive,
           downloadClientId: clientId,
+          tags,
         })
       : buildInput(
           provider,
@@ -271,8 +274,12 @@ function EditModal({
           priority,
           values,
           kind === 'downloadclient'
-            ? { removeCompletedDownloads: removeCompleted, removeFailedDownloads: removeFailed }
-            : {},
+            ? {
+                removeCompletedDownloads: removeCompleted,
+                removeFailedDownloads: removeFailed,
+                tags,
+              }
+            : { tags },
         )
   const save = useMutation({
     mutationFn: () => (isNew ? post(`/${kind}`, input()) : put(`/${kind}/${provider.id}`, input())),
@@ -493,6 +500,13 @@ function EditModal({
             'Remove failed downloads from download client history',
           )}
         </>
+      )}
+      {kind !== 'metadata' && (
+        <TagInput
+          value={tags}
+          onChange={setTags}
+          help="Only used for books with a matching tag. Leave blank to use it for all books."
+        />
       )}
       {hasAdvanced && (
         <CheckInput

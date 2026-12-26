@@ -10,7 +10,7 @@ using Pagearr.Core.Providers;
 namespace Pagearr.Core.Books;
 
 /// <summary>A release with the decision about it, as in Sonarr's DownloadDecision: rejected releases say why.</summary>
-public sealed record ReleaseDecision(ReleaseInfo Release, string? Format, IReadOnlyList<string> Rejections)
+public sealed record ReleaseDecision(ReleaseInfo Release, string? Format, IReadOnlyList<string> Rejections, int Score, IReadOnlyList<string> CustomFormats)
 {
     public bool Approved => Rejections.Count == 0;
 }
@@ -27,6 +27,8 @@ public sealed partial class ReleaseService(
     IHttpClientFactory http,
     ConfigRepository config,
     ReleaseProfileService releaseProfiles,
+    CustomFormatService customFormats,
+    DelayProfileService delays,
     ILogger<ReleaseService> logger)
 {
     private readonly SemaphoreSlim _automaticGrab = new(1);
@@ -60,6 +62,7 @@ public sealed partial class ReleaseService(
     {
         var profile = books.Profile(book.QualityProfileId) ?? throw new InvalidOperationException("The book has no profile.");
         var indexers = providers.Available<IIndexer, IProviderSettings>(ProviderKind.Indexer)
+            .Where(x => Tags.Apply(x.Definition.Tags, book.Tags))
             .Where(x => interactive ? x.Definition.EnableInteractiveSearch : x.Definition.EnableAutomaticSearch)
             .ToList();
         var errors = new List<string>();
@@ -121,11 +124,15 @@ public sealed partial class ReleaseService(
     public IReadOnlyList<ReleaseDecision> Decide(Book book, QualityProfile profile, IReadOnlyList<ReleaseInfo> releases)
     {
         var blocked = Blocklist(book.Id);
-        var protocols = providers.Available<IDownloadClient, IProviderSettings>(ProviderKind.DownloadClient).Select(c => c.Provider.Protocol).ToHashSet();
+        var protocols = providers.Available<IDownloadClient, IProviderSettings>(ProviderKind.DownloadClient)
+            .Where(c => Tags.Apply(c.Definition.Tags, book.Tags)).Select(c => c.Provider.Protocol).ToHashSet();
         var currentRank = book.Format is { } f ? profile.Rank(f) : int.MaxValue;
         var cutoffRank = profile.Rank(profile.Cutoff);
         var options = config.IndexerOptions();
-        var filters = releaseProfiles.All();
+        var filters = releaseProfiles.All().Where(p => Tags.Apply(p.Tags, book.Tags)).ToList();
+        var formats = customFormats.All();
+        var delay = delays.For(book);
+        var currentScore = book.FileCount > 0 ? CurrentScore(book, profile, formats) : 0;
 
         return [.. releases.Select(release =>
         {
@@ -159,6 +166,18 @@ public sealed partial class ReleaseService(
             }
 
             rejections.AddRange(ReleaseProfileService.Check(filters, release, book.MediaType));
+
+            var matched = formats.Where(f => CustomFormatService.Matches(f, release, language)).ToList();
+            var score = matched.Sum(f => profile.Score(f.Id));
+            if (score < profile.MinFormatScore)
+            {
+                rejections.Add($"Custom format score {score} is below the profile's minimum of {profile.MinFormatScore}.");
+            }
+
+            if (delay?.Allows(release.Protocol) == false)
+            {
+                rejections.Add($"The delay profile does not allow {release.Protocol.ToString().ToLowerInvariant()}.");
+            }
 
             var sizeMb = release.Size / 1024d / 1024d;
             if (release.Size > 0 && profile.MaxSizeMb is { } max && sizeMb > max)
@@ -211,20 +230,22 @@ public sealed partial class ReleaseService(
                 {
                     rejections.Add("Already on disk and upgrades are off.");
                 }
-                else if (currentRank <= cutoffRank)
+                else if (currentRank <= cutoffRank && currentScore >= profile.CutoffFormatScore)
                 {
                     rejections.Add($"Already on disk as {book.Format?.ToUpperInvariant()}, which meets the cutoff.");
                 }
-                else if (rank >= currentRank)
+                else if (rank > currentRank || (rank == currentRank && score <= currentScore))
                 {
                     rejections.Add($"Not better than the {book.Format?.ToUpperInvariant()} on disk.");
                 }
             }
 
-            return new ReleaseDecision(release, format, rejections);
+            return new ReleaseDecision(release, format, rejections, score, [.. matched.Select(f => f.Name)]);
         })
         .OrderBy(d => d.Approved ? 0 : 1)
         .ThenBy(d => d.Format is null ? profile.FormatList.Count : profile.Rank(d.Format))
+        .ThenByDescending(d => d.Score)
+        .ThenBy(d => delay is null || d.Release.Protocol == delay.PreferredProtocol ? 0 : 1)
         .ThenByDescending(d => d.Release.Seeders ?? 0)
         .ThenByDescending(d => d.Release.PublishDate)];
     }
@@ -252,7 +273,8 @@ public sealed partial class ReleaseService(
     public async Task<string?> GrabAsync(Book book, ReleaseDecision decision, CancellationToken cancellationToken)
     {
         var release = decision.Release;
-        var clients = providers.Available<IDownloadClient, IProviderSettings>(ProviderKind.DownloadClient).Where(c => c.Provider.Protocol == release.Protocol).ToList();
+        var clients = providers.Available<IDownloadClient, IProviderSettings>(ProviderKind.DownloadClient)
+            .Where(c => c.Provider.Protocol == release.Protocol && Tags.Apply(c.Definition.Tags, book.Tags)).ToList();
         var pinned = providers.Get(ProviderKind.Indexer, release.IndexerId)?.DownloadClientId ?? 0;
         var client = pinned > 0 ? clients.FirstOrDefault(c => c.Definition.Id == pinned) : clients.FirstOrDefault();
         if (pinned > 0 && client.Definition is null)
@@ -297,8 +319,9 @@ public sealed partial class ReleaseService(
                     });
             }
 
+            delays.ClearPending(book.Id);
             history.Add(HistoryEventType.DownloadStarted, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: $"{release.Title} ({release.Indexer} → {client.Definition.Name})");
-            notifications.Notify(NotificationEvent.Grab, "Release grabbed", $"{release.Title}\n{book.AuthorName} - {book.Title}");
+            notifications.Notify(NotificationEvent.Grab, "Release grabbed", $"{release.Title}\n{book.AuthorName} - {book.Title}", book.Tags);
             logger.LogInformation("Grabbed {Release} for {Book} with {Client}", release.Title, book.Title, client.Definition.Name);
             return null;
         }
@@ -325,7 +348,11 @@ public sealed partial class ReleaseService(
             var (decisions, _) = await SearchAsync(book, cancellationToken, interactive: false);
             if (decisions.FirstOrDefault(d => d.Approved) is { } best)
             {
-                await GrabAutomaticallyAsync(book, best, includeBlocked: bookId is null, cancellationToken);
+                // An explicit search for one book does not wait, as in Sonarr.
+                if (bookId is not null || !IsDelayed(book, best))
+                {
+                    await GrabAutomaticallyAsync(book, best, includeBlocked: bookId is null, cancellationToken);
+                }
             }
         }
     }
@@ -339,7 +366,8 @@ public sealed partial class ReleaseService(
         var active = ActiveDownloadBookIds(includeBlocked: true);
         var wanted = books.All().Where(b => b.Monitored && !active.Contains(b.Id)).Where(NeedsRelease).ToLookup(b => b.MediaType);
         var indexers = providers.Available<IIndexer, IProviderSettings>(ProviderKind.Indexer).Where(x => x.Definition.EnableRss).ToList();
-        if (indexers.Count == 0)
+        var pending = delays.Pending();
+        if (indexers.Count == 0 && pending.Count == 0)
         {
             return;
         }
@@ -356,7 +384,11 @@ public sealed partial class ReleaseService(
             var grabbed = 0;
             foreach (var book in group)
             {
-                var matching = releases.Where(r => ReleaseTitle.Matches(r.Title, book.Title, book.AuthorName)).ToList();
+                // Pending first: it keeps the date the delay counts from when the feed has none.
+                var matching = pending.Where(p => p.BookId == book.Id).Select(p => p.Release)
+                    .Concat(releases.Where(r => ReleaseTitle.Matches(r.Title, book.Title, book.AuthorName)
+                        && Tags.Apply(indexers.FirstOrDefault(i => i.Definition.Id == r.IndexerId).Definition?.Tags, book.Tags)))
+                    .DistinctBy(r => (r.IndexerId, r.Guid)).ToList();
                 if (matching.Count == 0 || books.Profile(book.QualityProfileId) is not { } profile)
                 {
                     continue;
@@ -365,6 +397,7 @@ public sealed partial class ReleaseService(
                 // The feed repeats itself: what was grabbed once and then removed must not come back every quarter of an hour.
                 var earlier = GrabbedTitles(book.Id);
                 if (Decide(book, profile, matching).FirstOrDefault(d => d.Approved && !earlier.Contains(d.Release.Title)) is { } best
+                    && !IsDelayed(book, best)
                     && await GrabAutomaticallyAsync(book, best, includeBlocked: true, cancellationToken))
                 {
                     grabbed++;
@@ -376,7 +409,46 @@ public sealed partial class ReleaseService(
     }
 
     private bool NeedsRelease(Book book) =>
-        book.FileCount == 0 || (books.Profile(book.QualityProfileId) is { UpgradeAllowed: true } p && p.Rank(book.Format) > p.Rank(p.Cutoff));
+        book.FileCount == 0 || (books.Profile(book.QualityProfileId) is { UpgradeAllowed: true } p
+            && (p.Rank(book.Format) > p.Rank(p.Cutoff) || CurrentScore(book, p, customFormats.All()) < p.CutoffFormatScore));
+
+    /// <summary>Score of what is on disk, from the release it was imported from; files added by hand score 0.</summary>
+    private int CurrentScore(Book book, QualityProfile profile, IReadOnlyList<CustomFormat> formats)
+    {
+        if (formats.Count == 0 || profile.FormatScores.Length == 0)
+        {
+            return 0;
+        }
+
+        using var connection = db.Open();
+        var row = connection.QueryFirstOrDefault<(string? Title, string? Indexer, int Protocol, long Size)>(
+            "SELECT \"Title\", \"Indexer\", \"Protocol\", \"Size\" FROM \"Downloads\" WHERE \"BookId\" = @Id AND \"Status\" = @status ORDER BY \"Id\" DESC",
+            new { book.Id, status = (int)DownloadStatus.Imported });
+        if (row.Title is null)
+        {
+            return 0;
+        }
+
+        var release = new ReleaseInfo { Guid = string.Empty, DownloadUrl = string.Empty, Title = row.Title, Indexer = row.Indexer ?? string.Empty, Protocol = (DownloadProtocol)row.Protocol, Size = row.Size };
+        var language = ReleaseLanguage.Detect(row.Title, book.Title, book.AuthorName);
+        return formats.Where(f => CustomFormatService.Matches(f, release, language)).Sum(f => profile.Score(f.Id));
+    }
+
+    /// <summary>Puts the release on the waiting list when its delay is not over; RSS sync looks at it again.</summary>
+    private bool IsDelayed(Book book, ReleaseDecision decision)
+    {
+        var release = decision.Release;
+        if (delays.For(book) is not { } profile || profile.Delay(release.Protocol) is not { Ticks: > 0 } delay
+            || (profile.BypassIfHighestQuality && books.Profile(book.QualityProfileId)?.Rank(decision.Format) == 0)
+            || DateTime.UtcNow - (release.PublishDate ?? DateTime.UtcNow).ToUniversalTime() >= delay)
+        {
+            return false;
+        }
+
+        delays.AddPending(book.Id, release);
+        logger.LogInformation("Waiting to grab {Release} for {Book}: the delay profile says {Minutes} minutes", release.Title, book.Title, delay.TotalMinutes);
+        return true;
+    }
 
     /// <summary>RSS sync and searches can run at the same time; only the first may grab a release for a book.</summary>
     private async Task<bool> GrabAutomaticallyAsync(Book book, ReleaseDecision decision, bool includeBlocked, CancellationToken cancellationToken)

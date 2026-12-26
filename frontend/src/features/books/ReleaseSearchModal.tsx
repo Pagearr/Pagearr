@@ -58,7 +58,9 @@ export function ReleaseSearchModal({ book, onClose }: { book: Book; onClose: () 
       ))}
       {releases.data?.decisions.length === 0 && <Alert kind="info">No releases found.</Alert>}
       {!!releases.data?.decisions.length && (
-        <Table columns={['Protocol', 'Age', 'Title', 'Indexer', 'Size', 'Peers', 'Format', '']}>
+        <Table
+          columns={['Protocol', 'Age', 'Title', 'Indexer', 'Size', 'Peers', 'Format', 'Score', '']}
+        >
           {releases.data.decisions.map((d) => {
             const r = d.release
             const expanded = open === r.guid
@@ -84,6 +86,11 @@ export function ReleaseSearchModal({ book, onClose }: { book: Book; onClose: () 
                     {r.protocol === 'torrent' ? `${r.seeders ?? 0}/${r.peers ?? 0}` : '-'}
                   </Cell>
                   <Cell>{d.format ? <Label>{d.format.toUpperCase()}</Label> : '-'}</Cell>
+                  <Cell>
+                    <span title={d.customFormats.join(', ') || undefined}>
+                      {d.score > 0 ? `+${d.score}` : d.score}
+                    </span>
+                  </Cell>
                   <Cell className={styles.actions}>
                     {!d.approved && (
                       <IconButton
@@ -100,7 +107,7 @@ export function ReleaseSearchModal({ book, onClose }: { book: Book; onClose: () 
                 </tr>
                 {expanded && (
                   <tr>
-                    <Cell colSpan={8}>
+                    <Cell colSpan={9}>
                       <ul className={styles.rejections}>
                         {d.rejections.map((x) => (
                           <li key={x}>{x}</li>

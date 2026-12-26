@@ -61,6 +61,8 @@ public sealed record Book
 
     public long SizeOnDisk { get; init; }
 
+    public string Tags { get; init; } = string.Empty;
+
     /// <summary>Best format on disk (lower-case extension), null when missing.</summary>
     public string? Format { get; init; }
 }
@@ -102,6 +104,33 @@ public sealed record QualityProfile
 
     public int? MaxSizeMb { get; init; }
 
+    /// <summary>Custom format scores as "id:score,id:score".</summary>
+    public string FormatScores { get; init; } = string.Empty;
+
+    /// <summary>Releases that score lower are rejected.</summary>
+    public int MinFormatScore { get; init; }
+
+    /// <summary>Upgrades continue until this score is reached.</summary>
+    public int CutoffFormatScore { get; init; }
+
+    public int Score(int customFormatId) => ParseScores(FormatScores).GetValueOrDefault(customFormatId);
+
+    internal static Dictionary<int, int> ParseScores(string? scores)
+    {
+        var result = new Dictionary<int, int>();
+        foreach (var part in (scores ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (part.Split(':') is [var id, var score]
+                && int.TryParse(id, System.Globalization.CultureInfo.InvariantCulture, out var i)
+                && int.TryParse(score, System.Globalization.CultureInfo.InvariantCulture, out var s) && s != 0)
+            {
+                result[i] = Math.Clamp(s, -1_000_000, 1_000_000);
+            }
+        }
+
+        return result;
+    }
+
     public IReadOnlyList<string> FormatList => [.. Formats.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(f => f.ToLowerInvariant())];
 
     /// <summary>0 is best; int.MaxValue when not allowed.</summary>
@@ -109,14 +138,16 @@ public sealed record QualityProfile
 }
 
 /// <param name="ExistingPath">Library import: use this folder (inside the root folder) as is and register its files.</param>
-public sealed record AddBookRequest(string? ForeignId, MediaType MediaType, int RootFolderId, int QualityProfileId, bool Monitored, bool SearchNow, string? ExistingPath = null);
+public sealed record AddBookRequest(string? ForeignId, MediaType MediaType, int RootFolderId, int QualityProfileId, bool Monitored, bool SearchNow, string? ExistingPath = null, string? Tags = null);
 
 /// <summary>A folder in a root folder that no book points to (Sonarr: unmapped folder).</summary>
 public sealed record UnmappedFolder(string Path, string RelativePath, string Author, string Title, int FileCount, long Size);
 
-public sealed record UpdateBookRequest(bool Monitored, int QualityProfileId);
+/// <param name="Tags">Null keeps the current tags.</param>
+public sealed record UpdateBookRequest(bool Monitored, int QualityProfileId, string? Tags = null);
 
-public sealed record QualityProfileInput(string? Name, MediaType MediaType, string? Formats, string? Cutoff, bool UpgradeAllowed, int? MinSizeMb, int? MaxSizeMb, string? Language = null);
+public sealed record QualityProfileInput(string? Name, MediaType MediaType, string? Formats, string? Cutoff, bool UpgradeAllowed, int? MinSizeMb, int? MaxSizeMb, string? Language = null,
+    string? FormatScores = null, int MinFormatScore = 0, int CutoffFormatScore = 0);
 
 /// <summary>Books and audiobooks: one row per work and media type, so the same work can be both.</summary>
 public sealed partial class BookService(
@@ -256,9 +287,9 @@ public sealed partial class BookService(
             id = connection.ExecuteScalar<int>(
                 """
                 INSERT INTO "Books" ("AuthorId", "MediaType", "Title", "ForeignId", "Isbn", "Year", "Description", "Language", "Series",
-                    "ImageUrl", "Path", "Monitored", "QualityProfileId", "Added")
+                    "ImageUrl", "Path", "Monitored", "QualityProfileId", "Added", "Tags")
                 VALUES (@authorId, @mediaType, @Title, @ForeignId, @isbn, @Year, @Description, @Language, @Series, @CoverUrl, @folder,
-                    @Monitored, @QualityProfileId, @now)
+                    @Monitored, @QualityProfileId, @now, @tags)
                 RETURNING "Id"
                 """,
                 new
@@ -277,6 +308,7 @@ public sealed partial class BookService(
                     request.Monitored,
                     request.QualityProfileId,
                     now = DateTime.UtcNow,
+                    tags = Tags.Normalize(request.Tags),
                 },
                 transaction);
             transaction.Commit();
@@ -290,7 +322,7 @@ public sealed partial class BookService(
         await covers.SaveAsync(request.MediaType, id, meta.CoverUrl, cancellationToken);
         var label = $"{authorMeta.Name} - {meta.Title}";
         history.Add(HistoryEventType.Added, request.MediaType, label, id);
-        notifications.Notify(NotificationEvent.Added, $"Added {(request.MediaType == MediaType.Book ? "book" : "audiobook")}", label);
+        notifications.Notify(NotificationEvent.Added, $"Added {(request.MediaType == MediaType.Book ? "book" : "audiobook")}", label, Tags.Normalize(request.Tags));
         logger.LogInformation("Added {MediaType} {Label}", request.MediaType, label);
         return (Get(id), null);
     }
@@ -305,8 +337,8 @@ public sealed partial class BookService(
         }
 
         using var connection = db.Open();
-        connection.Execute("UPDATE \"Books\" SET \"Monitored\" = @Monitored, \"QualityProfileId\" = @QualityProfileId WHERE \"Id\" = @id",
-            new { id, request.Monitored, request.QualityProfileId });
+        connection.Execute("UPDATE \"Books\" SET \"Monitored\" = @Monitored, \"QualityProfileId\" = @QualityProfileId, \"Tags\" = @tags WHERE \"Id\" = @id",
+            new { id, request.Monitored, request.QualityProfileId, tags = request.Tags is null ? book.Tags : Tags.Normalize(request.Tags) });
         return Get(id);
     }
 
@@ -528,16 +560,20 @@ public sealed partial class BookService(
             input.UpgradeAllowed,
             input.MinSizeMb,
             input.MaxSizeMb,
+            scores = string.Join(',', QualityProfile.ParseScores(input.FormatScores).Select(s => $"{s.Key}:{s.Value}")),
+            input.MinFormatScore,
+            input.CutoffFormatScore,
         };
         try
         {
             id = id is null
                 ? connection.ExecuteScalar<int>(
-                    "INSERT INTO \"QualityProfiles\" (\"Name\", \"MediaType\", \"Formats\", \"Cutoff\", \"UpgradeAllowed\", \"MinSizeMb\", \"MaxSizeMb\", \"Language\") " +
-                    "VALUES (@name, @mediaType, @formats, @cutoff, @UpgradeAllowed, @MinSizeMb, @MaxSizeMb, @language) RETURNING \"Id\"", args)
+                    "INSERT INTO \"QualityProfiles\" (\"Name\", \"MediaType\", \"Formats\", \"Cutoff\", \"UpgradeAllowed\", \"MinSizeMb\", \"MaxSizeMb\", \"Language\", \"FormatScores\", \"MinFormatScore\", \"CutoffFormatScore\") " +
+                    "VALUES (@name, @mediaType, @formats, @cutoff, @UpgradeAllowed, @MinSizeMb, @MaxSizeMb, @language, @scores, @MinFormatScore, @CutoffFormatScore) RETURNING \"Id\"", args)
                 : connection.Execute(
                     "UPDATE \"QualityProfiles\" SET \"Name\" = @name, \"Formats\" = @formats, \"Cutoff\" = @cutoff, \"UpgradeAllowed\" = @UpgradeAllowed, " +
-                    "\"MinSizeMb\" = @MinSizeMb, \"MaxSizeMb\" = @MaxSizeMb, \"Language\" = @language WHERE \"Id\" = @id", args) == 1 ? id : null;
+                    "\"MinSizeMb\" = @MinSizeMb, \"MaxSizeMb\" = @MaxSizeMb, \"Language\" = @language, " +
+                    "\"FormatScores\" = @scores, \"MinFormatScore\" = @MinFormatScore, \"CutoffFormatScore\" = @CutoffFormatScore WHERE \"Id\" = @id", args) == 1 ? id : null;
         }
         catch (System.Data.Common.DbException)
         {

@@ -31,6 +31,7 @@ internal static class ProviderEndpoints
         int DownloadClientId,
         bool RemoveCompletedDownloads,
         bool RemoveFailedDownloads,
+        string Tags,
         IReadOnlyList<PresetResource> Presets);
 
     public sealed record PresetResource(string Name, IReadOnlyList<FieldSchema> Fields);
@@ -75,7 +76,7 @@ internal static class ProviderEndpoints
 
         api.MapGet(route + "/schema", (ProviderService providers) => providers.Implementations(kind).Select(p =>
             new ProviderResource(0, p.DisplayName, p.Implementation, p.DisplayName, p.InfoLink, true, 25, null, null,
-                ProviderFields.Schema(providers.DefaultSettings(p), maskSecrets: false), p.ProtocolName, true, true, true, 0, true, true,
+                ProviderFields.Schema(providers.DefaultSettings(p), maskSecrets: false), p.ProtocolName, true, true, true, 0, true, true, string.Empty,
                 [.. p.Presets.Select(preset => new PresetResource(preset.Name, ProviderFields.Schema(providers.DefaultSettings(p), maskSecrets: false)
                     .Select(field => preset.Fields.TryGetValue(field.Name, out var value) ? field with { Value = value } : field).ToList()))])));
 
@@ -106,7 +107,7 @@ internal static class ProviderEndpoints
     private static ProviderResource Resource(ProviderDefinition d) =>
         new(d.Id, d.Name, d.Implementation, d.Provider.DisplayName, d.Provider.InfoLink, d.Enabled, d.Priority, d.LastError,
             d.DisabledUntil > DateTime.UtcNow ? d.DisabledUntil : null, ProviderFields.Schema(d.Settings, maskSecrets: true), d.Provider.ProtocolName,
-            d.EnableRss, d.EnableAutomaticSearch, d.EnableInteractiveSearch, d.DownloadClientId, d.RemoveCompletedDownloads, d.RemoveFailedDownloads, []);
+            d.EnableRss, d.EnableAutomaticSearch, d.EnableInteractiveSearch, d.DownloadClientId, d.RemoveCompletedDownloads, d.RemoveFailedDownloads, d.Tags, []);
 
     private static IResult Validated(Func<IResult> action)
     {
@@ -136,6 +137,11 @@ internal static class ProviderEndpoints
 /// <summary>Books and audiobooks (same endpoints, filtered by mediaType) and quality profiles.</summary>
 internal static class BookEndpoints
 {
+    /// <summary>No errors and no item: the id does not exist.</summary>
+    private static IResult Saved<T>((T? Item, Dictionary<string, string[]>? Errors) result)
+        where T : class =>
+        result.Item is not null ? Results.Ok(result.Item) : result.Errors is not null ? Results.ValidationProblem(result.Errors) : Results.NotFound();
+
     public static void MapBookEndpoints(this RouteGroupBuilder api)
     {
         api.MapGet("/book", (string? mediaType, BookService books) => books.All(ParseMediaType(mediaType)));
@@ -260,6 +266,34 @@ internal static class BookEndpoints
         api.MapGet("/qualityprofile", (BookService books) => books.Profiles());
 
         api.MapGet("/language", () => ReleaseLanguage.Names.Select(l => new { Code = l.Key, l.Value }));
+
+        api.MapGet("/customformat", (CustomFormatService formats) => formats.All());
+        api.MapPost("/customformat", (CustomFormatInput input, CustomFormatService formats) => Saved(formats.Save(null, input)));
+        api.MapPut("/customformat/{id:int}", (int id, CustomFormatInput input, CustomFormatService formats) => Saved(formats.Save(id, input)));
+        api.MapDelete("/customformat/{id:int}", (int id, CustomFormatService formats) => formats.Delete(id) ? Results.NoContent() : Results.NotFound());
+
+        api.MapGet("/delayprofile", (DelayProfileService delays) => delays.All());
+        api.MapPost("/delayprofile", (DelayProfile input, DelayProfileService delays) => Saved(delays.Save(null, input)));
+        api.MapPut("/delayprofile/{id:int}", (int id, DelayProfile input, DelayProfileService delays) => Saved(delays.Save(id, input)));
+        api.MapDelete("/delayprofile/{id:int}", (int id, DelayProfileService delays) => delays.Delete(id) ? Results.NoContent() : Results.NotFound());
+
+        api.MapGet("/queue/pending", (DelayProfileService delays) => delays.Pending().Select(p => new { p.Id, p.BookId, p.Title, p.Added, p.Release.Indexer, p.Release.Protocol }));
+        api.MapDelete("/queue/pending/{id:int}", (int id, DelayProfileService delays) => delays.DeletePending(id) ? Results.NoContent() : Results.NotFound());
+
+        api.MapGet("/tag", (BookService books, ProviderService providers, ReleaseProfileService releases, DelayProfileService delays, FollowService follows) =>
+            books.All().Select(b => (b.Tags, Use: "books"))
+                .Concat(Enum.GetValues<ProviderKind>().Where(k => k != ProviderKind.Metadata).SelectMany(k => providers.All(k).Select(p => (p.Tags, Use: k switch
+                {
+                    ProviderKind.Indexer => "indexers",
+                    ProviderKind.DownloadClient => "download clients",
+                    _ => "notifications",
+                }))))
+                .Concat(releases.All().Select(p => (p.Tags, Use: "release profiles")))
+                .Concat(delays.All().Select(p => (p.Tags, Use: "delay profiles")))
+                .Concat(follows.All().Select(f => (f.Tags, Use: "followed")))
+                .SelectMany(x => Tags.List(x.Tags).Select(label => (label, x.Use)))
+                .GroupBy(x => x.label).OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => new { Label = g.Key, Uses = g.GroupBy(x => x.Use).Select(u => new { Name = u.Key, Count = u.Count() }) }));
 
         api.MapGet("/releaseprofile", (ReleaseProfileService profiles) => profiles.All());
 

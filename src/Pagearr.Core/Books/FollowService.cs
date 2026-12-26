@@ -33,9 +33,12 @@ public sealed record Follow
     public DateTime? LastRefresh { get; init; }
 
     public string? LastError { get; init; }
+
+    /// <summary>Given to the books it adds.</summary>
+    public string Tags { get; init; } = string.Empty;
 }
 
-public sealed record FollowInput(WorkSource Kind, string? ForeignId, string? Name, MediaType MediaType, int RootFolderId, int QualityProfileId, bool NewOnly);
+public sealed record FollowInput(WorkSource Kind, string? ForeignId, string? Name, MediaType MediaType, int RootFolderId, int QualityProfileId, bool NewOnly, string? Tags = null);
 
 /// <summary>Adds the books of followed authors and series, as Sonarr adds the episodes of a series.</summary>
 public sealed class FollowService(DbConnectionFactory db, BookService books, MetadataService metadata, ILogger<FollowService> logger)
@@ -72,10 +75,10 @@ public sealed class FollowService(DbConnectionFactory db, BookService books, Met
         using var connection = db.Open();
         var id = connection.ExecuteScalar<int>(
             """
-            INSERT INTO "Follows" ("Kind", "ForeignId", "Name", "MediaType", "RootFolderId", "QualityProfileId", "NewOnly", "Added")
-            VALUES (@kind, @ForeignId, @Name, @mediaType, @RootFolderId, @QualityProfileId, @NewOnly, @now) RETURNING "Id"
+            INSERT INTO "Follows" ("Kind", "ForeignId", "Name", "MediaType", "RootFolderId", "QualityProfileId", "NewOnly", "Added", "Tags")
+            VALUES (@kind, @ForeignId, @Name, @mediaType, @RootFolderId, @QualityProfileId, @NewOnly, @now, @tags) RETURNING "Id"
             """,
-            new { kind = (int)input.Kind, input.ForeignId, input.Name, mediaType = (int)input.MediaType, input.RootFolderId, input.QualityProfileId, input.NewOnly, now = DateTime.UtcNow });
+            new { kind = (int)input.Kind, input.ForeignId, input.Name, mediaType = (int)input.MediaType, input.RootFolderId, input.QualityProfileId, input.NewOnly, now = DateTime.UtcNow, tags = Tags.Normalize(input.Tags) });
         return (All().Single(f => f.Id == id), null);
     }
 
@@ -119,7 +122,7 @@ public sealed class FollowService(DbConnectionFactory db, BookService books, Met
             var old = follow.NewOnly && (follow.LastRefresh is null || work.Year < follow.Added.Year);
             if (!known && !old)
             {
-                var (book, addError) = await books.AddAsync(new AddBookRequest(work.ForeignId, follow.MediaType, follow.RootFolderId, follow.QualityProfileId, true, false), cancellationToken);
+                var (book, addError) = await books.AddAsync(new AddBookRequest(work.ForeignId, follow.MediaType, follow.RootFolderId, follow.QualityProfileId, true, false, Tags: follow.Tags), cancellationToken);
                 if (book is null)
                 {
                     // Not marked as seen: tried again at the next refresh.

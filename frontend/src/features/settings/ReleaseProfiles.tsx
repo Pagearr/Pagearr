@@ -7,6 +7,8 @@ import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, SelectInput, TextInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
 import { Section } from '../../components/Page'
+import { TagInput } from '../../components/TagInput'
+import { tagsKey } from '../../components/useTags'
 import type { MediaKind, ReleaseProfile, ReleaseProfileInput } from './providerTypes'
 import styles from './Providers.module.css'
 
@@ -24,6 +26,7 @@ const blank: ReleaseProfile = {
   ignored: '',
   mediaType: null,
   indexerId: 0,
+  tags: '',
 }
 
 export function ReleaseProfiles() {
@@ -86,6 +89,7 @@ function ReleaseProfileModal({
   const [ignored, setIgnored] = useState(profile.ignored)
   const [mediaType, setMediaType] = useState<MediaKind | null>(profile.mediaType)
   const [indexerId, setIndexerId] = useState(profile.indexerId)
+  const [tags, setTags] = useState(profile.tags)
   const [confirming, setConfirming] = useState(false)
   const indexers = useQuery({
     queryKey: ['indexer'],
@@ -94,11 +98,20 @@ function ReleaseProfileModal({
 
   const done = () => {
     void client.invalidateQueries({ queryKey: ['releaseprofile'] })
+    void client.invalidateQueries({ queryKey: tagsKey })
     onClose()
   }
   const save = useMutation({
     mutationFn: () => {
-      const body: ReleaseProfileInput = { name, enabled, required, ignored, mediaType, indexerId }
+      const body: ReleaseProfileInput = {
+        name,
+        enabled,
+        required,
+        ignored,
+        mediaType,
+        indexerId,
+        tags,
+      }
       return isNew ? post('/releaseprofile', body) : put(`/releaseprofile/${profile.id}`, body)
     },
     onSuccess: done,
@@ -202,6 +215,11 @@ function ReleaseProfileModal({
           </SelectInput>
         )}
       </FormGroup>
+      <TagInput
+        value={tags}
+        onChange={setTags}
+        help="Applies to books with a matching tag. Leave blank for all books."
+      />
     </Modal>
   )
 }

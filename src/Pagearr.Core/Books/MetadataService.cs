@@ -77,9 +77,9 @@ public sealed class MetadataService(ProviderService providers, ILogger<MetadataS
 /// <summary>Sends events to every enabled notification that wants them. Never throws: failures are logged and backed off.</summary>
 public sealed class NotificationService(ProviderService providers, ILogger<NotificationService> logger)
 {
-    public void Notify(NotificationEvent e, string title, string body) => _ = SendAllAsync(new NotificationMessage(e, title, body));
+    public void Notify(NotificationEvent e, string title, string body, string? bookTags = null) => _ = SendAllAsync(new NotificationMessage(e, title, body), bookTags);
 
-    private async Task SendAllAsync(NotificationMessage message)
+    private async Task SendAllAsync(NotificationMessage message, string? bookTags)
     {
         IReadOnlyList<(ProviderDefinition, INotification, NotificationSettingsBase)> targets;
         try
@@ -92,7 +92,7 @@ public sealed class NotificationService(ProviderService providers, ILogger<Notif
             return;
         }
 
-        foreach (var (definition, provider, settings) in targets.Where(t => t.Item3.Wants(message.Event)))
+        foreach (var (definition, provider, settings) in targets.Where(t => t.Item3.Wants(message.Event) && (bookTags is null || Common.Tags.Apply(t.Item1.Tags, bookTags))))
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             try

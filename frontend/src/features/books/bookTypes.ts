@@ -21,6 +21,7 @@ export type Book = {
   fileCount: number
   sizeOnDisk: number
   format: string | null
+  tags: string
 }
 
 export type BookMetadata = {
@@ -69,6 +70,8 @@ export type ReleaseDecision = {
   release: ReleaseInfo
   format: string | null
   rejections: string[]
+  score: number
+  customFormats: string[]
   approved: boolean
 }
 

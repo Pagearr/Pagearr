@@ -49,6 +49,8 @@ public sealed record ProviderDefinition
     /// <summary>Download clients: remove failed downloads from the client.</summary>
     public bool RemoveFailedDownloads { get; init; } = true;
 
+    public string Tags { get; init; } = string.Empty;
+
     /// <summary>Deserialized settings with secrets decrypted. Not serialized to the API directly.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public IProviderSettings Settings { get; init; } = null!;
@@ -71,7 +73,8 @@ public sealed record ProviderInput(
     int? DownloadClientId = null,
     bool? RemoveCompletedDownloads = null,
     bool? RemoveFailedDownloads = null,
-    bool? EnableRss = null);
+    bool? EnableRss = null,
+    string? Tags = null);
 
 public sealed class ProviderValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception(errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Invalid settings.")
@@ -133,9 +136,9 @@ public sealed class ProviderService(
         var id = connection.ExecuteScalar<int>(
             """
             INSERT INTO "Providers" ("Kind", "Name", "Implementation", "Settings", "Enabled", "Priority", "FailureCount",
-                "EnableRss", "EnableAutomaticSearch", "EnableInteractiveSearch", "DownloadClientId", "RemoveCompletedDownloads", "RemoveFailedDownloads")
+                "EnableRss", "EnableAutomaticSearch", "EnableInteractiveSearch", "DownloadClientId", "RemoveCompletedDownloads", "RemoveFailedDownloads", "Tags")
             VALUES (@kind, @name, @implementation, @settings, @Enabled, @priority, 0,
-                @rss, @auto, @interactive, @clientId, @removeCompleted, @removeFailed) RETURNING "Id"
+                @rss, @auto, @interactive, @clientId, @removeCompleted, @removeFailed, @tags) RETURNING "Id"
             """,
             new
             {
@@ -151,6 +154,7 @@ public sealed class ProviderService(
                 clientId = input.DownloadClientId ?? 0,
                 removeCompleted = input.RemoveCompletedDownloads ?? true,
                 removeFailed = input.RemoveFailedDownloads ?? true,
+                tags = Common.Tags.Normalize(input.Tags),
             });
         return Get(kind, id)!;
     }
@@ -171,7 +175,7 @@ public sealed class ProviderService(
             UPDATE "Providers" SET "Name" = @name, "Settings" = @settings, "Enabled" = @Enabled, "Priority" = @priority,
                 "FailureCount" = 0, "DisabledUntil" = NULL, "LastError" = NULL,
                 "EnableRss" = @rss, "EnableAutomaticSearch" = @auto, "EnableInteractiveSearch" = @interactive, "DownloadClientId" = @clientId,
-                "RemoveCompletedDownloads" = @removeCompleted, "RemoveFailedDownloads" = @removeFailed
+                "RemoveCompletedDownloads" = @removeCompleted, "RemoveFailedDownloads" = @removeFailed, "Tags" = @tags
             WHERE "Id" = @id
             """,
             new
@@ -187,6 +191,7 @@ public sealed class ProviderService(
                 clientId = input.DownloadClientId ?? existing.DownloadClientId,
                 removeCompleted = input.RemoveCompletedDownloads ?? existing.RemoveCompletedDownloads,
                 removeFailed = input.RemoveFailedDownloads ?? existing.RemoveFailedDownloads,
+                tags = input.Tags is null ? existing.Tags : Common.Tags.Normalize(input.Tags),
             });
         return Get(kind, id);
     }
@@ -353,6 +358,7 @@ public sealed class ProviderService(
             DownloadClientId = row.DownloadClientId,
             RemoveCompletedDownloads = row.RemoveCompletedDownloads,
             RemoveFailedDownloads = row.RemoveFailedDownloads,
+            Tags = row.Tags,
             Settings = settings,
             Provider = provider,
         };
@@ -413,5 +419,7 @@ public sealed class ProviderService(
         public bool RemoveCompletedDownloads { get; set; }
 
         public bool RemoveFailedDownloads { get; set; }
+
+        public string Tags { get; set; } = string.Empty;
     }
 }

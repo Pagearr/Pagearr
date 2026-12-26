@@ -5,6 +5,7 @@ import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { FormGroup, SelectInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
+import { TagInput } from '../../components/TagInput'
 import type { BookMediaType } from '../books/bookTypes'
 import { mediaLabels } from '../books/bookUtils'
 import { booksKey, useBookProfiles, useBookRootFolders } from '../books/useBooks'
@@ -27,6 +28,7 @@ export function FollowModal({
   const [newOnly, setNewOnly] = useState(true)
   const [folder, setFolder] = useState<number | ''>('')
   const [profile, setProfile] = useState<number | ''>('')
+  const [tags, setTags] = useState('')
   const folders = useBookRootFolders(mediaType)
   const profiles = useBookProfiles(mediaType)
   const client = useQueryClient()
@@ -43,6 +45,7 @@ export function FollowModal({
         rootFolderId,
         qualityProfileId,
         newOnly,
+        tags,
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: followsKey })
@@ -141,6 +144,7 @@ export function FollowModal({
           </SelectInput>
         )}
       </FormGroup>
+      <TagInput value={tags} onChange={setTags} help="Given to the books that are added." />
     </Modal>
   )
 }

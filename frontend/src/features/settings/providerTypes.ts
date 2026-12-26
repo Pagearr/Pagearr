@@ -32,6 +32,7 @@ export type ProviderResource = {
   downloadClientId: number
   removeCompletedDownloads: boolean
   removeFailedDownloads: boolean
+  tags: string
   /** Only present in /schema results. */
   presets?: { name: string; fields: FieldSchema[] }[]
 }
@@ -48,6 +49,7 @@ export type ProviderInput = {
   downloadClientId?: number
   removeCompletedDownloads?: boolean
   removeFailedDownloads?: boolean
+  tags?: string
 }
 
 export type ProviderExtras = Omit<
@@ -83,6 +85,10 @@ export type QualityProfile = {
   maxSizeMb: number | null
   /** "any" or an ISO 639-1 code. */
   language: string
+  /** Custom format scores, "id:score,id:score". */
+  formatScores: string
+  minFormatScore: number
+  cutoffFormatScore: number
 }
 
 export type QualityProfileInput = Omit<QualityProfile, 'id'>
@@ -99,6 +105,7 @@ export type ReleaseProfile = {
   mediaType: MediaKind | null
   /** 0 = all indexers. */
   indexerId: number
+  tags: string
 }
 
 export type ReleaseProfileInput = Omit<ReleaseProfile, 'id'>

@@ -7,6 +7,9 @@ import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, SelectInput, TextInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
 import { Page, Section } from '../../components/Page'
+import { useCustomFormats } from './useCustomFormats'
+import { DelayProfiles } from './DelayProfiles'
+import { formatScores, parseScores } from './formatScores'
 import { moveItem, toggleFormat } from './providerHelpers'
 import type { Language, MediaKind, QualityProfile, QualityProfileInput } from './providerTypes'
 import styles from './Providers.module.css'
@@ -35,6 +38,9 @@ export function ProfilesPage() {
     minSizeMb: null,
     maxSizeMb: null,
     language: 'any',
+    formatScores: '',
+    minFormatScore: 0,
+    cutoffFormatScore: 0,
   })
 
   return (
@@ -90,6 +96,7 @@ export function ProfilesPage() {
           onClone={(p) => setEditing({ ...p, id: 0, name: `${p.name} - Copy` })}
         />
       )}
+      <DelayProfiles />
       <ReleaseProfiles />
     </Page>
   )
@@ -126,6 +133,10 @@ function ProfileModal({
   const [upgrade, setUpgrade] = useState(profile.upgradeAllowed)
   const [min, setMin] = useState(profile.minSizeMb)
   const [max, setMax] = useState(profile.maxSizeMb)
+  const customFormats = useCustomFormats()
+  const [scores, setScores] = useState(() => parseScores(profile.formatScores))
+  const [minScore, setMinScore] = useState(profile.minFormatScore)
+  const [cutoffScore, setCutoffScore] = useState(profile.cutoffFormatScore)
   const [confirming, setConfirming] = useState(false)
 
   const selected = order.filter((f) => checked.includes(f))
@@ -144,6 +155,9 @@ function ProfileModal({
         minSizeMb: min,
         maxSizeMb: max,
         language,
+        formatScores: formatScores(scores),
+        minFormatScore: minScore,
+        cutoffFormatScore: cutoffScore,
       }
       return isNew ? post('/qualityprofile', body) : put(`/qualityprofile/${profile.id}`, body)
     },
@@ -192,6 +206,9 @@ function ProfileModal({
                   minSizeMb: min,
                   maxSizeMb: max,
                   language,
+                  formatScores: formatScores(scores),
+                  minFormatScore: minScore,
+                  cutoffFormatScore: cutoffScore,
                 })
               }
             >
@@ -305,6 +322,52 @@ function ProfileModal({
           />
         )}
       </FormGroup>
+      {!!customFormats.data?.length && (
+        <>
+          <FormGroup
+            label="Custom Formats"
+            help="Releases get the points of every custom format they match. More points win between releases of the same format."
+          >
+            {() => (
+              <div>
+                {customFormats.data.map((f) => (
+                  <label key={f.id} className={styles.scoreRow}>
+                    {f.name}
+                    <TextInput
+                      type="number"
+                      value={scores[f.id] ?? 0}
+                      onChange={(e) => setScores((s) => ({ ...s, [f.id]: Number(e.target.value) }))}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+          </FormGroup>
+          <FormGroup label="Minimum Score" help="Releases with fewer points are rejected.">
+            {(id) => (
+              <TextInput
+                id={id}
+                type="number"
+                value={minScore}
+                onChange={(e) => setMinScore(Number(e.target.value))}
+              />
+            )}
+          </FormGroup>
+          <FormGroup
+            label="Upgrade Until Score"
+            help="With upgrades on, Pagearr keeps looking for a better release until it has this score."
+          >
+            {(id) => (
+              <TextInput
+                id={id}
+                type="number"
+                value={cutoffScore}
+                onChange={(e) => setCutoffScore(Number(e.target.value))}
+              />
+            )}
+          </FormGroup>
+        </>
+      )}
     </Modal>
   )
 }

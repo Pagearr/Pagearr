@@ -484,7 +484,7 @@ public sealed class DownloadTracker(
         if (book is not null)
         {
             history.Add(HistoryEventType.DownloadFailed, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: $"{download.Title}: {reason}");
-            notifications.Notify(NotificationEvent.DownloadFailed, "Download failed", $"{download.Title}\n{reason}");
+            notifications.Notify(NotificationEvent.DownloadFailed, "Download failed", $"{download.Title}\n{reason}", book.Tags);
         }
 
         if (clientDefinition.RemoveFailedDownloads)

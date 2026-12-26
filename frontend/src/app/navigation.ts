@@ -83,10 +83,12 @@ export const navigation: { label?: string; items: NavItem[] }[] = [
         children: [
           { label: 'Media Management', to: '/settings/mediamanagement' },
           { label: 'Profiles', to: '/settings/profiles' },
+          { label: 'Custom Formats', to: '/settings/customformats' },
           { label: 'Metadata', to: '/settings/metadata' },
           { label: 'Indexers', to: '/settings/indexers' },
           { label: 'Download Clients', to: '/settings/downloadclients' },
           { label: 'Connect', to: '/settings/connect' },
+          { label: 'Tags', to: '/settings/tags' },
           { label: 'General', to: '/settings/general' },
           { label: 'UI', to: '/settings/ui' },
         ],

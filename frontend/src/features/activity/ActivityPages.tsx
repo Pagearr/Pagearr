@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  X,
   BookOpen,
   EyeOff,
   FolderInput,
@@ -23,7 +24,7 @@ import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { SelectInput, TextInput } from '../../components/Form'
-import { Page, ToolbarButton } from '../../components/Page'
+import { Page, Section, ToolbarButton } from '../../components/Page'
 import { Cell, IconButton, Label, ProgressBar, Table } from '../../components/Table'
 import { BookQueueActions, QueueStatus } from '../books/BookQueueTable'
 import { mediaLabels } from '../books/bookUtils'
@@ -39,6 +40,14 @@ function MediaIcon({ type }: { type: keyof typeof mediaIcons }) {
   return <Icon size={16} aria-label={type} />
 }
 
+type DelayedRelease = {
+  id: number
+  title: string
+  added: string
+  indexer: string
+  protocol: string
+}
+
 /** Books, audiobooks and podcast episodes in one live table, like Sonarr's Activity > Queue. */
 export function QueuePage() {
   const books = useBookQueue(2000)
@@ -48,7 +57,16 @@ export function QueuePage() {
     refetchInterval: 2000,
   })
   const pending = usePendingImports()
-  const empty = books.data?.length === 0 && podcasts.data?.length === 0
+  const delayed = useQuery({
+    queryKey: ['queue', 'pending'],
+    queryFn: () => api<DelayedRelease[]>('/queue/pending'),
+    refetchInterval: 30_000,
+  })
+  const cancelDelayed = useMutation({
+    mutationFn: (id: number) => del(`/queue/pending/${id}`),
+    onSettled: () => delayed.refetch(),
+  })
+  const empty = !delayed.data?.length && books.data?.length === 0 && podcasts.data?.length === 0
 
   return (
     <Page
@@ -67,6 +85,26 @@ export function QueuePage() {
     >
       {(books.error ?? podcasts.error) && (
         <Alert kind="danger">{(books.error ?? podcasts.error)!.message}</Alert>
+      )}
+      {!!delayed.data?.length && (
+        <Section plain legend="Waiting for the Delay Profile">
+          {cancelDelayed.error && <Alert kind="danger">{cancelDelayed.error.message}</Alert>}
+          <Table columns={['Release', 'Indexer', 'Protocol', 'Found', '']}>
+            {delayed.data.map((d) => (
+              <tr key={d.id}>
+                <Cell>{d.title}</Cell>
+                <Cell>{d.indexer}</Cell>
+                <Cell>{d.protocol}</Cell>
+                <Cell>{formatDateTime(d.added)}</Cell>
+                <Cell>
+                  <IconButton title="Remove" onClick={() => cancelDelayed.mutate(d.id)}>
+                    <X size={16} />
+                  </IconButton>
+                </Cell>
+              </tr>
+            ))}
+          </Table>
+        </Section>
       )}
       {empty && (
         <EmptyState icon={<ListOrdered size={28} />} title="Queue is empty">

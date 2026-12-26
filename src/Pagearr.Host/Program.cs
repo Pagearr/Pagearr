@@ -67,6 +67,8 @@ builder.Services.AddSingleton<NotificationService>();
 builder.Services.AddSingleton<BookService>();
 builder.Services.AddSingleton<FollowService>();
 builder.Services.AddSingleton<IPagearrTask, RefreshFollowsTask>();
+builder.Services.AddSingleton<CustomFormatService>();
+builder.Services.AddSingleton<DelayProfileService>();
 builder.Services.AddSingleton<ReleaseProfileService>();
 builder.Services.AddSingleton<ReleaseService>();
 builder.Services.AddSingleton<ImportService>();

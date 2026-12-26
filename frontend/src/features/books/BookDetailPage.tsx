@@ -23,6 +23,7 @@ import { CheckInput, FormGroup, SelectInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
 import { Page, Section, ToolbarButton, ToolbarSeparator } from '../../components/Page'
 import { Cell, IconButton, Label, Table } from '../../components/Table'
+import { TagInput } from '../../components/TagInput'
 import { useCommand } from '../../app/useCommand'
 import { formatBytes, formatDate } from '../../utils/format'
 import { languageName, plainText } from '../../utils/text'
@@ -244,10 +245,11 @@ export function BookDetailPage() {
 function EditBookModal({ book, onClose }: { book: Book; onClose: () => void }) {
   const [monitored, setMonitored] = useState(book.monitored)
   const [profileId, setProfileId] = useState(book.qualityProfileId)
+  const [tags, setTags] = useState(book.tags)
   const profiles = useBookProfiles(book.mediaType)
   const client = useQueryClient()
   const save = useMutation({
-    mutationFn: () => put(`/book/${book.id}`, { monitored, qualityProfileId: profileId }),
+    mutationFn: () => put(`/book/${book.id}`, { monitored, qualityProfileId: profileId, tags }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: booksKey })
       onClose()
@@ -293,6 +295,11 @@ function EditBookModal({ book, onClose }: { book: Book; onClose: () => void }) {
           </SelectInput>
         )}
       </FormGroup>
+      <TagInput
+        value={tags}
+        onChange={setTags}
+        help="Decides which indexers, clients, profiles and notifications are used."
+      />
     </Modal>
   )
 }

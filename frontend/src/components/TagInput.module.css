@@ -1,0 +1,13 @@
+.suggestion {
+  margin-right: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.suggestion:hover {
+  text-decoration: underline;
+}

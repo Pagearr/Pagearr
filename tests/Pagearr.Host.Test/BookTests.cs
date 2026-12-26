@@ -450,6 +450,64 @@ public class BookTests
     }
 
     [Test]
+    public async Task Tags_delay_and_custom_formats_decide_what_is_grabbed()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
+        var fakeClient = new FakeClient(Directory.CreateTempSubdirectory("pagearr-empty-").FullName);
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary());
+            services.AddSingleton<IProvider, FakeIndexer>();
+            services.AddSingleton<IProvider>(fakeClient);
+        }));
+        var client = await PodcastTests.SignedIn(app);
+        var bookId = await AddHobbit(client, library);
+        await Create(client, "/api/v1/indexer", "FakeIndexer", "Fake indexer");
+        await Create(client, "/api/v1/downloadclient", "FakeClient", "Fake client");
+        var indexer = (await client.GetFromJsonAsync<JsonElement>("/api/v1/indexer"))[0].GetProperty("id").GetInt32();
+        var releases = app.Services.GetRequiredService<ReleaseService>();
+        var books = app.Services.GetRequiredService<BookService>();
+        var profile = books.Profile(books.Get(bookId)!.QualityProfileId)!;
+
+        // Custom format: the profile wants more points than the release has.
+        var format = await client.PostAsJsonAsync("/api/v1/customformat", new { name = "Epub tag", conditions = new[] { new { type = "releaseTitle", value = @"\[epub\]" } } });
+        Assert.That(format.StatusCode, Is.EqualTo(HttpStatusCode.OK), await format.Content.ReadAsStringAsync());
+        var formatId = (await format.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        Assert.That((await client.PostAsJsonAsync("/api/v1/customformat", new { name = "Bad", conditions = new[] { new { type = "releaseTitle", value = "(" } } })).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        void Scores(int minimum) => Assert.That(books.SaveProfile(profile.Id, new QualityProfileInput(profile.Name, MediaType.Book, profile.Formats, profile.Cutoff, true, null, null, "any", $"{formatId}:10", minimum)).Errors, Is.Null);
+        Scores(minimum: 20);
+        await releases.RssSyncAsync(default);
+        Assert.That(fakeClient.Added, Is.Empty, "score 10 is below 20");
+        Scores(minimum: 10);
+        var decisions = (await releases.SearchAsync(books.Get(bookId)!, default)).Decisions;
+        Assert.That((decisions[0].Approved, decisions[0].Score, decisions[0].CustomFormats[0]), Is.EqualTo((true, 10, "Epub tag")));
+
+        // Tags: the indexer serves other books only.
+        await client.PutAsJsonAsync($"/api/v1/indexer/{indexer}", new { name = "Fake indexer", enabled = true, tags = "Kids", fields = new { } });
+        await releases.RssSyncAsync(default);
+        Assert.That(fakeClient.Added, Is.Empty, "the book has no 'kids' tag");
+        await client.PutAsJsonAsync($"/api/v1/book/{bookId}", new { monitored = true, qualityProfileId = profile.Id, tags = "kids" });
+        await client.PutAsJsonAsync($"/api/v1/book/{bookId}", new { monitored = true, qualityProfileId = profile.Id });
+        Assert.That(books.Get(bookId)!.Tags, Is.EqualTo("kids"), "an update without tags keeps them");
+        Assert.That((await client.GetFromJsonAsync<JsonElement>("/api/v1/tag"))[0].GetProperty("uses").GetArrayLength(), Is.EqualTo(2));
+
+        // Delay: waits on the list, then goes through.
+        var delay = await client.PostAsJsonAsync("/api/v1/delayprofile", new { preferredProtocol = "torrent", enableUsenet = true, enableTorrent = true, usenetDelay = 0, torrentDelay = 60, bypassIfHighestQuality = false, tags = "" });
+        Assert.That(delay.StatusCode, Is.EqualTo(HttpStatusCode.OK), await delay.Content.ReadAsStringAsync());
+        await releases.RssSyncAsync(default);
+        await releases.RssSyncAsync(default);
+        Assert.That(fakeClient.Added, Is.Empty);
+        Assert.That((await client.GetFromJsonAsync<JsonElement>("/api/v1/queue/pending")).GetArrayLength(), Is.EqualTo(1));
+        var waiting = app.Services.GetRequiredService<DelayProfileService>().Pending().Single();
+        var old = System.Text.Json.JsonSerializer.Serialize(waiting.Release with { PublishDate = DateTime.UtcNow.AddHours(-2) }).Replace("'", "''", StringComparison.Ordinal);
+        Execute(app, $"UPDATE \"PendingReleases\" SET \"Release\" = '{old}'");
+        await releases.RssSyncAsync(default);
+        Assert.That(fakeClient.Added, Has.Count.EqualTo(1));
+        Assert.That((await client.GetFromJsonAsync<JsonElement>("/api/v1/queue/pending")).GetArrayLength(), Is.Zero);
+    }
+
+    [Test]
     public async Task Following_an_author_adds_new_books_once()
     {
         var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;

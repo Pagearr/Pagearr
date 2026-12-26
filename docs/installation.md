@@ -12,11 +12,10 @@ Image tags:
 
 | Tag | What it is |
 |---|---|
-| `:beta` | Newest beta (what to use now) |
-| `:0.1.0-beta.1` | A fixed version; pin this if you want to upgrade on your own schedule |
-| `:latest`, `:X.Y` | Stable releases (none yet) |
-
-Pagearr is in **beta**: back up `/config` before upgrading.
+| `:latest` | Newest stable release |
+| `:1.0` | Newest fixes for 1.0 |
+| `:1.0.0` | A fixed version; pin this if you want to upgrade on your own schedule |
+| `:beta` | Newest build, including betas of the next version |
 
 ## Docker Compose
 
@@ -26,7 +25,7 @@ Save as `docker-compose.yml` (also available as
 ```yaml
 services:
   pagearr:
-    image: aceboyden/pagearr:beta
+    image: aceboyden/pagearr:latest
     container_name: pagearr
     user: "1000:1000"
     environment:
@@ -57,7 +56,7 @@ docker run -d --name pagearr \
   -v /data:/data \
   --restart unless-stopped \
   --stop-timeout 30 \
-  aceboyden/pagearr:beta
+  aceboyden/pagearr:latest
 ```
 
 ## Unraid
@@ -76,7 +75,7 @@ Or fill in **Add Container** by hand with these values:
 
 | Field | Value |
 |---|---|
-| Repository | `aceboyden/pagearr:beta` |
+| Repository | `aceboyden/pagearr:latest` |
 | Port | host `8585` to container `8585` |
 | Path | `/config` to `/mnt/user/appdata/pagearr` |
 | Path | `/data` to your data share, e.g. `/mnt/user/data/` (the same `/data` your download client and Radarr/Sonarr use) |
@@ -109,8 +108,8 @@ the libraries, and `user` set to the UID:GID of the account that owns them.
 The API key is under **Settings > General** and is sent in the `X-Api-Key` header.
 
 What works today: podcasts (feeds refreshed hourly, new episodes downloaded automatically,
-retention), books and audiobooks (Open Library metadata, search, download, import and upgrades
-by format), notifications, login and API key, and system status, tasks, logs and backup.
+retention), books and audiobooks (Open Library metadata, following authors and series, search, download,
+import and upgrades), notifications, login and API key, and system status, tasks, logs and backup.
 
 ## Importing an existing library
 
@@ -179,7 +178,9 @@ docker compose up -d
 ```
 
 With `docker run`: `docker pull <image>`, then `docker rm -f pagearr` and run the same command
-again. Database migrations run automatically at start. Take a backup first.
+again. Database migrations run automatically at start. With SQLite, Pagearr first saves a copy of the
+database under **System > Backup** when the new version changes it. To go back to an older version,
+restore that copy and use the older image tag. With PostgreSQL, take a backup yourself.
 
 ## Backup and restore
 

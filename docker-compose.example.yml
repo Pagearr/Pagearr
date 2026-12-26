@@ -1,8 +1,8 @@
 # Pagearr example. See docs/installation.md for details.
 services:
   pagearr:
-    # :beta follows the newest beta; pin a version (e.g. :0.1.0-beta.1) to upgrade on your own schedule.
-    image: aceboyden/pagearr:beta
+    # :latest is the newest stable release; pin a version (e.g. :1.0.0) to upgrade on your own schedule.
+    image: aceboyden/pagearr:latest
     container_name: pagearr
     # Run as the owner of your media folders (replaces PUID/PGID).
     # ./config must be writable by this user: chown -R 1000:1000 ./config

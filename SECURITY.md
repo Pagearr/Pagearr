@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Pagearr has no stable release yet. Only the latest `main` build receives fixes.
+The latest stable release receives fixes. Upgrade to it before you report a problem.
 
 ## Reporting a vulnerability
 

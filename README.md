@@ -6,34 +6,77 @@ Self-hosted manager and automation for **books, audiobooks and podcasts**, in on
 Inspired by [Sonarr](https://github.com/Sonarr/Sonarr) and [Radarr](https://github.com/Radarr/Radarr),
 and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlarr) in the Arr ecosystem.
 
-> **Status: early development.** Podcasts, books and audiobooks work end to end: search Open
-> Library or a podcast directory, add to the library, search Prowlarr/Torznab/Newznab indexers,
-> send releases to your download client, and import finished downloads into your root folders.
-> Expect rough edges and breaking changes until the first release.
-> Expect rough edges and keep a backup.
+![The library in dark mode](docs/screenshots/library.png)
 
 ## Features
 
+**Library**
+
 - Books, audiobooks and podcasts as sections of one app, with one database, API and container
+- Follow an author or a series, and new books are added on their own
+- Poster, overview and table views, sorting, filters, and editing many books at once
+- Import of an existing library, disk rescans, naming formats with rename preview, and a recycle bin
+- Podcasts: RSS feeds, automatic episode downloads and retention
+
+**Finding and downloading**
+
 - New releases are grabbed as they appear (RSS sync), with a scheduled search as backup
-- File naming formats with rename preview, a recycle bin and disk rescans
-- Podcasts: RSS feeds, automatic episode downloads, retention
-- Books and audiobooks: Open Library metadata, quality profiles with format preferences and
-  upgrades, manual and automatic search with rejection reasons, blocklist
-- Indexers: Prowlarr, Torznab, Newznab (with presets for common usenet indexers). Download clients: qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Torrent Blackhole, Usenet Blackhole
-- Login: Forms, Basic, OIDC single sign-on (Authentik, Keycloak, Authelia …) or External (reverse proxy), optionally not required for local addresses
-- Live queue with speed, time left, pause/resume, retry and manual import of blocked downloads
-- Import with hardlinks when possible (all parts of multi-file audiobooks), remote path mappings
-- Watched folders: books and audiobooks dropped there by other tools are matched and imported; unmatched items wait for a manual import
-- Activity history with filters, Wanted (missing and cutoff unmet), authors, podcast calendar
-- System: status with disk space and client state, health checks, tasks, backups, update check, searchable logs and events
-- Notifications: Discord, Telegram, webhook
-- Arr-style settings, REST API with API key and OpenAPI document, backups
+- Quality profiles with upgrades, custom formats with scores, delay profiles, release profiles and tags
+- Manual search that shows why a release was rejected, and a blocklist
+- Indexers: Prowlarr, Torznab and Newznab
+- Download clients: qBittorrent, Transmission, Deluge, SABnzbd, NZBGet and blackhole folders
+- Hardlinks when possible, multi-file audiobooks, remote path mappings and watched folders
 
-## Planned
+**Everything around it**
 
-- More metadata providers (Hardcover, Google Books, Audnexus, Podcast Index)
-- Renaming options, author and series monitoring, book release dates in the calendar
+- Notifications: Discord, Telegram, email, ntfy, Pushover, Gotify, Slack, Apprise and webhook.
+  Audiobookshelf can be told to scan its library after an import
+- Sign-in with forms, Basic, OIDC single sign-on (Authentik, Keycloak, Authelia …) or a reverse proxy
+- Health checks, scheduled tasks, logs, and database backups before every upgrade that changes the database
+- REST API with API key and OpenAPI document
+- SQLite by default, PostgreSQL if you want it
+
+| | |
+|---|---|
+| ![Book page](docs/screenshots/book.png) | ![Light theme](docs/screenshots/light.png) |
+
+## Good to know
+
+- Book data comes from [Open Library](https://openlibrary.org). It is free and open, but some books
+  have a different title, cover or language than you expect.
+- Not there yet: import lists, books in the calendar, naming formats for podcasts, more metadata sources.
+
+## Installation
+
+A multi-arch image (`linux/amd64`, `linux/arm64`) is built from the [Dockerfile](Dockerfile).
+The image is on Docker Hub: [`aceboyden/pagearr`](https://hub.docker.com/r/aceboyden/pagearr) (`:latest`,
+or a fixed version like `:1.0.0`), for `linux/amd64` and `linux/arm64`.
+
+```yaml
+services:
+  pagearr:
+    image: aceboyden/pagearr:latest
+    container_name: pagearr
+    user: "1000:1000"   # owner of your media folders (no PUID/PGID)
+    environment:
+      - TZ=Europe/Oslo
+    volumes:
+      - ./config:/config
+      - /data:/data   # media and downloads, same path as in your download client
+    ports:
+      - "8585:8585"
+    restart: unless-stopped
+    stop_grace_period: 30s
+```
+
+Or with `docker run`:
+
+```sh
+docker run -d --name pagearr --user 1000:1000 -e TZ=Europe/Oslo -p 8585:8585 -v "$(pwd)/config:/config" -v /data:/data --restart unless-stopped --stop-timeout 30 aceboyden/pagearr:latest
+```
+
+Then open `http://<host>:8585`. Full guide (Unraid, permissions, PostgreSQL, upgrading, backup):
+[docs/installation.md](docs/installation.md).
 
 ## Development
 
@@ -59,38 +102,6 @@ scripts is under **Settings → General** and is sent in the `X-Api-Key` header.
 document is served at `/api/v1/openapi.json` (sign-in or API key required).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-
-## Installation
-
-A multi-arch image (`linux/amd64`, `linux/arm64`) is built from the [Dockerfile](Dockerfile).
-The image is on Docker Hub: [`aceboyden/pagearr`](https://hub.docker.com/r/aceboyden/pagearr) (`:beta` during the beta,
-or a fixed version like `:0.1.0-beta.1`), for `linux/amd64` and `linux/arm64`.
-
-```yaml
-services:
-  pagearr:
-    image: aceboyden/pagearr:beta
-    container_name: pagearr
-    user: "1000:1000"   # owner of your media folders (no PUID/PGID)
-    environment:
-      - TZ=Europe/Oslo
-    volumes:
-      - ./config:/config
-      - /data:/data   # media and downloads, same path as in your download client
-    ports:
-      - "8585:8585"
-    restart: unless-stopped
-    stop_grace_period: 30s
-```
-
-Or with `docker run`:
-
-```sh
-docker run -d --name pagearr --user 1000:1000 -e TZ=Europe/Oslo -p 8585:8585 -v "$(pwd)/config:/config" -v /data:/data --restart unless-stopped --stop-timeout 30 aceboyden/pagearr:beta
-```
-
-Then open `http://<host>:8585`. Full guide (Unraid, permissions, PostgreSQL, upgrading, backup):
-[docs/installation.md](docs/installation.md).
 
 ## AI assistance
 

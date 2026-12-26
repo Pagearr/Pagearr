@@ -28,6 +28,7 @@ public class RequestProtectionTests
         using var ok = await client.SendAsync(sameOrigin);
         Assert.That(ok.IsSuccessStatusCode, Is.True);
         Assert.That(ok.Headers.GetValues("X-Frame-Options").Single(), Is.EqualTo("SAMEORIGIN"));
+        Assert.That(ok.Headers.GetValues("Content-Security-Policy").Single(), Does.Contain("default-src 'self'"));
     }
 
     [TestCase("192.168.1.20", "192.168.1.20:8585", null, true)]

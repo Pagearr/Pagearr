@@ -5,8 +5,11 @@ namespace Pagearr.Core.Datastore;
 
 public static class MigrationService
 {
-    /// <summary>Applies all pending migrations. Forward only; a failure throws and stops startup.</summary>
-    public static void Migrate(DatabaseOptions options)
+    /// <summary>
+    /// Applies all pending migrations. Forward only; a failure throws and stops startup.
+    /// <paramref name="beforeUpgrade"/> runs first when there is something to apply.
+    /// </summary>
+    public static void Migrate(DatabaseOptions options, Action? beforeUpgrade = null)
     {
         using var services = new ServiceCollection()
             .AddFluentMigratorCore()
@@ -26,6 +29,12 @@ public static class MigrationService
             })
             .BuildServiceProvider();
 
-        services.GetRequiredService<IMigrationRunner>().MigrateUp();
+        var runner = services.GetRequiredService<IMigrationRunner>();
+        if (beforeUpgrade is not null && runner.HasMigrationsToApplyUp())
+        {
+            beforeUpgrade();
+        }
+
+        runner.MigrateUp();
     }
 }

@@ -76,7 +76,7 @@ public sealed class BackupService(AppFolders folders, DbConnectionFactory db, IL
     public int Cleanup()
     {
         var removed = 0;
-        foreach (var backup in All().Where(b => b.Type == "scheduled" && b.Time < DateTime.UtcNow.AddDays(-RetentionDays)))
+        foreach (var backup in All().Where(b => b.Type != "manual" && b.Time < DateTime.UtcNow.AddDays(-RetentionDays)))
         {
             File.Delete(Path.Combine(Folder, backup.Type, backup.Name));
             removed++;

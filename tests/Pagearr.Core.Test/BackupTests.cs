@@ -38,6 +38,25 @@ public class BackupTests
     }
 
     [Test]
+    public void Upgrade_hook_runs_only_when_migrations_are_pending()
+    {
+        var folders = new AppFolders(Directory.CreateTempSubdirectory("pagearr-backup-").FullName);
+        var options = new DatabaseOptions(DatabaseType.Sqlite, $"Data Source={folders.MainDatabasePath};Pooling=False");
+        MigrationService.Migrate(options);
+        var calls = 0;
+        MigrationService.Migrate(options, () => calls++);
+        Assert.That(calls, Is.Zero);
+
+        // An older version: the last migration has not run.
+        using (var connection = new DbConnectionFactory(options).Open())
+        {
+            connection.Execute("DELETE FROM \"VersionInfo\" WHERE \"Version\" = (SELECT MAX(\"Version\") FROM \"VersionInfo\")");
+        }
+
+        Assert.Throws<InvalidOperationException>(() => MigrationService.Migrate(options, () => throw new InvalidOperationException("backup failed")));
+    }
+
+    [Test]
     public void Rejects_files_that_are_not_backups()
     {
         var folders = new AppFolders(Directory.CreateTempSubdirectory("pagearr-backup-").FullName);

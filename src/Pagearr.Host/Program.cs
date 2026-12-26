@@ -34,7 +34,10 @@ builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSe
 var folders = new AppFolders(config["PAGEARR_CONFIG_DIR"]);
 var database = HostSettings.Database(folders, key => config[key]);
 var restored = database.Type == DatabaseType.Sqlite && BackupService.ApplyPendingRestore(folders);
-MigrationService.Migrate(database);
+// Migrations are forward only, so an existing database is backed up before a new version changes it.
+MigrationService.Migrate(database, database.Type == DatabaseType.Sqlite && File.Exists(folders.MainDatabasePath)
+    ? () => new BackupService(folders, new DbConnectionFactory(database), Microsoft.Extensions.Logging.Abstractions.NullLogger<BackupService>.Instance).Create("update")
+    : null);
 
 var fileLogs = new FileLoggerProvider(folders);
 builder.Logging.AddProvider(fileLogs);

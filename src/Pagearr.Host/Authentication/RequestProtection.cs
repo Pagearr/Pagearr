@@ -3,12 +3,17 @@ namespace Pagearr.Host.Authentication;
 /// <summary>Browser protections in front of the app: CSRF for /api writes and anti-framing headers.</summary>
 public static class RequestProtection
 {
+    // Scripts only from Pagearr itself, so text from feeds and indexers can never run as code.
+    // Search results show covers straight from their source, hence images from anywhere.
+    private const string ContentSecurityPolicy =
+        "default-src 'self'; img-src 'self' data: http: https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+
     public static IApplicationBuilder UseRequestProtection(this IApplicationBuilder app) => app.Use(async (context, next) =>
     {
         var headers = context.Response.Headers;
         headers["X-Content-Type-Options"] = "nosniff";
         headers["X-Frame-Options"] = "SAMEORIGIN";
-        headers["Content-Security-Policy"] = "frame-ancestors 'self'";
+        headers["Content-Security-Policy"] = ContentSecurityPolicy;
         headers["Referrer-Policy"] = "same-origin";
 
         if (IsCrossSiteWrite(context.Request))

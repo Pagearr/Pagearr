@@ -157,8 +157,9 @@ export function BackupPage() {
         </Alert>
       )}
       <p className={styles.intro}>
-        Pagearr backs up its database every 7 days and keeps scheduled backups for 28 days. Backups
-        are stored in the config folder under <code>Backups</code>.
+        Pagearr backs up its database every 7 days and before every upgrade that changes it, and
+        keeps those backups for 28 days. Backups are stored in the config folder under{' '}
+        <code>Backups</code>.
       </p>
       <Table columns={['', 'Name', 'Size', 'Time', '']}>
         {backups.data?.map((b) => (

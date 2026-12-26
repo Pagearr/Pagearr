@@ -164,10 +164,10 @@ internal static class ArrApi
                     fields[field.Name] = field.Value;
                     break;
                 case "seedCriteria.seedRatio":
-                    fields["seedRatio"] = field.Value;
+                    fields["seedRatio"] = OrNull(field.Value);
                     break;
                 case "seedCriteria.seedTime":
-                    fields["seedTime"] = field.Value;
+                    fields["seedTime"] = OrNull(field.Value);
                     break;
                 case "categories" when field.Value.ValueKind == JsonValueKind.Array:
                     // One list for both kinds here; Pagearr searches books and audiobooks in their own categories.
@@ -183,6 +183,9 @@ internal static class ArrApi
             input.Priority, fields, input.EnableAutomaticSearch, input.EnableInteractiveSearch, input.DownloadClientId ?? existing?.DownloadClientId,
             EnableRss: input.EnableRss, Tags: string.Join(',', Labels(providers, books).Where(label => wanted.Contains(TagId(label)))));
     }
+
+    /// <summary>Clients leave "value" out when it is empty.</summary>
+    private static JsonElement OrNull(JsonElement value) => value.ValueKind == JsonValueKind.Undefined ? JsonSerializer.SerializeToElement<object?>(null) : value;
 
     private static JsonElement Join(IEnumerable<int> ids) => JsonSerializer.SerializeToElement(string.Join(',', ids));
 

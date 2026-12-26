@@ -46,7 +46,7 @@ public class ArrApiTests
                 new { name = "categories", value = new[] { 3030, 7000, 7020 } },
                 new { name = "minimumSeeders", value = 2 },
                 new { name = "seedCriteria.seedRatio", value = ratio },
-                new { name = "seedCriteria.seedTime", value = (int?)null },
+                new { name = "seedCriteria.seedTime" },
                 new { name = "notKnownHere", value = true },
             },
         };

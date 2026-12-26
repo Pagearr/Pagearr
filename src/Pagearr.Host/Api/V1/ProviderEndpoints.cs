@@ -224,6 +224,16 @@ internal static class BookEndpoints
             null => Results.NotFound(),
         });
 
+        api.MapPut("/bookfile/move", (MoveFilesRequest request, BookService books, BookFileService files) =>
+        {
+            if (books.Get(request.FromBookId) is not { } source || books.Get(request.ToBookId) is not { } target)
+            {
+                return Results.NotFound();
+            }
+
+            return files.MoveTo(target, source, request.BookFileIds ?? []) is { } error ? LibraryEndpoints.Validation("files", error) : Results.NoContent();
+        });
+
         api.MapGet("/rename", (int bookId, BookService books, BookFileService files) =>
             books.Get(bookId) is { } book ? Results.Ok(files.Preview(book)) : Results.NotFound());
 
@@ -360,3 +370,5 @@ internal static class BookEndpoints
     private static MediaType? ParseMediaType(string? value) =>
         Enum.TryParse<MediaType>(value, ignoreCase: true, out var type) ? type : null;
 }
+
+public sealed record MoveFilesRequest(int FromBookId, int ToBookId, IReadOnlyList<int>? BookFileIds);

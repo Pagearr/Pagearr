@@ -9,6 +9,7 @@ import { TagInput } from '../../components/TagInput'
 import type { BookMediaType } from '../books/bookTypes'
 import { mediaLabels } from '../books/bookUtils'
 import { booksKey, useBookProfiles, useBookRootFolders } from '../books/useBooks'
+import { chartUrl, countryCode } from './charts'
 import { followsKey, type Follow } from './useFollows'
 
 export function FollowModal({
@@ -25,7 +26,11 @@ export function FollowModal({
   onClose: () => void
 }) {
   const isList = kind === 'list'
-  const [foreignId, setForeignId] = useState(initialForeignId)
+  const [address, setForeignId] = useState(initialForeignId)
+  const [source, setSource] = useState<'apple' | 'openlibrary'>('apple')
+  const [country, setCountry] = useState('us')
+  const [chart, setChart] = useState('top-paid')
+  const [size, setSize] = useState('10')
   const [name, setName] = useState(initialName)
   const [mediaType, setMediaType] = useState(initialMediaType)
   const [newOnly, setNewOnly] = useState(!isList)
@@ -35,6 +40,8 @@ export function FollowModal({
   const folders = useBookRootFolders(mediaType)
   const profiles = useBookProfiles(mediaType)
   const client = useQueryClient()
+  const isChart = isList && source === 'apple'
+  const foreignId = isChart ? chartUrl(countryCode(country), mediaType, chart, size) : address
   const rootFolderId = folder || folders.data?.[0]?.id
   const qualityProfileId = profile || profiles.data?.[0]?.id
 
@@ -67,7 +74,13 @@ export function FollowModal({
           <Button
             variant="primary"
             busy={follow.isPending}
-            disabled={!rootFolderId || !qualityProfileId || !name.trim() || !foreignId.trim()}
+            disabled={
+              !rootFolderId ||
+              !qualityProfileId ||
+              !name.trim() ||
+              !foreignId.trim() ||
+              (isChart && !/^[a-z]{2}$/.test(countryCode(country)))
+            }
             onClick={() => follow.mutate()}
           >
             {isList ? 'Add' : 'Follow'}
@@ -87,6 +100,55 @@ export function FollowModal({
           <FormGroup label="Name">
             {(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} />}
           </FormGroup>
+          <FormGroup label="Source">
+            {(id) => (
+              <SelectInput
+                id={id}
+                value={source}
+                onChange={(e) => setSource(e.target.value as typeof source)}
+              >
+                <option value="apple">Apple Books chart</option>
+                <option value="openlibrary">Open Library reading list</option>
+              </SelectInput>
+            )}
+          </FormGroup>
+        </>
+      )}
+      {isChart && (
+        <>
+          <FormGroup label="Country" help="Two-letter code of the store, such as us, gb or no.">
+            {(id) => (
+              <TextInput
+                id={id}
+                value={country}
+                maxLength={2}
+                onChange={(e) => setCountry(e.target.value)}
+              />
+            )}
+          </FormGroup>
+          {mediaType === 'book' && (
+            <FormGroup label="Chart">
+              {(id) => (
+                <SelectInput id={id} value={chart} onChange={(e) => setChart(e.target.value)}>
+                  <option value="top-paid">Top Paid</option>
+                  <option value="top-free">Top Free</option>
+                </SelectInput>
+              )}
+            </FormGroup>
+          )}
+          <FormGroup label="Books on the Chart">
+            {(id) => (
+              <SelectInput id={id} value={size} onChange={(e) => setSize(e.target.value)}>
+                <option>10</option>
+                <option>25</option>
+                <option>50</option>
+              </SelectInput>
+            )}
+          </FormGroup>
+        </>
+      )}
+      {isList && !isChart && (
+        <>
           <FormGroup
             label="Address"
             help="A public Open Library reading log or list, such as https://openlibrary.org/people/name/books/want-to-read"
@@ -95,7 +157,7 @@ export function FollowModal({
               <TextInput
                 id={id}
                 type="url"
-                value={foreignId}
+                value={address}
                 onChange={(e) => setForeignId(e.target.value)}
               />
             )}

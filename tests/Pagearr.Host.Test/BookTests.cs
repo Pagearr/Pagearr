@@ -491,6 +491,37 @@ public class BookTests
     }
 
     [Test]
+    public async Task Moves_files_to_the_right_book()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary())));
+        var client = await PodcastTests.SignedIn(app);
+        var first = await AddHobbit(client, library);
+        var books = app.Services.GetRequiredService<BookService>();
+        var root = (await client.GetFromJsonAsync<JsonElement>("/api/v1/rootfolder"))[0].GetProperty("id").GetInt32();
+        var (other, _) = await books.AddAsync(new AddBookRequest("openlibrary:OL2W", MediaType.Book, root, books.Get(first)!.QualityProfileId, true, false), default);
+        var source = books.Get(first)!;
+        Directory.CreateDirectory(source.Path);
+        await File.WriteAllTextAsync(Path.Combine(source.Path, "wrong.epub"), "silmarillion");
+        await File.WriteAllTextAsync(Path.Combine(source.Path, "right.mobi"), "hobbit");
+        app.Services.GetRequiredService<Core.MediaFiles.BookFileService>().Rescan(null);
+        var wrong = books.Files(first).Single(f => f.Format == "epub").Id;
+
+        Task<HttpResponseMessage> Move(int to, params int[] ids) => client.PutAsJsonAsync("/api/v1/bookfile/move", new { fromBookId = first, toBookId = to, bookFileIds = ids });
+        Assert.That((await Move(first, wrong)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), "the same book");
+        Assert.That((await Move(other!.Id, wrong, 9999)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), "a file that is not there");
+        Assert.That(books.Files(first), Has.Count.EqualTo(2));
+
+        Assert.That((await Move(other.Id, wrong)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        var moved = books.Files(other.Id).Single();
+        Assert.That(Path.GetFileName(moved.Path), Does.EndWith("The Silmarillion.epub"), "named after its new book");
+        Assert.That(await File.ReadAllTextAsync(moved.Path), Is.EqualTo("silmarillion"));
+        Assert.That(books.Files(first).Single().Format, Is.EqualTo("mobi"));
+    }
+
+    [Test]
     public async Task Editor_changes_many_books()
     {
         var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;

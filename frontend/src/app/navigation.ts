@@ -101,6 +101,7 @@ export const navigation: { label?: string; items: NavItem[] }[] = [
         status: 'health',
         children: [
           { label: 'Status', to: '/system/status', status: 'health' },
+          { label: 'Statistics', to: '/system/statistics' },
           { label: 'Tasks', to: '/system/tasks' },
           { label: 'Backup', to: '/system/backup' },
           { label: 'Updates', to: '/system/updates' },

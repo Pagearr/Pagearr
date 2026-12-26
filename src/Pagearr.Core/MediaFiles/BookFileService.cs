@@ -125,6 +125,96 @@ public sealed class BookFileService(
         }
     }
 
+    /// <summary>Moves files that were matched to the wrong book (Sonarr: Manage Episodes). All of them or none.</summary>
+    /// <returns>What is wrong with the request, or null when the files were moved.</returns>
+    public string? MoveTo(Book target, Book source, IReadOnlyList<int> fileIds)
+    {
+        if (source.Id == target.Id || source.MediaType != target.MediaType)
+        {
+            return "Choose another book of the same media type.";
+        }
+
+        var label = $"{target.AuthorName} - {target.Title}";
+        var done = new Stack<(BookFile File, string To)>();
+        // Always the lowest id first, so two moves in opposite directions cannot wait for each other.
+        lock (books.FileLock(Math.Min(source.Id, target.Id)))
+        {
+            lock (books.FileLock(Math.Max(source.Id, target.Id)))
+            {
+                var files = books.Files(source.Id).Where(f => fileIds.Contains(f.Id)).ToList();
+                if (files.Count == 0 || files.Count != fileIds.Distinct().Count())
+                {
+                    return "Some of the files no longer belong to this book. Reload the page.";
+                }
+
+                var names = files.Select(f => Path.GetFileName(f.Path)).ToList();
+                if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count || names.FirstOrDefault(n => File.Exists(FileNames.Inside(target.Path, n))) is not null)
+                {
+                    return "A file with the same name is already there. Rename or delete it first.";
+                }
+
+                try
+                {
+                    Directory.CreateDirectory(target.Path);
+                    foreach (var file in files)
+                    {
+                        var to = FileNames.Inside(target.Path, Path.GetFileName(file.Path));
+                        File.Move(file.Path, to);
+                        done.Push((file, to));
+                    }
+
+                    using var connection = db.Open();
+                    using var transaction = connection.BeginTransaction();
+                    foreach (var (file, to) in done)
+                    {
+                        connection.Execute("UPDATE \"BookFiles\" SET \"BookId\" = @bookId, \"Path\" = @to WHERE \"Id\" = @Id", new { bookId = target.Id, to, file.Id }, transaction);
+                    }
+
+                    transaction.Commit();
+                }
+                catch (Exception e)
+                {
+                    foreach (var (file, to) in done)
+                    {
+                        try
+                        {
+                            File.Move(to, file.Path);
+                        }
+                        catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
+                        {
+                            logger.LogError("Could not move {To} back to {From}: {Error}", to, file.Path, undo.Message);
+                        }
+                    }
+
+                    if (e is IOException or UnauthorizedAccessException)
+                    {
+                        return e.Message;
+                    }
+
+                    throw;
+                }
+
+                BookService.DeleteEmptyFolders(source.Path, includeRoot: false);
+            }
+        }
+
+        foreach (var (file, to) in done)
+        {
+            history.Add(HistoryEventType.FileRenamed, target.MediaType, label, target.Id, message: $"Moved from {source.AuthorName} - {source.Title}: {file.Path} → {to}");
+        }
+
+        try
+        {
+            Rename(target);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Moved the files to {Book}, but could not rename them: {Error}", label, e.Message);
+        }
+
+        return null;
+    }
+
     /// <summary>Finds files that were deleted from, changed on or added to the disk outside Pagearr.</summary>
     public void Rescan(int? bookId)
     {

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   BellPlus,
   BookOpen,
+  Files,
   Folder,
   HardDrive,
   FolderPen,
@@ -32,6 +33,7 @@ import { DetailHero, DetailOverview, HeroChip } from '../library/DetailHero'
 import type { Book } from './bookTypes'
 import { mediaLabels } from './bookUtils'
 import { QueueStatus } from './BookQueueTable'
+import { ManageFilesModal } from './ManageFilesModal'
 import { RenameModal } from './RenameModal'
 import { ReleaseSearchModal } from './ReleaseSearchModal'
 import {
@@ -54,6 +56,7 @@ export function BookDetailPage() {
   const search = useCommand('BookSearch', [booksKey])
   const rescan = useCommand('RescanBooks', [booksKey])
   const [renaming, setRenaming] = useState(false)
+  const [managing, setManaging] = useState(false)
   const [following, setFollowing] = useState(false)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -150,6 +153,12 @@ export function BookDetailPage() {
             onClick={() => setRenaming(true)}
             disabled={b.fileCount === 0}
           />
+          <ToolbarButton
+            icon={<Files size={20} />}
+            label="Manage Files"
+            onClick={() => setManaging(true)}
+            disabled={b.fileCount === 0}
+          />
           <ToolbarSeparator />
           <ToolbarButton
             icon={<Pencil size={20} />}
@@ -229,6 +238,7 @@ export function BookDetailPage() {
           onClose={() => setFollowing(false)}
         />
       )}
+      {managing && <ManageFilesModal book={b} onClose={() => setManaging(false)} />}
       {renaming && <RenameModal book={b} onClose={() => setRenaming(false)} />}
       {editing && <EditBookModal book={b} onClose={() => setEditing(false)} />}
       {deleting && (

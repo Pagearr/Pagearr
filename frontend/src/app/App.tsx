@@ -26,6 +26,7 @@ import { CutoffUnmetPage, MissingPage } from '../features/wanted/WantedPages'
 import { GeneralSettingsPage, SettingsIndexPage } from '../features/settings/SettingsPages'
 import { settingsSections } from '../features/settings/settingsSections'
 import { UiSettingsPage } from '../features/settings/UiSettingsPage'
+import { StatisticsPage } from '../features/system/StatisticsPage'
 import { StatusPage } from '../features/system/StatusPage'
 import { AppShell } from './AppShell'
 
@@ -90,6 +91,7 @@ export function App() {
             />
           ))}
         <Route path="system/status" element={<StatusPage />} />
+        <Route path="system/statistics" element={<StatisticsPage />} />
         <Route path="system/tasks" element={<TasksPage />} />
         <Route path="system/backup" element={<BackupPage />} />
         <Route path="system/logs" element={<LogsPage />} />

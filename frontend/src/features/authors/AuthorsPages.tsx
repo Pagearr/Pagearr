@@ -44,7 +44,13 @@ export function FollowingSection({ lists = false }: { lists?: boolean }) {
               {f.lastError && <div className={styles.muted}>{f.lastError}</div>}
             </Cell>
             <Cell>
-              {f.kind === 'author' ? 'Author' : f.kind === 'series' ? 'Series' : 'Open Library'}
+              {f.kind === 'author'
+                ? 'Author'
+                : f.kind === 'series'
+                  ? 'Series'
+                  : f.foreignId.includes('apple.com')
+                    ? 'Apple Books'
+                    : 'Open Library'}
             </Cell>
             <Cell>
               {f.newOnly ? 'New' : 'All'} {mediaLabels[f.mediaType].plural.toLowerCase()}

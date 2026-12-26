@@ -62,9 +62,9 @@ public sealed class FollowService(DbConnectionFactory db, BookService books, Met
             return (null, "Choose an author, a series or a list.");
         }
 
-        if (input.Kind == WorkSource.List && Metadata.OpenLibrary.ListPath(input.ForeignId) is null)
+        if (input.Kind == WorkSource.List && Metadata.OpenLibrary.ListPath(input.ForeignId) is null && !Metadata.AppleBooks.IsChart(input.ForeignId))
         {
-            return (null, "Enter the address of a public Open Library reading list, such as https://openlibrary.org/people/name/books/want-to-read");
+            return (null, "Choose an Apple Books chart, or enter the address of a public Open Library reading list, such as https://openlibrary.org/people/name/books/want-to-read");
         }
 
         if (books.ValidateTarget(input.MediaType, input.RootFolderId, input.QualityProfileId) is { } error)

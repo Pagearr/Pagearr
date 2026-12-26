@@ -566,6 +566,17 @@ public sealed class BookSearchTask(ReleaseService releases) : IPagearrTask
     public Task ExecuteAsync(int? itemId, CancellationToken cancellationToken) => releases.SearchMissingAsync(itemId, cancellationToken);
 }
 
+public sealed class RssSyncTask(ReleaseService releases) : IPagearrTask
+{
+    public string Name => "RssSync";
+
+    public string DisplayName => "RSS Sync";
+
+    public TimeSpan DefaultInterval => TimeSpan.FromMinutes(15);
+
+    public Task ExecuteAsync(int? itemId, CancellationToken cancellationToken) => releases.RssSyncAsync(cancellationToken);
+}
+
 public sealed class CheckDownloadsTask(DownloadTracker tracker) : IPagearrTask
 {
     public string Name => "CheckDownloads";

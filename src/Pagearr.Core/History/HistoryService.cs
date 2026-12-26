@@ -16,6 +16,7 @@ public enum HistoryEventType
     DownloadRemoved = 8,
     ManuallyImported = 9,
     ImportUnmatched = 10,
+    FileRenamed = 11,
 }
 
 public sealed record HistoryItem

@@ -50,7 +50,11 @@ public sealed class HealthService(
     {
         var results = new List<HealthCheckResult>();
         var folders = rootFolders.All();
-        var minimumMb = int.TryParse(config.Get("MinimumFreeSpaceMb"), out var mb) ? mb : EpisodeDownloader.DefaultMinimumFreeSpaceMb;
+        var (minimumMb, recycleBin, _) = config.MediaManagementOptions();
+        if (recycleBin.Length > 0 && RootFolderService.CheckWritable(recycleBin) is { } binError)
+        {
+            results.Add(new("RecycleBinCheck", HealthLevel.Error, binError, "Files are not deleted or replaced until the recycle bin works again. See Settings > Media Management."));
+        }
 
         if (folders.Count == 0)
         {
@@ -98,6 +102,11 @@ public sealed class HealthService(
         {
             results.Add(new("IndexerCheck", HealthLevel.Warning, "No indexer is enabled, so Pagearr cannot search for books.",
                 "Add Prowlarr or a Torznab/Newznab indexer under Settings > Indexers."));
+        }
+        else if (wanted.Count > 0 && (config.IndexerOptions().RssSyncIntervalMinutes == 0 || !providers.Available(ProviderKind.Indexer).Any(i => i.EnableRss)))
+        {
+            results.Add(new("IndexerRssCheck", HealthLevel.Warning, "No indexer has RSS sync enabled, so Pagearr will not grab new releases as they appear.",
+                "Enable RSS on an indexer and set an RSS sync interval under Settings > Indexers."));
         }
 
         if (wanted.Count > 0 && providers.Available(ProviderKind.DownloadClient).Count == 0)

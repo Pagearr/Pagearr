@@ -15,6 +15,8 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 ## Features
 
 - Books, audiobooks and podcasts as sections of one app, with one database, API and container
+- New releases are grabbed as they appear (RSS sync), with a scheduled search as backup
+- File naming formats with rename preview, a recycle bin and disk rescans
 - Podcasts: RSS feeds, automatic episode downloads, retention
 - Books and audiobooks: Open Library metadata, quality profiles with format preferences and
   upgrades, manual and automatic search with rejection reasons, blocklist

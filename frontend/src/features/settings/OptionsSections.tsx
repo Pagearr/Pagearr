@@ -83,6 +83,11 @@ function IndexerOptionsForm({ initial }: { initial: IndexerOptions }) {
         'Maximum Size (MB)',
         'Maximum size for a release to be grabbed in MB. Set to zero to set to unlimited.',
       )}
+      {num(
+        'rssSyncIntervalMinutes',
+        'RSS Sync Interval (minutes)',
+        'How often Pagearr reads new releases from your indexers, 10 to 120 minutes. Set to zero to disable (this will stop all automatic release grabbing from RSS).',
+      )}
       <SaveBar save={save} />
     </Section>
   )

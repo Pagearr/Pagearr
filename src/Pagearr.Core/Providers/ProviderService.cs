@@ -31,6 +31,9 @@ public sealed record ProviderDefinition
 
     public DateTime? DisabledUntil { get; init; }
 
+    /// <summary>Indexers: new releases are fetched by RSS sync.</summary>
+    public bool EnableRss { get; init; } = true;
+
     /// <summary>Indexers: used by automatic (scheduled) search.</summary>
     public bool EnableAutomaticSearch { get; init; } = true;
 
@@ -67,7 +70,8 @@ public sealed record ProviderInput(
     bool? EnableInteractiveSearch = null,
     int? DownloadClientId = null,
     bool? RemoveCompletedDownloads = null,
-    bool? RemoveFailedDownloads = null);
+    bool? RemoveFailedDownloads = null,
+    bool? EnableRss = null);
 
 public sealed class ProviderValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception(errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Invalid settings.")
@@ -129,9 +133,9 @@ public sealed class ProviderService(
         var id = connection.ExecuteScalar<int>(
             """
             INSERT INTO "Providers" ("Kind", "Name", "Implementation", "Settings", "Enabled", "Priority", "FailureCount",
-                "EnableAutomaticSearch", "EnableInteractiveSearch", "DownloadClientId", "RemoveCompletedDownloads", "RemoveFailedDownloads")
+                "EnableRss", "EnableAutomaticSearch", "EnableInteractiveSearch", "DownloadClientId", "RemoveCompletedDownloads", "RemoveFailedDownloads")
             VALUES (@kind, @name, @implementation, @settings, @Enabled, @priority, 0,
-                @auto, @interactive, @clientId, @removeCompleted, @removeFailed) RETURNING "Id"
+                @rss, @auto, @interactive, @clientId, @removeCompleted, @removeFailed) RETURNING "Id"
             """,
             new
             {
@@ -141,6 +145,7 @@ public sealed class ProviderService(
                 settings = Serialize(settings),
                 input.Enabled,
                 priority = Priority(input),
+                rss = input.EnableRss ?? true,
                 auto = input.EnableAutomaticSearch ?? true,
                 interactive = input.EnableInteractiveSearch ?? true,
                 clientId = input.DownloadClientId ?? 0,
@@ -165,7 +170,7 @@ public sealed class ProviderService(
             """
             UPDATE "Providers" SET "Name" = @name, "Settings" = @settings, "Enabled" = @Enabled, "Priority" = @priority,
                 "FailureCount" = 0, "DisabledUntil" = NULL, "LastError" = NULL,
-                "EnableAutomaticSearch" = @auto, "EnableInteractiveSearch" = @interactive, "DownloadClientId" = @clientId,
+                "EnableRss" = @rss, "EnableAutomaticSearch" = @auto, "EnableInteractiveSearch" = @interactive, "DownloadClientId" = @clientId,
                 "RemoveCompletedDownloads" = @removeCompleted, "RemoveFailedDownloads" = @removeFailed
             WHERE "Id" = @id
             """,
@@ -176,6 +181,7 @@ public sealed class ProviderService(
                 settings = Serialize(settings),
                 input.Enabled,
                 priority = Priority(input),
+                rss = input.EnableRss ?? existing.EnableRss,
                 auto = input.EnableAutomaticSearch ?? existing.EnableAutomaticSearch,
                 interactive = input.EnableInteractiveSearch ?? existing.EnableInteractiveSearch,
                 clientId = input.DownloadClientId ?? existing.DownloadClientId,
@@ -341,6 +347,7 @@ public sealed class ProviderService(
             LastFailure = row.LastFailure is { } f ? DateTime.SpecifyKind(f, DateTimeKind.Utc) : null,
             FailureCount = row.FailureCount,
             DisabledUntil = row.DisabledUntil is { } d ? DateTime.SpecifyKind(d, DateTimeKind.Utc) : null,
+            EnableRss = row.EnableRss,
             EnableAutomaticSearch = row.EnableAutomaticSearch,
             EnableInteractiveSearch = row.EnableInteractiveSearch,
             DownloadClientId = row.DownloadClientId,
@@ -394,6 +401,8 @@ public sealed class ProviderService(
         public int FailureCount { get; set; }
 
         public DateTime? DisabledUntil { get; set; }
+
+        public bool EnableRss { get; set; }
 
         public bool EnableAutomaticSearch { get; set; }
 

@@ -235,6 +235,7 @@ const historyEvents: Record<HistoryEventType, [string, Kind]> = {
   importUnmatched: ['Unmatched', 'warning'],
   downloadRemoved: ['Removed', 'warning'],
   fileDeleted: ['File deleted', 'warning'],
+  fileRenamed: ['File renamed', 'default'],
   refreshFailed: ['Refresh failed', 'warning'],
 }
 
@@ -246,6 +247,7 @@ const eventFilters: [string, string][] = [
   ['downloadFailed,importFailed', 'Failed'],
   ['importUnmatched', 'Unmatched'],
   ['downloadRemoved,fileDeleted', 'Removed and deleted'],
+  ['fileRenamed', 'Renamed'],
   ['added', 'Added'],
 ]
 

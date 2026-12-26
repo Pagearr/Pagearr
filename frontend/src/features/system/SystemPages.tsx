@@ -44,7 +44,13 @@ function TaskRow({ task }: { task: ScheduledTask }) {
       <Cell>{formatInterval(task.intervalMinutes)}</Cell>
       <Cell>{formatDateTime(task.lastExecution)}</Cell>
       <Cell>
-        {running ? <Label kind="primary">Running</Label> : formatDateTime(task.nextExecution)}
+        {running ? (
+          <Label kind="primary">Running</Label>
+        ) : task.intervalMinutes === 0 ? (
+          '-'
+        ) : (
+          formatDateTime(task.nextExecution)
+        )}
       </Cell>
       <Cell>
         <IconButton

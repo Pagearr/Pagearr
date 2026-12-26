@@ -104,6 +104,19 @@ public class IndexerTests
     }
 
     [Test]
+    public async Task Rss_leaves_out_the_query_and_indexers_without_rss()
+    {
+        var newznab = new Fake(_ => Respond(NewznabFeed));
+        await new Newznab(newznab).SearchAsync(new NewznabSettings { BaseUrl = "http://i" }, Book with { Query = "" }, default);
+        Assert.That(newznab.Requests[0].RequestUri!.Query, Does.StartWith("?t=search&cat=7000"));
+
+        const string indexers = """[{"id":4,"name":"Rss","enable":true,"supportsRss":true},{"id":9,"name":"Search only","enable":true,"supportsRss":false}]""";
+        var prowlarr = new Fake(r => Respond(r.RequestUri!.AbsolutePath.EndsWith("/indexer", StringComparison.Ordinal) ? indexers : "[]"));
+        await new Prowlarr(prowlarr).SearchAsync(new ProwlarrSettings { BaseUrl = "http://p", ApiKey = "k" }, Book with { Query = "" }, default);
+        Assert.That(prowlarr.Requests.Skip(1).Single().RequestUri!.Query, Does.Contain("indexerIds=4"));
+    }
+
+    [Test]
     public async Task Prowlarr_parses_json_and_sends_api_key()
     {
         const string json = """

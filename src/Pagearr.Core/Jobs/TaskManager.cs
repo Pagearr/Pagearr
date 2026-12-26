@@ -143,6 +143,13 @@ public sealed class TaskManager(
             .OrderBy(t => t.DisplayName)];
     }
 
+    /// <summary>Changes how often a scheduled task runs; 0 turns the schedule off.</summary>
+    public void SetInterval(string name, int minutes)
+    {
+        using var connection = db.Open();
+        connection.Execute("UPDATE \"ScheduledTasks\" SET \"Interval\" = @minutes WHERE \"TypeName\" = @name", new { minutes, name });
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         EnsureScheduledTasks();
@@ -182,7 +189,7 @@ public sealed class TaskManager(
     {
         try
         {
-            foreach (var task in ScheduledTasks().Where(t => t.NextExecution <= DateTime.UtcNow && !t.IsRunning))
+            foreach (var task in ScheduledTasks().Where(t => t.IntervalMinutes > 0 && t.NextExecution <= DateTime.UtcNow && !t.IsRunning))
             {
                 Push(task.Name, trigger: "scheduled");
             }

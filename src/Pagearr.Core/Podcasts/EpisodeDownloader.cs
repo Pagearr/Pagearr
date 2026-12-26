@@ -4,6 +4,7 @@ using Pagearr.Common;
 using Pagearr.Core.Configuration;
 using Pagearr.Core.History;
 using Pagearr.Core.Http;
+using Pagearr.Core.MediaFiles;
 
 namespace Pagearr.Core.Podcasts;
 
@@ -58,7 +59,6 @@ public sealed class EpisodeDownloader(
     private readonly ConcurrentDictionary<int, QueueItem> _active = new();
 
     /// <summary>Default minimum free space, as in Sonarr's Media Management settings.</summary>
-    public const int DefaultMinimumFreeSpaceMb = 100;
 
     public IReadOnlyList<QueueItem> Active() => [.. _active.Values.OrderBy(i => i.Started)];
 
@@ -112,7 +112,7 @@ public sealed class EpisodeDownloader(
             }
 
             var size = result.Response.Content.Headers.ContentLength ?? episode.EnclosureLength;
-            EnsureFreeSpace(podcast.Path, size);
+            DiskSpace.Ensure(podcast.Path, size ?? 0, config.MediaManagementOptions().MinimumFreeSpaceMb);
 
             var extension = Extension(result.FinalUri, result.Response.Content.Headers.ContentType?.MediaType ?? episode.EnclosureType);
             var name = FileNames.Clean($"{episode.PublishDate:yyyy-MM-dd} - {episode.Title}".TrimStart(' ', '-'), $"Episode {episode.Id}");
@@ -182,25 +182,6 @@ public sealed class EpisodeDownloader(
             {
                 TryDelete(file);
             }
-        }
-    }
-
-    private void EnsureFreeSpace(string folder, long? size)
-    {
-        var minimumMb = int.TryParse(config.Get("MinimumFreeSpaceMb"), out var mb) ? mb : DefaultMinimumFreeSpaceMb;
-        long free;
-        try
-        {
-            free = new DriveInfo(folder).AvailableFreeSpace;
-        }
-        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException)
-        {
-            return;
-        }
-
-        if (free - (size ?? 0) < minimumMb * 1024L * 1024)
-        {
-            throw new IOException($"Not enough free space in '{folder}' ({free / 1024 / 1024} MB free, minimum is {minimumMb} MB).");
         }
     }
 

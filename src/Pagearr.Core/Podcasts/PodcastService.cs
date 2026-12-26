@@ -5,6 +5,7 @@ using Pagearr.Core.Datastore;
 using Pagearr.Core.History;
 using Pagearr.Core.Http;
 using Pagearr.Core.MediaCovers;
+using Pagearr.Core.MediaFiles;
 using Pagearr.Core.RootFolders;
 
 namespace Pagearr.Core.Podcasts;
@@ -115,6 +116,7 @@ public sealed class PodcastService(
     RootFolderService rootFolders,
     HistoryService history,
     MediaCoverService covers,
+    RecycleBin recycleBin,
     ILogger<PodcastService> logger)
 {
     private const long MaxFeedBytes = 50L * 1024 * 1024;
@@ -556,7 +558,7 @@ public sealed class PodcastService(
         {
             // Only ever delete inside the podcast's own folder.
             var full = FileNames.Inside(podcast.Path, System.IO.Path.GetRelativePath(podcast.Path, path));
-            File.Delete(full);
+            recycleBin.Delete(full);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {

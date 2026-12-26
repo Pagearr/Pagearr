@@ -1,5 +1,6 @@
 using Pagearr.Common;
 using Pagearr.Core.Books;
+using Pagearr.Core.MediaFiles;
 
 namespace Pagearr.Core.Test;
 
@@ -77,6 +78,11 @@ public class ReleaseTitleTests
         Assert.That(File.ReadAllText(target), Is.EqualTo("new"));
         Assert.That(File.Exists(source), Is.True);
         ImportService.Place([(target, target)]);
+
+        // The replaced file is offered to the recycle bin first, and stays when the bin refuses.
+        Assert.Throws<IOException>(() => ImportService.Place([(source, target)], _ => throw new IOException("bin is gone")));
+        Assert.That(File.Exists(target), Is.True);
+        Assert.Throws<IOException>(() => DiskSpace.Ensure(folder, long.MaxValue / 2, 0));
         Assert.That(File.ReadAllText(target), Is.EqualTo("new"));
         Directory.Delete(folder, recursive: true);
     }

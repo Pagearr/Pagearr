@@ -62,7 +62,7 @@ public abstract class NewznabBase<TSettings>(IHttpClientFactory http) : Provider
             extra = "&" + extra;
         }
 
-        var doc = await GetAsync(s, $"t=search&q={Uri.EscapeDataString(criteria.Query)}&cat={Uri.EscapeDataString(cats)}&extended=1&limit=100{extra}", cancellationToken);
+        var doc = await GetAsync(s, $"t=search{(criteria.Query.Length > 0 ? "&q=" + Uri.EscapeDataString(criteria.Query) : string.Empty)}&cat={Uri.EscapeDataString(cats)}&extended=1&limit=100{extra}", cancellationToken);
         var releases = doc.Descendants("item").Select(Parse).OfType<ReleaseInfo>();
         if (s is TorznabSettings t)
         {

@@ -70,9 +70,10 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
             <span className={styles.labels}>
               {kind === 'indexer' ? (
                 <>
+                  {p.enableRss && <Label on>RSS</Label>}
                   {p.enableAutomaticSearch && <Label on>Automatic Search</Label>}
                   {p.enableInteractiveSearch && <Label on>Interactive Search</Label>}
-                  {!p.enableAutomaticSearch && !p.enableInteractiveSearch && (
+                  {!p.enableRss && !p.enableAutomaticSearch && !p.enableInteractiveSearch && (
                     <Label>Disabled</Label>
                   )}
                 </>
@@ -239,6 +240,7 @@ function EditModal({
   const [name, setName] = useState(provider.name)
   const [enabled, setEnabled] = useState(provider.enabled)
   const [priority, setPriority] = useState(provider.priority || 25)
+  const [rss, setRss] = useState(provider.enableRss ?? true)
   const [autoSearch, setAutoSearch] = useState(provider.enableAutomaticSearch ?? true)
   const [interactive, setInteractive] = useState(provider.enableInteractiveSearch ?? true)
   const [clientId, setClientId] = useState(provider.downloadClientId ?? 0)
@@ -256,7 +258,8 @@ function EditModal({
 
   const input = (): ProviderInput =>
     kind === 'indexer'
-      ? buildInput(provider, name, autoSearch || interactive, priority, values, {
+      ? buildInput(provider, name, rss || autoSearch || interactive, priority, values, {
+          enableRss: rss,
           enableAutomaticSearch: autoSearch,
           enableInteractiveSearch: interactive,
           downloadClientId: clientId,
@@ -401,6 +404,12 @@ function EditModal({
       </FormGroup>
       {kind === 'indexer' ? (
         <>
+          {check(
+            'Enable RSS',
+            rss,
+            setRss,
+            'Will be used when Pagearr periodically looks for releases via RSS Sync',
+          )}
           {check(
             'Enable Automatic Search',
             autoSearch,

@@ -25,6 +25,7 @@ export type ProviderResource = {
   disabledUntil: string | null
   fields: FieldSchema[]
   protocol: 'usenet' | 'torrent' | null
+  enableRss: boolean
   enableAutomaticSearch: boolean
   enableInteractiveSearch: boolean
   /** 0 = any download client. */
@@ -41,6 +42,7 @@ export type ProviderInput = {
   enabled: boolean
   priority: number
   fields: Record<string, unknown>
+  enableRss?: boolean
   enableAutomaticSearch?: boolean
   enableInteractiveSearch?: boolean
   downloadClientId?: number
@@ -57,6 +59,8 @@ export type IndexerOptions = {
   minimumAgeMinutes: number
   retentionDays: number
   maximumSizeMb: number
+  /** 0 = off. */
+  rssSyncIntervalMinutes: number
 }
 export type DownloadClientOptions = {
   enableCompletedDownloadHandling: boolean

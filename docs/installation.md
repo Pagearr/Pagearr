@@ -103,7 +103,8 @@ the libraries, and `user` set to the UID:GID of the account that owns them.
 5. Books and audiobooks: add an indexer under **Settings > Indexers** (Prowlarr is easiest: URL
    like `http://prowlarr:9696` and its API key) and a download client under
    **Settings > Download Clients** (for example qBittorrent, Transmission, Deluge, SABnzbd or NZBGet), press **Test** on both, then
-   **Books > Add New**. Pagearr searches every 6 hours, or press **Search** on a book.
+   **Books > Add New**. Pagearr reads new releases from your indexers every
+   15 minutes (RSS sync) and searches every 6 hours, or press **Search** on a book.
 
 The API key is under **Settings > General** and is sent in the `X-Api-Key` header.
 

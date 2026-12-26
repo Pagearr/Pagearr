@@ -90,3 +90,32 @@
   padding-left: 20px;
   color: var(--dangerColor);
 }
+
+.rename {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.rename del,
+.rename ins {
+  text-decoration: none;
+}
+
+.rename del::before {
+  content: '- ';
+}
+
+.rename ins::before {
+  content: '+ ';
+}
+
+.rename del {
+  color: var(--dangerColor);
+}
+
+.rename ins {
+  color: var(--successColor);
+}

@@ -15,8 +15,6 @@ internal static class LibraryEndpoints
 {
     public sealed record AddRootFolderRequest(string? Path, MediaType MediaType);
 
-    public sealed record MediaManagementConfig(int MinimumFreeSpaceMb);
-
     public sealed record DirectoryEntry(string Name, string Path);
 
     public sealed record FileSystemResult(string? Parent, IReadOnlyList<DirectoryEntry> Directories);
@@ -111,17 +109,72 @@ internal static class LibraryEndpoints
             }
         });
 
-        api.MapGet("/config/mediamanagement", (ConfigRepository config) => new MediaManagementConfig(MinimumFreeSpace(config)));
+        api.MapGet("/config/mediamanagement", (ConfigRepository config) => config.MediaManagementOptions());
 
-        api.MapPut("/config/mediamanagement", (MediaManagementConfig request, ConfigRepository config) =>
+        api.MapPut("/config/mediamanagement", (MediaManagementOptions request, ConfigRepository config, RootFolderService roots, WatchFolderService watch) =>
         {
             if (request.MinimumFreeSpaceMb is < 0 or > 10_000_000)
             {
                 return Validation("minimumFreeSpaceMb", "Enter a value between 0 and 10000000 MB.");
             }
 
-            config.Set("MinimumFreeSpaceMb", request.MinimumFreeSpaceMb.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            return Results.Ok(new MediaManagementConfig(request.MinimumFreeSpaceMb));
+            if (request.RecycleBinCleanupDays is < 0 or > 3650)
+            {
+                return Validation("recycleBinCleanupDays", "Enter a value between 0 and 3650 days.");
+            }
+
+            var bin = (request.RecycleBin ?? string.Empty).Trim();
+            if (bin.Length > 0)
+            {
+                if (!Path.IsPathFullyQualified(bin) || !Directory.Exists(bin))
+                {
+                    return Validation("recycleBin", "Folder not found. Create it first and enter the full path.");
+                }
+
+                bin = Path.TrimEndingDirectorySeparator(Path.GetFullPath(bin));
+                if (roots.All().Select(r => r.Path).Concat(watch.Folders().Select(w => w.Path)).FirstOrDefault(p => RootFolderService.SamePath(p, bin) || RootFolderService.IsInside(bin, p)) is { } library)
+                {
+                    return Validation("recycleBin", $"The recycle bin cannot be inside '{library}'; its files would be imported again.");
+                }
+
+                if (RootFolderService.CheckWritable(bin) is { } error)
+                {
+                    return Validation("recycleBin", error);
+                }
+            }
+
+            config.Save(request with { RecycleBin = bin });
+            return Results.Ok(config.MediaManagementOptions());
+        });
+
+        api.MapGet("/config/naming", (ConfigRepository config) => config.NamingOptions());
+
+        api.MapPut("/config/naming", (NamingOptions request, ConfigRepository config) =>
+        {
+            if (BookNaming.Validate(request) is { Count: > 0 } errors)
+            {
+                return Results.ValidationProblem(errors, detail: errors.Values.First()[0]);
+            }
+
+            config.Save(request);
+            return Results.Ok(config.NamingOptions());
+        });
+
+        api.MapGet("/config/naming/examples", ([AsParameters] NamingOptions options) =>
+        {
+            if (BookNaming.Validate(options) is { Count: > 0 } errors)
+            {
+                return Results.ValidationProblem(errors, detail: errors.Values.First()[0]);
+            }
+
+            var example = new Book { AuthorName = "Frank Herbert", Title = "Dune Messiah", Series = "Dune Chronicles", Year = 1969 };
+            return Results.Ok(new
+            {
+                Book = BookNaming.FileNamesFor(options, example, ["original file name.epub"])[0],
+                Audiobook = BookNaming.FileNamesFor(options, example, ["01 original.mp3", "02 original.mp3"])[0],
+                AuthorFolder = BookNaming.AuthorFolder(options, example),
+                BookFolder = BookNaming.BookFolder(options, example),
+            });
         });
 
         var podcasts = api.MapGroup("/podcast");
@@ -189,9 +242,6 @@ internal static class LibraryEndpoints
                 lastModified: File.GetLastWriteTimeUtc(file));
         });
     }
-
-    public static int MinimumFreeSpace(ConfigRepository config) =>
-        int.TryParse(config.Get("MinimumFreeSpaceMb"), out var mb) ? mb : EpisodeDownloader.DefaultMinimumFreeSpaceMb;
 
     internal static IResult Validation(string field, string message) =>
         Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] }, detail: message);

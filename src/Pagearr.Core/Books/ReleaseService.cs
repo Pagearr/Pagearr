@@ -29,6 +29,7 @@ public sealed partial class ReleaseService(
     ReleaseProfileService releaseProfiles,
     ILogger<ReleaseService> logger)
 {
+    private readonly SemaphoreSlim _automaticGrab = new(1);
     private readonly Dictionary<string, (DateTime At, IReadOnlyList<ReleaseDecision> Decisions)> _cache = [];
 
     /// <summary>Detects the file format from a release title: explicit extensions or common tags.</summary>
@@ -71,7 +72,7 @@ public sealed partial class ReleaseService(
 
         var title = book.Title.Split(':')[0];
         var criteria = new SearchCriteria($"{book.AuthorName} {title}", book.AuthorName, book.Title, book.MediaType);
-        var releases = await GatherAsync(criteria);
+        var releases = await GatherAsync(indexers, criteria, errors, cancellationToken);
         var decisions = Decide(book, profile, releases);
 
         // Like Readarr: posts often leave the author out or mangle it, so fall back to the title alone.
@@ -79,7 +80,7 @@ public sealed partial class ReleaseService(
         {
             foreach (var query in new[] { title, ReleaseTitle.WithoutAccents(title) }.Distinct())
             {
-                releases = [.. releases.Concat(await GatherAsync(criteria with { Query = query })).DistinctBy(r => (r.IndexerId, r.Guid))];
+                releases = [.. releases.Concat(await GatherAsync(indexers, criteria with { Query = query }, errors, cancellationToken)).DistinctBy(r => (r.IndexerId, r.Guid))];
             }
 
             decisions = Decide(book, profile, releases);
@@ -92,8 +93,12 @@ public sealed partial class ReleaseService(
 
         books.MarkSearched(book.Id);
         return (decisions, errors);
+    }
 
-        async Task<List<ReleaseInfo>> GatherAsync(SearchCriteria query) => (await Task.WhenAll(indexers.Select(async x =>
+    /// <summary>Asks every indexer at once; one that fails is recorded and skipped.</summary>
+    private async Task<List<ReleaseInfo>> GatherAsync(
+        IReadOnlyList<(ProviderDefinition Definition, IIndexer Provider, IProviderSettings Settings)> indexers, SearchCriteria query, List<string> errors, CancellationToken cancellationToken) =>
+        (await Task.WhenAll(indexers.Select(async x =>
         {
             try
             {
@@ -112,7 +117,6 @@ public sealed partial class ReleaseService(
                 return [];
             }
         }))).SelectMany(r => r).DistinctBy(r => (r.IndexerId, r.Guid)).ToList();
-    }
 
     public IReadOnlyList<ReleaseDecision> Decide(Book book, QualityProfile profile, IReadOnlyList<ReleaseInfo> releases)
     {
@@ -313,7 +317,7 @@ public sealed partial class ReleaseService(
         var candidates = books.All()
             .Where(b => bookId is null ? b.Monitored && (b.LastSearch is null || b.LastSearch < DateTime.UtcNow.AddHours(-12)) : b.Id == bookId)
             .Where(b => !active.Contains(b.Id))
-            .Where(b => b.FileCount == 0 || (books.Profile(b.QualityProfileId) is { UpgradeAllowed: true } p && p.Rank(b.Format) > p.Rank(p.Cutoff)))
+            .Where(NeedsRelease)
             .Take(bookId is null ? 20 : 1)
             .ToList();
         foreach (var book in candidates)
@@ -321,9 +325,88 @@ public sealed partial class ReleaseService(
             var (decisions, _) = await SearchAsync(book, cancellationToken, interactive: false);
             if (decisions.FirstOrDefault(d => d.Approved) is { } best)
             {
-                await GrabAsync(book, best, cancellationToken);
+                await GrabAutomaticallyAsync(book, best, includeBlocked: bookId is null, cancellationToken);
             }
         }
+    }
+
+    /// <summary>
+    /// RSS sync, as in Sonarr: reads the newest releases once per media type and grabs what monitored books are waiting for.
+    /// ponytail: reads one page (up to 100 releases per indexer); the scheduled search finds what a busier indexer pushed past that.
+    /// </summary>
+    public async Task RssSyncAsync(CancellationToken cancellationToken)
+    {
+        var active = ActiveDownloadBookIds(includeBlocked: true);
+        var wanted = books.All().Where(b => b.Monitored && !active.Contains(b.Id)).Where(NeedsRelease).ToLookup(b => b.MediaType);
+        var indexers = providers.Available<IIndexer, IProviderSettings>(ProviderKind.Indexer).Where(x => x.Definition.EnableRss).ToList();
+        if (indexers.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var group in wanted)
+        {
+            var errors = new List<string>();
+            var releases = await GatherAsync(indexers, new SearchCriteria(string.Empty, null, null, group.Key), errors, cancellationToken);
+            foreach (var error in errors)
+            {
+                logger.LogWarning("RSS sync: {Error}", error);
+            }
+
+            var grabbed = 0;
+            foreach (var book in group)
+            {
+                var matching = releases.Where(r => ReleaseTitle.Matches(r.Title, book.Title, book.AuthorName)).ToList();
+                if (matching.Count == 0 || books.Profile(book.QualityProfileId) is not { } profile)
+                {
+                    continue;
+                }
+
+                // The feed repeats itself: what was grabbed once and then removed must not come back every quarter of an hour.
+                var earlier = GrabbedTitles(book.Id);
+                if (Decide(book, profile, matching).FirstOrDefault(d => d.Approved && !earlier.Contains(d.Release.Title)) is { } best
+                    && await GrabAutomaticallyAsync(book, best, includeBlocked: true, cancellationToken))
+                {
+                    grabbed++;
+                }
+            }
+
+            logger.LogInformation("RSS sync: {Count} {MediaType} releases read, {Grabbed} grabbed", releases.Count, group.Key, grabbed);
+        }
+    }
+
+    private bool NeedsRelease(Book book) =>
+        book.FileCount == 0 || (books.Profile(book.QualityProfileId) is { UpgradeAllowed: true } p && p.Rank(book.Format) > p.Rank(p.Cutoff));
+
+    /// <summary>RSS sync and searches can run at the same time; only the first may grab a release for a book.</summary>
+    private async Task<bool> GrabAutomaticallyAsync(Book book, ReleaseDecision decision, bool includeBlocked, CancellationToken cancellationToken)
+    {
+        await _automaticGrab.WaitAsync(cancellationToken);
+        try
+        {
+            if (ActiveDownloadBookIds(includeBlocked).Contains(book.Id))
+            {
+                return false;
+            }
+
+            var error = await GrabAsync(book, decision, cancellationToken);
+            if (error is not null)
+            {
+                logger.LogWarning("Could not grab {Release}: {Error}", decision.Release.Title, error);
+            }
+
+            return error is null;
+        }
+        finally
+        {
+            _automaticGrab.Release();
+        }
+    }
+
+    private HashSet<string> GrabbedTitles(int bookId)
+    {
+        using var connection = db.Open();
+        return [.. connection.Query<string>("SELECT \"Title\" FROM \"Downloads\" WHERE \"BookId\" = @bookId", new { bookId })];
     }
 
     public HashSet<int> ActiveDownloadBookIds(bool includeBlocked)

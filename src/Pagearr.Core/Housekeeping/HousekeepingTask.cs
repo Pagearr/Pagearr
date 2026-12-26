@@ -2,11 +2,12 @@ using Microsoft.Extensions.Logging;
 using Pagearr.Common;
 using Pagearr.Core.History;
 using Pagearr.Core.Jobs;
+using Pagearr.Core.MediaFiles;
 
 namespace Pagearr.Core.Housekeeping;
 
-/// <summary>Daily cleanup: old history and old log files.</summary>
-public sealed class HousekeepingTask(HistoryService history, AppFolders folders, ILogger<HousekeepingTask> logger) : IPagearrTask
+/// <summary>Daily cleanup: old history, old log files and the recycle bin.</summary>
+public sealed class HousekeepingTask(HistoryService history, AppFolders folders, RecycleBin recycleBin, ILogger<HousekeepingTask> logger) : IPagearrTask
 {
     public const int HistoryDays = 365;
     public const int LogDays = 14;
@@ -20,6 +21,7 @@ public sealed class HousekeepingTask(HistoryService history, AppFolders folders,
     public Task ExecuteAsync(int? itemId, CancellationToken cancellationToken)
     {
         var removed = history.DeleteOlderThan(DateTime.UtcNow.AddDays(-HistoryDays));
+        recycleBin.Cleanup();
         var logs = Path.Combine(folders.ConfigDir, "logs");
         if (Directory.Exists(logs))
         {

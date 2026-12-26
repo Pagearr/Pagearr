@@ -2,6 +2,7 @@ using Pagearr.Common;
 using Pagearr.Core.Books;
 using Pagearr.Core.Configuration;
 using Pagearr.Core.Jobs;
+using Pagearr.Core.MediaFiles;
 using Pagearr.Core.Providers;
 
 namespace Pagearr.Host.Api.V1;
@@ -24,6 +25,7 @@ internal static class ProviderEndpoints
         DateTime? DisabledUntil,
         IReadOnlyList<FieldSchema> Fields,
         string? Protocol,
+        bool EnableRss,
         bool EnableAutomaticSearch,
         bool EnableInteractiveSearch,
         int DownloadClientId,
@@ -49,14 +51,20 @@ internal static class ProviderEndpoints
             return options;
         });
         api.MapGet("/config/indexer", (ConfigRepository config) => config.IndexerOptions());
-        api.MapPut("/config/indexer", (IndexerOptions options, ConfigRepository config) =>
+        api.MapPut("/config/indexer", (IndexerOptions options, ConfigRepository config, TaskManager tasks) =>
         {
             if (options.MinimumAgeMinutes < 0 || options.RetentionDays < 0 || options.MaximumSizeMb < 0)
             {
                 return LibraryEndpoints.Validation("options", "Values cannot be negative. Use 0 for no limit.");
             }
 
+            if (options.RssSyncIntervalMinutes is not (0 or (>= 10 and <= 120)))
+            {
+                return LibraryEndpoints.Validation("rssSyncIntervalMinutes", "Enter 10 to 120 minutes, or 0 to turn RSS sync off.");
+            }
+
             config.Save(options);
+            tasks.SetInterval("RssSync", options.RssSyncIntervalMinutes);
             return Results.Ok(options);
         });
     }
@@ -67,7 +75,7 @@ internal static class ProviderEndpoints
 
         api.MapGet(route + "/schema", (ProviderService providers) => providers.Implementations(kind).Select(p =>
             new ProviderResource(0, p.DisplayName, p.Implementation, p.DisplayName, p.InfoLink, true, 25, null, null,
-                ProviderFields.Schema(providers.DefaultSettings(p), maskSecrets: false), p.ProtocolName, true, true, 0, true, true,
+                ProviderFields.Schema(providers.DefaultSettings(p), maskSecrets: false), p.ProtocolName, true, true, true, 0, true, true,
                 [.. p.Presets.Select(preset => new PresetResource(preset.Name, ProviderFields.Schema(providers.DefaultSettings(p), maskSecrets: false)
                     .Select(field => preset.Fields.TryGetValue(field.Name, out var value) ? field with { Value = value } : field).ToList()))])));
 
@@ -98,7 +106,7 @@ internal static class ProviderEndpoints
     private static ProviderResource Resource(ProviderDefinition d) =>
         new(d.Id, d.Name, d.Implementation, d.Provider.DisplayName, d.Provider.InfoLink, d.Enabled, d.Priority, d.LastError,
             d.DisabledUntil > DateTime.UtcNow ? d.DisabledUntil : null, ProviderFields.Schema(d.Settings, maskSecrets: true), d.Provider.ProtocolName,
-            d.EnableAutomaticSearch, d.EnableInteractiveSearch, d.DownloadClientId, d.RemoveCompletedDownloads, d.RemoveFailedDownloads, []);
+            d.EnableRss, d.EnableAutomaticSearch, d.EnableInteractiveSearch, d.DownloadClientId, d.RemoveCompletedDownloads, d.RemoveFailedDownloads, []);
 
     private static IResult Validated(Func<IResult> action)
     {
@@ -161,7 +169,15 @@ internal static class BookEndpoints
 
         api.MapGet("/book/{id:int}/files", (int id, BookService books) => books.Files(id));
 
-        api.MapDelete("/bookfile/{id:int}", (int id, BookService books) => books.DeleteFile(id) ? Results.Ok() : Results.NotFound());
+        api.MapDelete("/bookfile/{id:int}", (int id, BookService books) => books.DeleteFile(id) switch
+        {
+            true => Results.Ok(),
+            false => LibraryEndpoints.Validation("file", "The file could not be deleted. See System > Log Files."),
+            null => Results.NotFound(),
+        });
+
+        api.MapGet("/rename", (int bookId, BookService books, BookFileService files) =>
+            books.Get(bookId) is { } book ? Results.Ok(files.Preview(book)) : Results.NotFound());
 
         api.MapGet("/release", async (int bookId, BookService books, ReleaseService releases, CancellationToken ct) =>
         {

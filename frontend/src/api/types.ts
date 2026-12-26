@@ -136,6 +136,7 @@ export type HistoryEventType =
   | 'downloadRemoved'
   | 'manuallyImported'
   | 'importUnmatched'
+  | 'fileRenamed'
 
 export type HistoryItem = {
   id: number

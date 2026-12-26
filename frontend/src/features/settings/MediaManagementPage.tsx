@@ -12,9 +12,14 @@ import { Page, Section } from '../../components/Page'
 import { Cell, IconButton, Label, Table } from '../../components/Table'
 import { formatBytes } from '../../utils/format'
 import { useRootFolders } from '../podcasts/usePodcasts'
+import { BookNamingSection } from './BookNamingSection'
 import styles from './Settings.module.css'
 
-type MediaManagement = { minimumFreeSpaceMb: number }
+type MediaManagement = {
+  minimumFreeSpaceMb: number
+  recycleBin: string
+  recycleBinCleanupDays: number
+}
 type FileSystem = { parent: string | null; directories: { name: string; path: string }[] }
 
 const mediaLabels: Record<MediaType, string> = {
@@ -77,6 +82,7 @@ export function MediaManagementPage() {
         </div>
       </Section>
       <WatchFoldersSection onAdd={() => setAddingWatch(true)} />
+      <BookNamingSection />
       <FileManagementSection />
       {adding && (
         <AddFolderModal
@@ -165,38 +171,70 @@ function FileManagementSection() {
     queryKey: ['config', 'mediamanagement'],
     queryFn: () => api<MediaManagement>('/config/mediamanagement'),
   })
-  const [value, setValue] = useState<number | null>(null)
+  const [draft, setDraft] = useState<MediaManagement | null>(null)
   const client = useQueryClient()
   const save = useMutation({
-    mutationFn: () => put('/config/mediamanagement', { minimumFreeSpaceMb: value }),
-    onSuccess: () => {
-      setValue(null)
-      void client.invalidateQueries({ queryKey: ['config', 'mediamanagement'] })
+    mutationFn: () => put<MediaManagement>('/config/mediamanagement', draft),
+    onSuccess: (data) => {
+      client.setQueryData(['config', 'mediamanagement'], data)
+      setDraft(null)
     },
   })
-  const current = value ?? config.data?.minimumFreeSpaceMb ?? ''
+  const current = draft ?? config.data
+  if (config.error) return <Alert kind="danger">{config.error.message}</Alert>
+  if (!current) return null
+  const number = (value: string) => Math.max(0, Number(value))
 
   return (
     <Section legend="File Management">
       {save.error && <Alert kind="danger">{save.error.message}</Alert>}
       <FormGroup
         label="Minimum Free Space"
-        help="Downloads stop when a root folder would have less free space than this (MB)."
+        help="Prevent downloads and imports if they would leave less than this amount of disk space available (MB)."
       >
         {(id) => (
           <TextInput
             id={id}
             type="number"
             min={0}
-            value={current}
-            onChange={(e) => setValue(Math.max(0, Number(e.target.value)))}
+            value={current.minimumFreeSpaceMb}
+            onChange={(e) => setDraft({ ...current, minimumFreeSpaceMb: number(e.target.value) })}
+          />
+        )}
+      </FormGroup>
+      <FormGroup
+        label="Recycling Bin"
+        help="Files go here when deleted or replaced instead of being permanently deleted. Leave empty to delete them. The folder must exist and be outside your library."
+      >
+        {(id) => (
+          <TextInput
+            id={id}
+            value={current.recycleBin}
+            placeholder="/data/recycle"
+            onChange={(e) => setDraft({ ...current, recycleBin: e.target.value })}
+          />
+        )}
+      </FormGroup>
+      <FormGroup
+        label="Recycling Bin Cleanup"
+        help="Files in the recycle bin older than the selected number of days will be cleaned up automatically. Set to 0 to disable automatic cleanup."
+      >
+        {(id) => (
+          <TextInput
+            id={id}
+            type="number"
+            min={0}
+            value={current.recycleBinCleanupDays}
+            onChange={(e) =>
+              setDraft({ ...current, recycleBinCleanupDays: number(e.target.value) })
+            }
           />
         )}
       </FormGroup>
       <div className={styles.buttons}>
         <Button
           variant="primary"
-          disabled={value === null}
+          disabled={!draft}
           busy={save.isPending}
           onClick={() => save.mutate()}
         >

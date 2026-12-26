@@ -1,9 +1,12 @@
+using System.Collections.Concurrent;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using Pagearr.Common;
+using Pagearr.Core.Configuration;
 using Pagearr.Core.Datastore;
 using Pagearr.Core.History;
 using Pagearr.Core.MediaCovers;
+using Pagearr.Core.MediaFiles;
 using Pagearr.Core.Providers;
 using Pagearr.Core.RootFolders;
 
@@ -121,8 +124,12 @@ public sealed partial class BookService(
     HistoryService history,
     MediaCoverService covers,
     NotificationService notifications,
+    ConfigRepository config,
+    RecycleBin recycleBin,
     ILogger<BookService> logger)
 {
+    private readonly ConcurrentDictionary<int, Lock> _fileLocks = new();
+
     public static readonly IReadOnlyDictionary<MediaType, string[]> KnownFormats = new Dictionary<MediaType, string[]>
     {
         [MediaType.Book] = ["epub", "azw3", "azw", "mobi", "pdf", "cbz", "cbr", "djvu", "fb2", "txt"],
@@ -135,6 +142,9 @@ public sealed partial class BookService(
                (SELECT COALESCE(SUM(f."Size"), 0) FROM "BookFiles" f WHERE f."BookId" = b."Id") AS "SizeOnDisk"
         FROM "Books" b JOIN "Authors" a ON a."Id" = b."AuthorId"
         """;
+
+    /// <summary>Held while a book's files change, so import, rename, rescan and delete do not see each other half done.</summary>
+    internal Lock FileLock(int bookId) => _fileLocks.GetOrAdd(bookId, _ => new Lock());
 
     public IReadOnlyList<Book> All(MediaType? mediaType = null)
     {
@@ -220,8 +230,15 @@ public sealed partial class BookService(
         }
         else
         {
-            folder = FileNames.Inside(root.Path, FileNames.Clean(authorMeta.Name, "Unknown Author"),
-                FileNames.Clean(meta.Year is { } y ? $"{meta.Title} ({y})" : meta.Title, "Untitled"));
+            var naming = config.NamingOptions();
+            var named = new Book { AuthorName = authorMeta.Name, Title = meta.Title, Year = meta.Year, Series = meta.Series };
+            var (author, title) = (BookNaming.AuthorFolder(naming, named), BookNaming.BookFolder(naming, named));
+            folder = FileNames.Inside(root.Path, author, title);
+            if (All().Any(b => string.Equals(b.Path, folder, StringComparison.OrdinalIgnoreCase)))
+            {
+                // Two books with the same name (or a format without the year) must not share files.
+                folder = FileNames.Inside(root.Path, author, FileNames.Clean($"{title} [{meta.ForeignId.Split(':')[^1]}]"));
+            }
         }
 
         int id;
@@ -296,12 +313,15 @@ public sealed partial class BookService(
 
         if (deleteFiles)
         {
-            foreach (var file in Files(id))
+            lock (FileLock(id))
             {
-                TryDeleteFile(book, file.Path);
-            }
+                foreach (var file in Files(id))
+                {
+                    TryDeleteFile(book, file.Path);
+                }
 
-            TryDeleteEmptyFolder(book.Path);
+                DeleteEmptyFolders(book.Path, includeRoot: true);
+            }
         }
 
         using (var connection = db.Open())
@@ -314,23 +334,31 @@ public sealed partial class BookService(
         return true;
     }
 
-    public bool DeleteFile(int fileId)
+    /// <returns>Null when there is no such file, false when it could not be deleted (it then stays in the library).</returns>
+    public bool? DeleteFile(int fileId)
     {
         using var connection = db.Open();
         var file = connection.QuerySingleOrDefault<BookFile>("SELECT * FROM \"BookFiles\" WHERE \"Id\" = @fileId", new { fileId });
         var book = file is null ? null : Get(file.BookId);
         if (file is null || book is null)
         {
-            return false;
+            return null;
         }
 
-        TryDeleteFile(book, file.Path);
+        lock (FileLock(book.Id))
+        {
+            if (!TryDeleteFile(book, file.Path))
+            {
+                return false;
+            }
+        }
+
         connection.Execute("DELETE FROM \"BookFiles\" WHERE \"Id\" = @fileId", new { fileId });
         history.Add(HistoryEventType.FileDeleted, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: file.Path);
         return true;
     }
 
-    /// <summary>Replaces the book's files with newly imported ones (an upgrade deletes the old files).</summary>
+    /// <summary>Replaces the book's files with newly imported ones (an upgrade deletes or recycles the old files).</summary>
     internal void ReplaceFiles(Book book, IReadOnlyList<(string Path, long Size, string Format)> imported)
     {
         var old = Files(book.Id);
@@ -543,23 +571,39 @@ public sealed partial class BookService(
         Format = files.Select(f => f.Format).OrderBy(f => profile?.Rank(f) ?? 0).FirstOrDefault(),
     };
 
-    private void TryDeleteFile(Book book, string path)
+    private bool TryDeleteFile(Book book, string path)
     {
         try
         {
-            File.Delete(FileNames.Inside(book.Path, System.IO.Path.GetRelativePath(book.Path, path)));
+            recycleBin.Delete(FileNames.Inside(book.Path, System.IO.Path.GetRelativePath(book.Path, path)));
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             logger.LogWarning("Could not delete {Path}: {Error}", path, e.Message);
+            return false;
         }
     }
 
-    private static void TryDeleteEmptyFolder(string path)
+    internal static void DeleteEmptyFolders(string path, bool includeRoot)
     {
         try
         {
-            if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+            if (!Directory.Exists(path))
+            {
+                return;
+            }
+
+            foreach (var child in new DirectoryInfo(path).EnumerateDirectories().Where(d => d.LinkTarget is null).ToList())
+            {
+                DeleteEmptyFolders(child.FullName, includeRoot: true);
+            }
+
+            if (includeRoot && !Directory.EnumerateFileSystemEntries(path).Any())
             {
                 Directory.Delete(path);
             }

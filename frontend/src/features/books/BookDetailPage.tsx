@@ -3,8 +3,10 @@ import {
   BookOpen,
   Folder,
   HardDrive,
+  FolderPen,
   Headphones,
   Pencil,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -27,6 +29,7 @@ import { DetailHero, DetailOverview, HeroChip } from '../library/DetailHero'
 import type { Book } from './bookTypes'
 import { mediaLabels } from './bookUtils'
 import { QueueStatus } from './BookQueueTable'
+import { RenameModal } from './RenameModal'
 import { ReleaseSearchModal } from './ReleaseSearchModal'
 import {
   bookCoverUrl,
@@ -46,6 +49,8 @@ export function BookDetailPage() {
   const navigate = useNavigate()
   const client = useQueryClient()
   const search = useCommand('BookSearch', [booksKey])
+  const rescan = useCommand('RescanBooks', [booksKey])
+  const [renaming, setRenaming] = useState(false)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [manual, setManual] = useState(false)
@@ -80,7 +85,7 @@ export function BookDetailPage() {
 
   const { route } = mediaLabels[b.mediaType]
   const mine = queue.data?.filter((q) => q.bookId === b.id) ?? []
-  const error = search.error ?? deleteFile.error ?? toggle.error
+  const error = search.error ?? rescan.error ?? deleteFile.error ?? toggle.error
 
   return (
     <Page
@@ -111,6 +116,12 @@ export function BookDetailPage() {
       toolbar={
         <>
           <ToolbarButton
+            icon={<RefreshCw size={20} />}
+            label="Rescan"
+            onClick={() => rescan.run(b.id)}
+            disabled={rescan.running}
+          />
+          <ToolbarButton
             icon={<Search size={20} />}
             label="Search"
             onClick={() => search.run(b.id)}
@@ -120,6 +131,13 @@ export function BookDetailPage() {
             icon={<UserSearch size={20} />}
             label="Manual Search"
             onClick={() => setManual(true)}
+          />
+          <ToolbarSeparator />
+          <ToolbarButton
+            icon={<FolderPen size={20} />}
+            label="Preview Rename"
+            onClick={() => setRenaming(true)}
+            disabled={b.fileCount === 0}
           />
           <ToolbarSeparator />
           <ToolbarButton
@@ -191,6 +209,7 @@ export function BookDetailPage() {
       </Section>
 
       {manual && <ReleaseSearchModal book={b} onClose={() => setManual(false)} />}
+      {renaming && <RenameModal book={b} onClose={() => setRenaming(false)} />}
       {editing && <EditBookModal book={b} onClose={() => setEditing(false)} />}
       {deleting && (
         <DeleteBookModal

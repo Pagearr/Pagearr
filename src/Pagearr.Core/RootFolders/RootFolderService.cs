@@ -106,10 +106,10 @@ public sealed class RootFolderService(DbConnectionFactory db)
         }
     }
 
-    internal static bool SamePath(string a, string b) =>
+    public static bool SamePath(string a, string b) =>
         string.Equals(a, b, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    internal static bool IsInside(string child, string parent) =>
+    public static bool IsInside(string child, string parent) =>
         child.StartsWith(System.IO.Path.TrimEndingDirectorySeparator(parent) + System.IO.Path.DirectorySeparatorChar,
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }

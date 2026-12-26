@@ -49,7 +49,7 @@ public sealed class Prowlarr(IHttpClientFactory http, ILogger<Prowlarr>? logger 
         var configured = s.IndexerIds.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         IReadOnlyList<(string Id, string Name)> indexers = configured.Length > 0
             ? [.. configured.Select(i => (i, $"indexer {i}"))]
-            : await EnabledIndexersAsync(s, cancellationToken);
+            : await EnabledIndexersAsync(s, rss: criteria.Query.Length == 0, cancellationToken);
 
         var results = await Task.WhenAll(indexers.Select(i => SearchOneAsync(s, i, $"/api/v1/search?query={Uri.EscapeDataString(criteria.Query)}&type=search&limit=100{cats}&indexerIds={Uri.EscapeDataString(i.Id)}", cancellationToken)));
         var failed = results.Where(r => r.Error is not null).ToList();
@@ -83,7 +83,7 @@ public sealed class Prowlarr(IHttpClientFactory http, ILogger<Prowlarr>? logger 
         }
     }
 
-    private async Task<IReadOnlyList<(string Id, string Name)>> EnabledIndexersAsync(ProwlarrSettings s, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<(string Id, string Name)>> EnabledIndexersAsync(ProwlarrSettings s, bool rss, CancellationToken cancellationToken)
     {
         using var request = Request(s, "/api/v1/indexer");
         using var response = await http.CreateClient(ProviderHttp.ClientName).SendAsync(request, cancellationToken);
@@ -93,7 +93,7 @@ public sealed class Prowlarr(IHttpClientFactory http, ILogger<Prowlarr>? logger 
         }
 
         var list = await response.Content.ReadFromJsonAsync<List<IndexerResource>>(JsonSerializerOptions.Web, cancellationToken) ?? [];
-        return [.. list.Where(i => i.Enable).Select(i => (i.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), i.Name ?? $"indexer {i.Id}"))];
+        return [.. list.Where(i => i.Enable && (!rss || i.SupportsRss)).Select(i => (i.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), i.Name ?? $"indexer {i.Id}"))];
     }
 
     private async Task<(string Name, IReadOnlyList<ReleaseInfo> Releases, string? Error)> SearchOneAsync(ProwlarrSettings s, (string Id, string Name) indexer, string path, CancellationToken cancellationToken)
@@ -169,5 +169,5 @@ public sealed class Prowlarr(IHttpClientFactory http, ILogger<Prowlarr>? logger 
 
     private sealed record Category(int Id);
 
-    private sealed record IndexerResource(int Id, string? Name, bool Enable);
+    private sealed record IndexerResource(int Id, string? Name, bool Enable, bool SupportsRss = true);
 }

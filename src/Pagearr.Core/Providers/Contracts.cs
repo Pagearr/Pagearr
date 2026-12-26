@@ -84,6 +84,7 @@ public sealed record ReleaseInfo
 }
 
 /// <param name="Query">Free-text query, normally "Author Title".</param>
+/// <param name="Query">Empty asks for the newest releases (RSS).</param>
 public sealed record SearchCriteria(string Query, string? Author, string? Title, MediaType MediaType);
 
 /// <summary>Newznab/Torznab category numbers used for books.</summary>

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Pagearr.Core.Books;
 using Pagearr.Core.Datastore;
+using Pagearr.Core.MediaFiles;
 using Pagearr.Core.Providers;
 
 namespace Pagearr.Host.Test;
@@ -329,6 +330,142 @@ public class BookTests
 
         var invalid = await client.PostAsJsonAsync("/api/v1/downloadclient", new { name = "Bad", implementation = "Sabnzbd", enabled = true, fields = new { host = "" } });
         Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
+    public async Task Rss_sync_grabs_wanted_books_once()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
+        var fakeClient = new FakeClient(Directory.CreateTempSubdirectory("pagearr-empty-").FullName);
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary());
+            services.AddSingleton<IProvider, FakeIndexer>();
+            services.AddSingleton<IProvider>(fakeClient);
+        }));
+        var client = await PodcastTests.SignedIn(app);
+        var bookId = await AddHobbit(client, library);
+        await Create(client, "/api/v1/indexer", "FakeIndexer", "Fake indexer");
+        await Create(client, "/api/v1/downloadclient", "FakeClient", "Fake client");
+        var indexer = (await client.GetFromJsonAsync<JsonElement>("/api/v1/indexer"))[0].GetProperty("id").GetInt32();
+        var releases = app.Services.GetRequiredService<ReleaseService>();
+
+        await client.PutAsJsonAsync($"/api/v1/indexer/{indexer}", new { name = "Fake indexer", enabled = true, enableRss = false, fields = new { } });
+        await releases.RssSyncAsync(CancellationToken.None);
+        Assert.That(fakeClient.Added, Is.Empty, "RSS is off for the indexer");
+
+        await client.PutAsJsonAsync($"/api/v1/indexer/{indexer}", new { name = "Fake indexer", enabled = true, enableRss = true, fields = new { } });
+        await Task.WhenAll(releases.RssSyncAsync(CancellationToken.None), releases.SearchMissingAsync(null, CancellationToken.None));
+        Assert.That(fakeClient.Added, Is.EqualTo(new[] { "J.R.R. Tolkien - The Hobbit (1937) [EPUB]" }), "the right book, once");
+
+        // The user removes the download: the same release in the next feed is not taken again.
+        Execute(app, $"UPDATE \"Downloads\" SET \"Status\" = {(int)DownloadStatus.Removed} WHERE \"BookId\" = {bookId}");
+        await releases.RssSyncAsync(CancellationToken.None);
+        Assert.That(fakeClient.Added, Has.Count.EqualTo(1));
+
+        Assert.That((await client.PutAsJsonAsync("/api/v1/config/indexer", new { minimumAgeMinutes = 0, retentionDays = 0, maximumSizeMb = 0, rssSyncIntervalMinutes = 5 })).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        await client.PutAsJsonAsync("/api/v1/config/indexer", new { minimumAgeMinutes = 0, retentionDays = 0, maximumSizeMb = 0, rssSyncIntervalMinutes = 0 });
+        var task = (await client.GetFromJsonAsync<JsonElement>("/api/v1/system/task")).EnumerateArray().Single(t => t.GetProperty("name").GetString() == "RssSync");
+        Assert.That(task.GetProperty("intervalMinutes").GetInt32(), Is.Zero);
+    }
+
+    [Test]
+    public async Task Renames_rescans_and_recycles_files()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
+        var bin = Directory.CreateTempSubdirectory("pagearr-bin-").FullName;
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary())));
+        var client = await PodcastTests.SignedIn(app);
+
+        var bad = await client.PutAsJsonAsync("/api/v1/config/naming", new { renameBooks = true, standardBookFormat = "{Book Title}", authorFolderFormat = "{Author Name}", bookFolderFormat = "{Book Title}" });
+        Assert.That(await bad.Content.ReadAsStringAsync(), Does.Contain("{Part}"));
+        var naming = new { renameBooks = true, standardBookFormat = "{Book Title}{ (Part)}", authorFolderFormat = "{Author SortName}", bookFolderFormat = "{Release Year - }{Book Title}" };
+        Assert.That((await client.PutAsJsonAsync("/api/v1/config/naming", naming)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var bookId = await AddHobbit(client, library, audiobook: true);
+        var folder = Path.Combine(library, "Tolkien, J. R. R", "1937 - The Hobbit") /* Windows drops trailing dots */;
+        Assert.That((await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/{bookId}")).GetProperty("path").GetString(), Is.EqualTo(folder));
+
+        var inside = await client.PutAsJsonAsync("/api/v1/config/mediamanagement", new { minimumFreeSpaceMb = 0, recycleBin = library, recycleBinCleanupDays = 7 });
+        Assert.That(await inside.Content.ReadAsStringAsync(), Does.Contain("cannot be inside"));
+
+        // Files put there by hand are found, except formats outside the profile.
+        Directory.CreateDirectory(Path.Combine(folder, "CD"));
+        foreach (var name in new[] { "Chapter 1.mp3", "Chapter 2.mp3", "Chapter 10.mp3" })
+        {
+            File.WriteAllText(Path.Combine(folder, "CD", name), name);
+        }
+
+        File.WriteAllText(Path.Combine(folder, "readme.txt"), "x");
+        var files = app.Services.GetRequiredService<BookFileService>();
+        files.Rescan(null);
+        Assert.That(await Names(), Is.EqualTo(new[] { "Chapter 1.mp3", "Chapter 10.mp3", "Chapter 2.mp3" }));
+
+        Assert.That((await client.GetFromJsonAsync<JsonElement>($"/api/v1/rename?bookId={bookId}")).GetArrayLength(), Is.EqualTo(3));
+        files.Rename(app.Services.GetRequiredService<BookService>().Get(bookId)!);
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await Names(), Is.EqualTo(new[] { "The Hobbit (Part 01).mp3", "The Hobbit (Part 02).mp3", "The Hobbit (Part 03).mp3" }));
+            Assert.That(File.ReadAllText(Path.Combine(folder, "The Hobbit (Part 03).mp3")), Is.EqualTo("Chapter 10.mp3"));
+            Assert.That(Directory.Exists(Path.Combine(folder, "CD")), Is.False, "empty folder removed");
+            Assert.That((await client.GetFromJsonAsync<JsonElement>($"/api/v1/rename?bookId={bookId}")).GetArrayLength(), Is.Zero);
+        });
+
+        // Deleted outside Pagearr.
+        File.Delete(Path.Combine(folder, "The Hobbit (Part 02).mp3"));
+        files.Rescan(bookId);
+        Assert.That(await Names(), Has.Length.EqualTo(2));
+
+        // An unmounted disk (empty root folder) deletes nothing.
+        var away = library + "-away";
+        Directory.Move(library, away);
+        Directory.CreateDirectory(library);
+        files.Rescan(null);
+        Assert.That(await Names(), Has.Length.EqualTo(2));
+        Assert.Throws<IOException>(() => files.Rescan(bookId));
+        Directory.Delete(library);
+        Directory.Move(away, library);
+
+        // Deleting goes to the recycle bin; without the bin the file stays.
+        Assert.That((await client.PutAsJsonAsync("/api/v1/config/mediamanagement", new { minimumFreeSpaceMb = 0, recycleBin = bin, recycleBinCleanupDays = 7 })).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var fileId = (await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/{bookId}/files"))[0].GetProperty("id").GetInt32();
+        Directory.Move(bin, bin + "-away");
+        Assert.That((await client.DeleteAsync($"/api/v1/bookfile/{fileId}")).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await Names(), Has.Length.EqualTo(2));
+        Directory.Move(bin + "-away", bin);
+        Assert.That((await client.DeleteAsync($"/api/v1/bookfile/{fileId}")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(Directory.GetFiles(bin, "*.mp3", SearchOption.AllDirectories), Has.Length.EqualTo(1));
+
+        // Cleanup only takes its own old day folders.
+        Directory.CreateDirectory(Path.Combine(bin, "2020-01-01", "x"));
+        Directory.CreateDirectory(Path.Combine(bin, "mine"));
+        app.Services.GetRequiredService<RecycleBin>().Cleanup();
+        Assert.That(Directory.GetDirectories(bin).Select(Path.GetFileName), Is.EquivalentTo(new[] { "mine", DateTime.UtcNow.ToString("yyyy-MM-dd") }));
+
+        async Task<string?[]> Names() => [.. (await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/{bookId}/files")).EnumerateArray().Select(f => Path.GetFileName(f.GetProperty("path").GetString()))];
+    }
+
+    private static async Task<int> AddHobbit(HttpClient client, string library, bool audiobook = false)
+    {
+        var type = audiobook ? "audiobook" : "book";
+        var root = await client.PostAsJsonAsync("/api/v1/rootfolder", new { path = library, mediaType = type });
+        var rootId = (await root.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        var profiles = await client.GetFromJsonAsync<JsonElement>("/api/v1/qualityprofile");
+        var profile = profiles.EnumerateArray().First(p => p.GetProperty("mediaType").GetString() == type).GetProperty("id").GetInt32();
+        var add = await client.PostAsJsonAsync("/api/v1/book", new { foreignId = "openlibrary:OL1W", mediaType = type, rootFolderId = rootId, qualityProfileId = profile, monitored = true, searchNow = false });
+        Assert.That(add.StatusCode, Is.EqualTo(HttpStatusCode.Created), await add.Content.ReadAsStringAsync());
+        return (await add.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+    }
+
+    private static void Execute(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> app, string sql)
+    {
+        using var connection = app.Services.GetRequiredService<DbConnectionFactory>().Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
     }
 
     private static async Task Create(HttpClient client, string route, string implementation, string name)

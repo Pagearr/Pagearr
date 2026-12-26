@@ -56,6 +56,26 @@ public class OpenLibraryTests
         Assert.That(b.Year, Is.EqualTo(1937));
     }
 
+    [TestCase(7, 9)] // the work's cover is the Spanish edition's
+    [TestCase(9, 9)]
+    [TestCase(8, 8)] // already English: kept, even when another English edition comes first
+    public async Task Get_prefers_a_cover_in_the_books_language(int workCover, int expected)
+    {
+        var fake = new Fake
+        {
+            ["/works/OL1W.json"] = $$"""{"title":"T","covers":[{{workCover}}]}""",
+            ["/works/OL1W/editions.json"] = """
+                {"entries":[
+                 {"languages":[{"key":"/languages/spa"}],"covers":[7]},
+                 {"languages":[{"key":"/languages/eng"}],"covers":[-1]},
+                 {"languages":[{"key":"/languages/eng"}],"covers":[9]},
+                 {"languages":[{"key":"/languages/eng"}],"covers":[8]}]}
+                """,
+        };
+        var b = await new OpenLibrary(fake).GetAsync(Settings, "openlibrary:OL1W", default);
+        Assert.That(b!.CoverUrl, Does.EndWith($"/{expected}-L.jpg"));
+    }
+
     [Test]
     public async Task Works_leave_out_translations_collections_and_duplicates()
     {

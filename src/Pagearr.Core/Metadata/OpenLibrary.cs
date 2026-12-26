@@ -104,9 +104,15 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
         var editions = (await GetJsonAsync($"{baseUrl}/works/{Uri.EscapeDataString(id)}/editions.json?limit=50", cancellationToken))?["entries"]?.AsArray() ?? [];
         var isbns = editions.SelectMany(e => Strings(e?["isbn_13"])).Concat(editions.SelectMany(e => Strings(e?["isbn_10"]))).Distinct().Take(10).ToList();
         // The language most editions are in, not whichever edition Open Library lists first (gave "spa" for Sapiens).
-        var language = editions.Select(e => e?["languages"]?.AsArray().FirstOrDefault()?["key"]?.GetValue<string>()?.Replace("/languages/", ""))
+        var language = editions.Select(EditionLanguage)
             .Where(l => l is not null).GroupBy(l => l).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
         var cover = work["covers"]?.AsArray().FirstOrDefault()?.GetValue<long>();
+        // The work's cover can come from a translation (a Spanish one for Red Rising); prefer one in the book's language.
+        if (editions.FirstOrDefault(e => cover is > 0 && EditionCovers(e).Contains(cover.Value)) is not { } coverEdition || (EditionLanguage(coverEdition) is { } l && l != language))
+        {
+            cover = editions.Where(e => EditionLanguage(e) == language && language is not null).SelectMany(EditionCovers).FirstOrDefault() is > 0 and var better ? better : cover;
+        }
+
         var year = YearRegex().Match(work["first_publish_date"]?.GetValue<string>() ?? "");
         if (!year.Success)
         {
@@ -125,6 +131,13 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
             await SeriesAsync(baseUrl, id, cancellationToken),
             Source);
     }
+
+    private static string? EditionLanguage(JsonNode? edition) =>
+        edition?["languages"]?.AsArray().FirstOrDefault()?["key"]?.GetValue<string>()?.Replace("/languages/", "");
+
+    /// <summary>Open Library writes -1 where a cover was removed.</summary>
+    private static IEnumerable<long> EditionCovers(JsonNode? edition) =>
+        (edition?["covers"]?.AsArray() ?? []).Select(c => c?.GetValue<long>() ?? 0).Where(c => c > 0);
 
     public async Task<IReadOnlyList<BookMetadata>?> WorksAsync(IProviderSettings settings, WorkSource source, string id, CancellationToken cancellationToken)
     {

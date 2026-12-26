@@ -36,15 +36,7 @@ public sealed class Webhook(IHttpClientFactory http) : Provider<WebhookSettings>
         return null;
     }
 
-    private static string EventType(NotificationEvent e) => e switch
-    {
-        NotificationEvent.Grab => "grab",
-        NotificationEvent.Import => "import",
-        NotificationEvent.DownloadFailed => "downloadFailed",
-        NotificationEvent.HealthIssue => "healthIssue",
-        NotificationEvent.ImportFailed => "importFailed",
-        _ => "added",
-    };
+    private static string EventType(NotificationEvent e) => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(e.ToString());
 
     private async Task SendAsync(WebhookSettings settings, string eventType, NotificationMessage message, CancellationToken cancellationToken)
     {

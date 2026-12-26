@@ -18,6 +18,7 @@ public sealed class BookFileService(
     RootFolderService rootFolders,
     HistoryService history,
     ConfigRepository config,
+    NotificationService notifications,
     DbConnectionFactory db,
     ILogger<BookFileService> logger)
 {
@@ -110,6 +111,7 @@ public sealed class BookFileService(
             }
 
             BookService.DeleteEmptyFolders(book.Path, includeRoot: false);
+            notifications.Notify(Providers.NotificationEvent.Rename, "Files renamed", $"{book.AuthorName} - {book.Title}", book.Tags);
             foreach (var change in changes)
             {
                 history.Add(HistoryEventType.FileRenamed, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: $"{change.ExistingPath} → {change.NewPath}");

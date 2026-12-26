@@ -187,6 +187,10 @@ public enum NotificationEvent
     HealthIssue,
     Added,
     ImportFailed,
+    Rename,
+    Deleted,
+    HealthRestored,
+    ManualInteraction,
 }
 
 public sealed record NotificationMessage(NotificationEvent Event, string Title, string Body);
@@ -217,6 +221,18 @@ public abstract class NotificationSettingsBase : IProviderSettings
     [Field(105, "On Import Failure", Type = FieldType.Checkbox, HelpText = "A finished download or watched file could not be imported.")]
     public bool OnImportFailed { get; set; } = true;
 
+    [Field(106, "On Rename", Type = FieldType.Checkbox, HelpText = "Files were renamed to the naming format.")]
+    public bool OnRename { get; set; }
+
+    [Field(107, "On Delete", Type = FieldType.Checkbox, HelpText = "A book or one of its files was deleted.")]
+    public bool OnDeleted { get; set; }
+
+    [Field(108, "On Health Restored", Type = FieldType.Checkbox, HelpText = "A problem from On Health Issue is solved.")]
+    public bool OnHealthRestored { get; set; }
+
+    [Field(109, "On Manual Interaction Required", Type = FieldType.Checkbox, HelpText = "A download waits in the queue until you do something.")]
+    public bool OnManualInteraction { get; set; }
+
     public bool Wants(NotificationEvent e) => e switch
     {
         NotificationEvent.Grab => OnGrab,
@@ -225,6 +241,10 @@ public abstract class NotificationSettingsBase : IProviderSettings
         NotificationEvent.HealthIssue => OnHealthIssue,
         NotificationEvent.Added => OnAdded,
         NotificationEvent.ImportFailed => OnImportFailed,
+        NotificationEvent.Rename => OnRename,
+        NotificationEvent.Deleted => OnDeleted,
+        NotificationEvent.HealthRestored => OnHealthRestored,
+        NotificationEvent.ManualInteraction => OnManualInteraction,
         _ => false,
     };
 

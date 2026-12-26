@@ -96,6 +96,8 @@ internal static class ProviderEndpoints
         api.MapDelete(route + "/{id:int}", (int id, ProviderService providers) =>
             providers.Delete(kind, id) ? Results.Ok() : Results.NotFound());
 
+        api.MapPost(route + "/testall", (ProviderService providers, CancellationToken ct) => providers.TestAllAsync(kind, ct));
+
         api.MapPost(route + "/test", async (ProviderInput input, int? id, ProviderService providers, CancellationToken ct) =>
             await ValidatedAsync(async () =>
             {

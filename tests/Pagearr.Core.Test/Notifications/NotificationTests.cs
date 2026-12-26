@@ -52,6 +52,46 @@ public class NotificationTests
     }
 
     [Test]
+    public async Task Push_services_get_what_their_api_expects()
+    {
+        var fake = new Fake();
+        var problem = new NotificationMessage(NotificationEvent.DownloadFailed, "T", "a<b");
+        await new Ntfy(fake).SendAsync(new NtfySettings { ServerUrl = "https://ntfy.test/", Topic = "books", AccessToken = "tk" }, problem, default);
+        await new Gotify(fake).SendAsync(new GotifySettings { ServerUrl = "https://gotify.test", AppToken = "app" }, problem, default);
+        await new Pushover(fake).SendAsync(new PushoverSettings { ApiToken = "t", UserKey = "u" }, problem, default);
+        await new Slack(fake).SendAsync(new SlackSettings { WebHookUrl = "https://hooks.test/x" }, problem, default);
+        await new Apprise(fake).SendAsync(new AppriseSettings { ServerUrl = "https://apprise.test", ConfigurationKey = "key" }, problem, default);
+
+        Assert.That(fake.Requests.Select(r => r.RequestUri!.ToString()), Is.EqualTo(new[]
+        {
+            "https://ntfy.test/", "https://gotify.test/message", "https://api.pushover.net/1/messages.json", "https://hooks.test/x", "https://apprise.test/notify/key",
+        }));
+        Assert.That(fake.Requests[0].Headers.Authorization!.ToString(), Is.EqualTo("Bearer tk"));
+        Assert.That((string?)JsonNode.Parse(fake.Bodies[0])!["topic"], Is.EqualTo("books"));
+        Assert.That(fake.Requests[1].Headers.GetValues("X-Gotify-Key"), Is.EqualTo(new[] { "app" }));
+        Assert.That((string?)JsonNode.Parse(fake.Bodies[2])!["user"], Is.EqualTo("u"));
+        Assert.That((string?)JsonNode.Parse(fake.Bodies[3])!["text"], Is.EqualTo("*T*\na&lt;b"));
+        Assert.That((string?)JsonNode.Parse(fake.Bodies[4])!["type"], Is.EqualTo("warning"));
+    }
+
+    [Test]
+    public async Task Audiobookshelf_scans_only_when_files_changed()
+    {
+        var fake = new Fake();
+        var settings = new AudiobookshelfSettings { ServerUrl = "https://abs.test", ApiToken = "t", LibraryId = "lib" };
+        await new Audiobookshelf(fake).SendAsync(settings, new NotificationMessage(NotificationEvent.Grab, "T", "B"), default);
+        Assert.That(fake.Requests, Is.Empty);
+        await new Audiobookshelf(fake).SendAsync(settings, new NotificationMessage(NotificationEvent.Import, "T", "B"), default);
+        Assert.That(fake.Requests.Single().RequestUri!.ToString(), Is.EqualTo("https://abs.test/api/libraries/lib/scan"));
+    }
+
+    [TestCase("a@b.no", 587, "c@d.no, e@f.no", 0)]
+    [TestCase("a@b.no", 465, "c@d.no", 1)]
+    [TestCase("nope", 587, "c@d.no, nope", 2)]
+    public void Email_validates(string from, int port, string to, int errors) =>
+        Assert.That(new EmailSettings { Server = "s", From = from, Port = port, To = to }.Validate().Count(), Is.EqualTo(errors));
+
+    [Test]
     public async Task Telegram_escapes_html()
     {
         var fake = new Fake();

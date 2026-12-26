@@ -423,6 +423,7 @@ public sealed partial class BookService(
         }
 
         covers.Delete(book.MediaType, id);
+        notifications.Notify(NotificationEvent.Deleted, deleteFiles ? "Deleted with files" : "Removed from library", $"{book.AuthorName} - {book.Title}", book.Tags);
         return true;
     }
 
@@ -447,6 +448,7 @@ public sealed partial class BookService(
 
         connection.Execute("DELETE FROM \"BookFiles\" WHERE \"Id\" = @fileId", new { fileId });
         history.Add(HistoryEventType.FileDeleted, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id, message: file.Path);
+        notifications.Notify(NotificationEvent.Deleted, "File deleted", $"{book.AuthorName} - {book.Title}\n{file.Path}", book.Tags);
         return true;
     }
 

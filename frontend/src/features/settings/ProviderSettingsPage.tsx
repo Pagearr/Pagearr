@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Plus } from 'lucide-react'
+import { ChevronDown, ListChecks, Plus, Settings2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { api, ApiError, del, post, put } from '../../api/client'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, SelectInput, TextInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
-import { Page } from '../../components/Page'
+import { Page, ToolbarButton } from '../../components/Page'
 import { TagInput } from '../../components/TagInput'
 import { RemotePathMappings } from '../activity/BookActivity'
 import { buildInput, initialValues } from './providerHelpers'
@@ -19,6 +19,7 @@ import type {
   TestResult,
 } from './providerTypes'
 import styles from './Providers.module.css'
+import { useShowAdvanced } from './useShowAdvanced'
 
 const titles: Record<ProviderKind, string> = {
   indexer: 'Indexers',
@@ -59,8 +60,53 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
     queryFn: () => api<ProviderResource[]>(`/${kind}`),
   })
 
+  const [advanced, setAdvanced] = useShowAdvanced()
+  const client = useQueryClient()
+  const testAll = useMutation({
+    mutationFn: () =>
+      post<{ id: number; name: string; isValid: boolean; message: string | null }[]>(
+        `/${kind}/testall`,
+        {},
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: ['provider', kind] }),
+  })
+  const failed = testAll.data?.filter((r) => !r.isValid) ?? []
+
   return (
-    <Page title={titles[kind]}>
+    <Page
+      title={titles[kind]}
+      toolbar={
+        <>
+          {/* Testing notifications sends messages, so those are tested one at a time. */}
+          {kind !== 'notification' && (
+            <ToolbarButton
+              icon={<ListChecks size={20} />}
+              label={testAll.isPending ? 'Testing...' : 'Test All'}
+              disabled={testAll.isPending || !list.data?.length}
+              onClick={() => testAll.mutate()}
+            />
+          )}
+          <ToolbarButton
+            icon={<Settings2 size={20} />}
+            label={advanced ? 'Hide Advanced' : 'Show Advanced'}
+            onClick={() => setAdvanced(!advanced)}
+          />
+        </>
+      }
+    >
+      {testAll.error && <Alert kind="danger">{testAll.error.message}</Alert>}
+      {!!testAll.data?.length && failed.length === 0 && (
+        <Alert kind="success">
+          {testAll.data.length === 1
+            ? 'The test succeeded.'
+            : `All ${testAll.data.length} tests succeeded.`}
+        </Alert>
+      )}
+      {failed.map((r) => (
+        <Alert key={r.id} kind="danger">
+          {r.name}: {r.message ?? 'Test failed'}
+        </Alert>
+      ))}
       <p>{intros[kind]}</p>
       {list.error && <Alert kind="danger">{list.error.message}</Alert>}
       <div className={styles.grid}>
@@ -124,6 +170,7 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
           key={editing.id}
           kind={kind}
           provider={editing}
+          advanced={advanced}
           onClose={() => setEditing(null)}
         />
       )}
@@ -230,10 +277,12 @@ function PickCard({ t, onPick }: { t: ProviderResource; onPick: (t: ProviderReso
 function EditModal({
   kind,
   provider,
+  advanced,
   onClose,
 }: {
   kind: ProviderKind
   provider: ProviderResource
+  advanced: boolean
   onClose: () => void
 }) {
   const client = useQueryClient()
@@ -254,7 +303,6 @@ function EditModal({
     enabled: kind === 'indexer',
   })
   const [values, setValues] = useState(() => initialValues(provider.fields))
-  const [advanced, setAdvanced] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [result, setResult] = useState<TestResult | null>(null)
 
@@ -309,7 +357,6 @@ function EditModal({
   const fields = [...provider.fields].sort((a, b) => a.order - b.order)
   const isTrigger = (f: FieldSchema) => kind === 'notification' && f.order >= 100
   const visible = fields.filter((f) => advanced || !f.advanced)
-  const hasAdvanced = kind !== 'notification' || fields.some((f) => f.advanced)
   const check = (label: string, value: boolean, set: (v: boolean) => void, help?: string) => (
     <FormGroup label="" help={help}>
       {() => <CheckInput label={label} checked={value} onChange={(e) => set(e.target.checked)} />}
@@ -506,13 +553,6 @@ function EditModal({
           value={tags}
           onChange={setTags}
           help="Only used for books with a matching tag. Leave blank to use it for all books."
-        />
-      )}
-      {hasAdvanced && (
-        <CheckInput
-          label="Show advanced"
-          checked={advanced}
-          onChange={(e) => setAdvanced(e.target.checked)}
         />
       )}
     </Modal>

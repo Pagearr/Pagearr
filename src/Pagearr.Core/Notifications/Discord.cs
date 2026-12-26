@@ -45,9 +45,9 @@ public sealed class Discord(IHttpClientFactory http) : Provider<DiscordSettings>
     private static int Color(NotificationEvent e) => e switch
     {
         NotificationEvent.Grab => 0x7C3AED,
-        NotificationEvent.Import => 0x27C24C,
+        NotificationEvent.Import or NotificationEvent.HealthRestored => 0x27C24C,
         NotificationEvent.DownloadFailed or NotificationEvent.ImportFailed => 0xF05050,
-        NotificationEvent.HealthIssue => 0xFF902B,
+        NotificationEvent.HealthIssue or NotificationEvent.ManualInteraction => 0xFF902B,
         _ => 0x5D9CEC,
     };
 

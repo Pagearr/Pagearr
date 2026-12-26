@@ -43,6 +43,11 @@ public sealed class HealthService(
             notifications.Notify(Providers.NotificationEvent.HealthIssue, "Health issue", issue.Hint is null ? issue.Message : $"{issue.Message}\n{issue.Hint}");
         }
 
+        foreach (var solved in _notified.Except(current.Select(c => c.Message)))
+        {
+            notifications.Notify(Providers.NotificationEvent.HealthRestored, "Health issue solved", solved);
+        }
+
         _notified = [.. current.Select(c => c.Message)];
     }
 

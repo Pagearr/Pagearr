@@ -407,7 +407,7 @@ public sealed class DownloadTracker(
         var source = MapPath(clientDefinition, item.OutputPath);
         if (source is null || (!File.Exists(source) && !Directory.Exists(source)))
         {
-            SetStatus(download.Id, DownloadStatus.ImportBlocked,
+            Block(download, book,
                 $"Pagearr cannot see '{item.OutputPath}'. Mount the download folder into Pagearr at the same path, or add a remote path mapping.");
             return;
         }
@@ -415,7 +415,7 @@ public sealed class DownloadTracker(
         var (chosen, error) = ImportService.Choose(ImportService.Scan(source, book.MediaType), book, profile);
         if (error is not null)
         {
-            SetStatus(download.Id, DownloadStatus.ImportBlocked, error);
+            Block(download, book, error);
             return;
         }
 
@@ -423,11 +423,18 @@ public sealed class DownloadTracker(
         error = importer.Import(book, chosen, download.Title, manual: false);
         if (error is not null)
         {
-            SetStatus(download.Id, DownloadStatus.ImportBlocked, error);
+            Block(download, book, error);
             return;
         }
 
         await FinishImportAsync(download, cancellationToken, item, clientDefinition, client);
+    }
+
+    /// <summary>The import cannot go on without the user.</summary>
+    private void Block(DownloadRecord download, Book book, string message)
+    {
+        SetStatus(download.Id, DownloadStatus.ImportBlocked, message);
+        notifications.Notify(NotificationEvent.ManualInteraction, "Manual interaction required", $"{download.Title}\n{message}", book.Tags);
     }
 
     /// <summary>After an import: tell the client (post-import category) and remove it when it may be removed, like Sonarr.</summary>

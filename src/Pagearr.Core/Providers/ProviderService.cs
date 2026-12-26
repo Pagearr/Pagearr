@@ -76,6 +76,8 @@ public sealed record ProviderInput(
     bool? EnableRss = null,
     string? Tags = null);
 
+public sealed record ProviderTestResult(int Id, string Name, bool IsValid, string? Message);
+
 public sealed class ProviderValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception(errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Invalid settings.")
 {
@@ -207,6 +209,24 @@ public sealed class ProviderService(
     {
         var existing = id is { } i ? Get(kind, i) : null;
         var (provider, settings) = Build(kind, existing is null ? input : input with { Implementation = existing.Implementation }, existing);
+        return await TestAsync(provider, settings, cancellationToken);
+    }
+
+    /// <summary>Tests every enabled integration of a kind; the ones that answer are no longer paused.</summary>
+    public async Task<IReadOnlyList<ProviderTestResult>> TestAllAsync(ProviderKind kind, CancellationToken cancellationToken) =>
+        await Task.WhenAll(All(kind).Where(d => d.Enabled).Select(async d =>
+        {
+            var error = await TestAsync(d.Provider, d.Settings, cancellationToken);
+            if (error is null)
+            {
+                RecordSuccess(d);
+            }
+
+            return new ProviderTestResult(d.Id, d.Name, error is null, error);
+        }));
+
+    private static async Task<string?> TestAsync(IProvider provider, IProviderSettings settings, CancellationToken cancellationToken)
+    {
         try
         {
             return await provider.TestAsync(settings, cancellationToken);

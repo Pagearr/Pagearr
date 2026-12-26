@@ -57,6 +57,7 @@ public sealed class EpisodeDownloader(
         [".mp3", ".m4a", ".m4b", ".aac", ".ogg", ".oga", ".opus", ".flac", ".wav", ".mp4", ".m4v", ".mov", ".pdf"];
 
     private readonly ConcurrentDictionary<int, QueueItem> _active = new();
+    private readonly ConcurrentDictionary<string, int> _targets = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Default minimum free space, as in Sonarr's Media Management settings.</summary>
 
@@ -96,6 +97,7 @@ public sealed class EpisodeDownloader(
 
         var label = $"{podcast.Title} - {episode.Title}";
         string? partial = null;
+        string? destination = null;
         try
         {
             if (!Directory.Exists(podcast.Path))
@@ -116,7 +118,7 @@ public sealed class EpisodeDownloader(
 
             var extension = Extension(result.FinalUri, result.Response.Content.Headers.ContentType?.MediaType ?? episode.EnclosureType);
             var name = FileNames.Clean($"{episode.PublishDate:yyyy-MM-dd} - {episode.Title}".TrimStart(' ', '-'), $"Episode {episode.Id}");
-            var destination = UniquePath(FileNames.Inside(podcast.Path, name + extension), episode);
+            destination = UniquePath(FileNames.Inside(podcast.Path, name + extension), episode);
             partial = destination + ".partial";
 
             long written = 0;
@@ -169,6 +171,11 @@ public sealed class EpisodeDownloader(
                 TryDelete(partial);
             }
 
+            if (destination is not null)
+            {
+                _targets.TryRemove(new(destination, episode.Id));
+            }
+
             _active.TryRemove(episode.Id, out _);
         }
     }
@@ -196,10 +203,10 @@ public sealed class EpisodeDownloader(
         return mediaType is not null && TypeExtensions.TryGetValue(mediaType.Split(';')[0].Trim(), out var ext) ? ext : ".mp3";
     }
 
-    private static string UniquePath(string path, Episode episode)
+    private string UniquePath(string path, Episode episode)
     {
-        // Two episodes with the same date and title: keep both.
-        return File.Exists(path)
+        // Two episodes with the same date and title: keep both, also when they download at the same time.
+        return File.Exists(path) || !_targets.TryAdd(path, episode.Id)
             ? Path.Combine(Path.GetDirectoryName(path)!, $"{Path.GetFileNameWithoutExtension(path)} ({episode.Id}){Path.GetExtension(path)}")
             : path;
     }

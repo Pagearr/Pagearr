@@ -619,7 +619,7 @@ public sealed class PodcastService(
     {
         FeedException => e.Message,
         OperationCanceledException => "The feed did not answer within 60 seconds.",
-        HttpRequestException { InnerException: System.Net.Sockets.SocketException s } => $"Could not connect: {s.Message}",
+        HttpRequestException { InnerException: System.Net.Sockets.SocketException } => $"Could not connect: {e.Message}", // with the host: often a redirect to a blocked tracker
         _ => e.Message,
     };
 

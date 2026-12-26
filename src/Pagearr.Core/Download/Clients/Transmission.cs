@@ -213,7 +213,7 @@ public sealed class Transmission(IHttpClientFactory http) : Provider<Transmissio
     {
         if (error > 0)
         {
-            return error == 3 ? DownloadItemStatus.Failed : DownloadItemStatus.Warning;
+            return DownloadItemStatus.Warning; // tracker or local disk problems, not a bad release
         }
 
         return status switch

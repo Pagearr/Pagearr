@@ -71,7 +71,7 @@ public class TorrentClientTests
         Assert.That(items.Select(i => i.DownloadId), Is.EqualTo(new[] { "aa", "bb", "cc", "dd", "ee" }));
         Assert.That(items.Select(i => i.Status), Is.EqualTo(new[]
         {
-            DownloadItemStatus.Downloading, DownloadItemStatus.Completed, DownloadItemStatus.Completed, DownloadItemStatus.Failed, DownloadItemStatus.Warning,
+            DownloadItemStatus.Downloading, DownloadItemStatus.Completed, DownloadItemStatus.Completed, DownloadItemStatus.Warning, DownloadItemStatus.Warning,
         }));
         Assert.That(items[0].RemainingSize, Is.EqualTo(5));
         Assert.That(items[1].OutputPath, Is.EqualTo("/d/pagearr/b"));
@@ -150,7 +150,7 @@ public class TorrentClientTests
 
         Assert.That(items.Select(i => i.Status), Is.EqualTo(new[]
         {
-            DownloadItemStatus.Downloading, DownloadItemStatus.Completed, DownloadItemStatus.Completed, DownloadItemStatus.Failed, DownloadItemStatus.Queued,
+            DownloadItemStatus.Downloading, DownloadItemStatus.Completed, DownloadItemStatus.Completed, DownloadItemStatus.Warning, DownloadItemStatus.Queued,
         }));
         Assert.That(items[0].DownloadId, Is.EqualTo("aa"));
         Assert.That(items[0].RemainingSize, Is.EqualTo(6));

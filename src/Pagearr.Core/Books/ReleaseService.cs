@@ -310,15 +310,15 @@ public sealed partial class ReleaseService(
     }
 
     /// <summary>Automatic search: grabs the best approved release for monitored books that are missing or below the cutoff.</summary>
-    public async Task SearchMissingAsync(int? bookId, CancellationToken cancellationToken)
+    public async Task SearchMissingAsync(int? bookId, CancellationToken cancellationToken, bool everyBook = false)
     {
         // A blocked import waits for the user; only an explicit search for the book may grab another release.
         var active = ActiveDownloadBookIds(includeBlocked: bookId is null);
         var candidates = books.All()
-            .Where(b => bookId is null ? b.Monitored && (b.LastSearch is null || b.LastSearch < DateTime.UtcNow.AddHours(-12)) : b.Id == bookId)
+            .Where(b => bookId is null ? b.Monitored && (everyBook || b.LastSearch is null || b.LastSearch < DateTime.UtcNow.AddHours(-12)) : b.Id == bookId)
             .Where(b => !active.Contains(b.Id))
             .Where(NeedsRelease)
-            .Take(bookId is null ? 20 : 1)
+            .Take(bookId is not null ? 1 : everyBook ? int.MaxValue : 20)
             .ToList();
         foreach (var book in candidates)
         {

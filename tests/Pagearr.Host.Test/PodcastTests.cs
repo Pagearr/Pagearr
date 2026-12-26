@@ -16,6 +16,10 @@ public class PodcastTests
           <image><url>https://feeds.example.com/cover.png</url></image>
           <item><title>One</title><guid>1</guid><pubDate>Mon, 09 Jun 2025 10:00:00 +0000</pubDate>
             <enclosure url="https://feeds.example.com/one.mp3" type="audio/mpeg"/></item>
+          <item><title>Same</title><guid>2</guid><pubDate>Mon, 02 Jun 2025 10:00:00 +0000</pubDate>
+            <enclosure url="https://feeds.example.com/one.mp3" type="audio/mpeg"/></item>
+          <item><title>Same</title><guid>3</guid><pubDate>Mon, 02 Jun 2025 11:00:00 +0000</pubDate>
+            <enclosure url="https://feeds.example.com/one.mp3" type="audio/mpeg"/></item>
         </channel></rss>
         """;
 
@@ -45,12 +49,13 @@ public class PodcastTests
         var duplicate = await client.PostAsJsonAsync("/api/v1/podcast", new { feedUrl = "https://feeds.example.com/rss", rootFolderId = rootId, monitor = "all", keepEpisodes = 0 });
         Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 
-        // Adding queues a download; wait for the episode file.
+        // Adding queues a download; wait for the episode files.
         JsonElement episode = default;
         for (var i = 0; i < 50; i++)
         {
-            episode = (await client.GetFromJsonAsync<JsonElement>($"/api/v1/podcast/{podcastId}/episodes"))[0];
-            if (episode.GetProperty("filePath").ValueKind == JsonValueKind.String)
+            var episodes = await client.GetFromJsonAsync<JsonElement>($"/api/v1/podcast/{podcastId}/episodes");
+            episode = episodes[0];
+            if (episodes.EnumerateArray().All(e => e.GetProperty("filePath").ValueKind == JsonValueKind.String))
             {
                 break;
             }
@@ -63,6 +68,7 @@ public class PodcastTests
         {
             Assert.That(file, Is.EqualTo(Path.Combine(library, "Fake Cast", "2025-06-09 - One.mp3")));
             Assert.That(File.ReadAllBytes(file!), Is.EqualTo(Audio));
+            Assert.That(Directory.GetFiles(Path.Combine(library, "Fake Cast"), "2025-06-02 - Same*.mp3"), Has.Length.EqualTo(2), "same date and title at the same time");
             Assert.That(Directory.GetFiles(Path.Combine(library, "Fake Cast"), "*.partial"), Is.Empty);
             Assert.That(File.ReadAllBytes(Path.Combine(library, "Fake Cast", "cover.png")), Is.EqualTo(Png), "cover copied for media servers");
         });
@@ -125,8 +131,9 @@ public class PodcastTests
 
     private sealed class FakeFeeds : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            await Task.Delay(100, cancellationToken); // so episodes really download at the same time
             var response = request.RequestUri!.AbsolutePath switch
             {
                 "/rss" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Feed, Encoding.UTF8, "application/rss+xml") },
@@ -134,7 +141,7 @@ public class PodcastTests
                 "/cover.png" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Png) { Headers = { ContentType = new("image/png") } } },
                 _ => new HttpResponseMessage(HttpStatusCode.NotFound),
             };
-            return Task.FromResult(response);
+            return response;
         }
     }
 }

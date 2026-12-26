@@ -40,7 +40,7 @@ function WantedTable({
 }) {
   const [filter, setFilter] = useState('')
   const [queued, setQueued] = useState<Set<number>>(new Set())
-  const searchAll = useCommand('BookSearch', [booksKey])
+  const searchAll = useCommand('MissingBookSearch', [booksKey])
   const search = useMutation({
     mutationFn: (id: number) => post('/command', { name: 'BookSearch', itemId: id }),
     onSuccess: (_, id) => setQueued((q) => new Set(q).add(id)),

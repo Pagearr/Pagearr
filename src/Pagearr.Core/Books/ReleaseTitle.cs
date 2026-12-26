@@ -40,7 +40,7 @@ public static partial class ReleaseTitle
         }
 
         // Scene names have no spaces and end in a group: Frank.Herbert.Dune.1965.Retail.EPUB-GRP
-        string[] names = releaseTitle.Contains(' ') ? [releaseTitle] : [releaseTitle, SceneGroup().Replace(releaseTitle, string.Empty)];
+        string[] names = releaseTitle.Contains(' ') ? [releaseTitle] : [releaseTitle, SceneGroup().Replace(releaseTitle, string.Empty), SceneAudiobook().Replace(releaseTitle, string.Empty)];
         return names.Any(name => titles.Any(title => IsTitle(name, title, authorWords, splitBy: !Words(bookTitle).Contains("by"))));
     }
 
@@ -141,6 +141,10 @@ public static partial class ReleaseTitle
 
     [GeneratedRegex(@"-[A-Za-z0-9]+$")]
     private static partial Regex SceneGroup();
+
+    // Andy_Weir_-_The_Martian-AUDiOBOOK-WEB-DK-2019-GROUP: everything after the title is about the release.
+    [GeneratedRegex(@"-AUDIOBOOK-.*$", RegexOptions.IgnoreCase)]
+    private static partial Regex SceneAudiobook();
 
     [GeneratedRegex(@"^(1\d{3}|20\d{2}|\d{9,13}x?|\d+k(bps)?)$")]
     private static partial Regex YearIsbnOrBitrate();

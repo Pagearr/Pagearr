@@ -18,7 +18,7 @@ export function BooksLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
   const queue = useBookQueue('whileAny')
   const navigate = useNavigate()
   const client = useQueryClient()
-  const search = useCommand('BookSearch', [booksKey])
+  const search = useCommand('MissingBookSearch', [booksKey])
   const Icon = mediaType === 'audiobook' ? Headphones : BookOpen
   const downloading = new Set(queue.data?.map((q) => q.bookId))
 

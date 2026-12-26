@@ -566,6 +566,18 @@ public sealed class BookSearchTask(ReleaseService releases) : IPagearrTask
     public Task ExecuteAsync(int? itemId, CancellationToken cancellationToken) => releases.SearchMissingAsync(itemId, cancellationToken);
 }
 
+/// <summary>"Search All" on Wanted: every missing book now, also those the scheduled search looked for a moment ago.</summary>
+public sealed class MissingBookSearchTask(ReleaseService releases) : IPagearrTask
+{
+    public string Name => "MissingBookSearch";
+
+    public string DisplayName => "Search All Missing Books";
+
+    public TimeSpan DefaultInterval => TimeSpan.Zero;
+
+    public Task ExecuteAsync(int? itemId, CancellationToken cancellationToken) => releases.SearchMissingAsync(null, cancellationToken, everyBook: true);
+}
+
 public sealed class RssSyncTask(ReleaseService releases) : IPagearrTask
 {
     public string Name => "RssSync";

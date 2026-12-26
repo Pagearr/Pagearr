@@ -142,7 +142,7 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
                 Math.Max(0, total - Long(t, "total_done")),
                 status,
                 (Str(t, "save_path") ?? string.Empty).TrimEnd('/', '\\') + "/" + name,
-                status == DownloadItemStatus.Failed ? Str(t, "message") : null,
+                status == DownloadItemStatus.Warning ? Str(t, "message") : null,
                 state == "Paused" && finished,
                 Long(t, "download_payload_rate") is > 0 and var rate ? rate : null,
                 Eta(t, "eta")));
@@ -196,7 +196,7 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
 
     internal static DownloadItemStatus MapState(string state, bool isFinished) => state switch
     {
-        "Error" => DownloadItemStatus.Failed,
+        "Error" => DownloadItemStatus.Warning, // usually the disk, not a bad release
         "Paused" => isFinished ? DownloadItemStatus.Completed : DownloadItemStatus.Paused,
         "Queued" or "Checking" or "Allocating" or "Moving" => DownloadItemStatus.Queued,
         "Seeding" => DownloadItemStatus.Completed,
@@ -231,7 +231,7 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
     {
         var baseUrl = ClientUrl.Base(s.Host, s.Port, s.UseSsl, s.UrlBase);
         var client = http.CreateClient(ProviderHttp.ClientName);
-        if (!_sessions.TryGetValue(baseUrl, out var cookie))
+        if (!_sessions.TryGetValue($"{baseUrl}|{s.Password}", out var cookie))
         {
             cookie = await LoginAsync(client, s, baseUrl, ct);
         }
@@ -263,7 +263,7 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
             throw new InvalidOperationException("Wrong password.");
         }
 
-        _sessions[baseUrl] = setCookie;
+        _sessions[$"{baseUrl}|{s.Password}"] = setCookie;
 
         // The web UI must be connected to a daemon before core.* calls work.
         var connected = (await PostAsync(client, baseUrl, setCookie, "web.connected", [], ct)).Root;

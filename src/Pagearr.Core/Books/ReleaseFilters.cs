@@ -209,8 +209,28 @@ public static partial class ReleaseLanguage
             }
         }
 
-        return "en";
+        return SceneCountry().Match(title) is { Success: true } country ? SceneCountries[country.Groups[1].Value] : "en";
     }
+
+    private static readonly Dictionary<string, string> SceneCountries = new()
+    {
+        ["NO"] = "no",
+        ["SE"] = "sv",
+        ["DK"] = "da",
+        ["FI"] = "fi",
+        ["DE"] = "de",
+        ["NL"] = "nl",
+        ["FR"] = "fr",
+        ["ES"] = "es",
+        ["IT"] = "it",
+        ["PT"] = "pt",
+        ["PL"] = "pl",
+        ["RU"] = "ru",
+    };
+
+    // Andy_Weir_-_The_Martian-AUDiOBOOK-WEB-DK-2019-GROUP
+    [GeneratedRegex(@"-(NO|SE|DK|FI|DE|NL|FR|ES|IT|PT|PL|RU)-(19|20)\d{2}-")]
+    private static partial Regex SceneCountry();
 
     private static bool IsTag(string title, Match word) =>
         word.Index > 0 && "[(._".Contains(title[word.Index - 1]) && word.Index + word.Length < title.Length && "])._".Contains(title[word.Index + word.Length]);

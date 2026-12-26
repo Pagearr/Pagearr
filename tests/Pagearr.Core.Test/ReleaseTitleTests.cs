@@ -49,8 +49,17 @@ public class ReleaseTitleTests
     [TestCase("Dan Brown - Da Vinci Mysteriet DANISH epub", "The Da Vinci Code", "Dan Brown", "da")]
     [TestCase("Frank Herbert - Dune [ger] epub", "Dune", "Frank Herbert", "de")]
     [TestCase("Frank Herbert - Dune NOR epub", "Dune", "Frank Herbert", "no")]
+    [TestCase("Andy_Weir_-_The_Martian-AUDiOBOOK-WEB-DK-2019-CRAViNGS_iNT", "The Martian", "Andy Weir", "da")]
+    [TestCase("Andy_Weir_-_The_Martian-AUDiOBOOK-WEB-SE-2015-OLDSWE_iNT", "The Martian", "Andy Weir", "sv")]
+    [TestCase("Andy_Weir_-_The_Martian-AUDiOBOOK-WEB-2015-GRP", "The Martian", "Andy Weir", "en")]
     public void Language_ignores_the_title_and_author(string release, string title, string author, string expected) =>
         Assert.That(ReleaseLanguage.Detect(release, title, author), Is.EqualTo(expected));
+
+    [TestCase("Andy_Weir_-_The_Martian-AUDiOBOOK-WEB-DK-2019-CRAViNGS_iNT", true)]
+    [TestCase("Andy_Weir_-_The_Martian_Ensam_Paa_Mars-AUDiOBOOK-WEB-SE-2015-OLDSWE_iNT", false)]
+    [TestCase("James_Dashner_-_The_Martian_Files-AUDiOBOOK-WEB-2015-GRP", false)]
+    public void Reads_scene_audiobook_names(string release, bool expected) =>
+        Assert.That(ReleaseTitle.Matches(release, "The Martian", "Andy Weir"), Is.EqualTo(expected));
 
     [Test]
     public void Audiobook_words_are_not_an_ebook()

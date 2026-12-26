@@ -75,6 +75,7 @@ builder.Services.AddSingleton<IPagearrTask, ScanWatchFoldersTask>();
 builder.Services.AddSingleton<IPagearrTask, CheckHealthTask>();
 builder.Services.AddSingleton<IPagearrTask, RssSyncTask>();
 builder.Services.AddSingleton<IPagearrTask, BookSearchTask>();
+builder.Services.AddSingleton<IPagearrTask, MissingBookSearchTask>();
 builder.Services.AddSingleton<IPagearrTask, RescanBooksTask>();
 builder.Services.AddSingleton<IPagearrTask, RenameFilesTask>();
 builder.Services.AddSingleton<IPagearrTask, CheckDownloadsTask>();

@@ -59,6 +59,35 @@ public class DownloadClientTests
     }
 
     [Test]
+    public async Task QBittorrent52LoginAnswersNoContentAndRenamesTheCookie()
+    {
+        var handler = new FakeHandler(r =>
+        {
+            if (r.Path != "/api/v2/auth/login")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") };
+            }
+
+            if (r.Body.Contains("wrong", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("Unauthorized") };
+            }
+
+            var res = new HttpResponseMessage(HttpStatusCode.NoContent);
+            res.Headers.Add("Set-Cookie", "QBT_SID_8080=abc123; HttpOnly; path=/");
+            return res;
+        });
+        var client = new QBittorrent(new Factory(handler));
+
+        await client.AddAsync(new QBittorrentSettings { Host = "qbit52", Username = "u", Password = "p" }, Release("x"), Torrent(), CancellationToken.None);
+
+        Assert.That(handler.Requests.Single(r => r.Path == "/api/v2/torrents/add").Cookie, Is.EqualTo("QBT_SID_8080=abc123"));
+        Assert.That(
+            async () => await client.AddAsync(new QBittorrentSettings { Host = "qbit52", Username = "u", Password = "wrong" }, Release("x"), Torrent(), CancellationToken.None),
+            Throws.InvalidOperationException.With.Message.EqualTo("Wrong username or password."));
+    }
+
+    [Test]
     public async Task QBittorrentWithoutCredentialsSkipsLogin()
     {
         var handler = new FakeHandler(r => r.Path == "/api/v2/auth/login"
@@ -176,7 +205,7 @@ public class DownloadClientTests
 
         Assert.That(items.Select(i => i.Status), Is.EqualTo(new[]
         {
-            DownloadItemStatus.Downloading, DownloadItemStatus.Completed, DownloadItemStatus.Failed, DownloadItemStatus.Queued, DownloadItemStatus.Paused,
+            DownloadItemStatus.Downloading, DownloadItemStatus.Completed, DownloadItemStatus.Warning, DownloadItemStatus.Queued, DownloadItemStatus.Paused,
         }));
         Assert.That(items[0].DownloadId, Is.EqualTo("aa"));
         Assert.That(items[0].RemainingSize, Is.EqualTo(4));

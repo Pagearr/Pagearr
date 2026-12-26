@@ -214,7 +214,7 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
                     Long(t, "amount_left"),
                     status,
                     string.IsNullOrEmpty(path) ? Str(t, "save_path") : path,
-                    status == DownloadItemStatus.Failed ? $"qBittorrent reports: {state}" : null,
+                    status == DownloadItemStatus.Warning ? $"qBittorrent reports: {state}" : null,
                     state is "pausedUP" or "stoppedUP" && !(s.PostImportCategory.Length > 0 && Str(t, "category") == s.PostImportCategory),
                     Long(t, "dlspeed") is > 0 and var rate ? rate : null,
                     Long(t, "eta") is > 0 and < 8640000 and var eta ? TimeSpan.FromSeconds(eta) : null));
@@ -278,7 +278,8 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
 
     internal static DownloadItemStatus MapState(string state) => state switch
     {
-        "error" or "missingFiles" => DownloadItemStatus.Failed,
+        // Like Sonarr: disk and permission problems are not the release's fault, so it is not removed and blocklisted.
+        "error" or "missingFiles" => DownloadItemStatus.Warning,
         "uploading" or "stalledUP" or "queuedUP" or "pausedUP" or "stoppedUP" or "forcedUP" or "checkingUP" => DownloadItemStatus.Completed,
         "pausedDL" or "stoppedDL" => DownloadItemStatus.Paused,
         "queuedDL" or "checkingDL" or "metaDL" or "allocating" or "checkingResumeData" => DownloadItemStatus.Queued,
@@ -295,7 +296,7 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
     private async Task<string> SendAsync(QBittorrentSettings s, HttpMethod method, string path, Func<HttpContent>? content, CancellationToken ct)
     {
         var baseUrl = ClientUrl.Base(s.Host, s.Port, s.UseSsl, s.UrlBase);
-        var key = $"{baseUrl}|{s.Username}";
+        var key = $"{baseUrl}|{s.Username}|{s.Password}";
         var client = http.CreateClient(ProviderHttp.ClientName);
         // Like Sonarr: no credentials means qBittorrent bypasses auth for us (localhost or whitelisted subnet).
         var anonymous = string.IsNullOrWhiteSpace(s.Username) && string.IsNullOrWhiteSpace(s.Password);
@@ -310,7 +311,7 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
             req.Headers.Referrer = new Uri(baseUrl);
             if (sid.Length > 0)
             {
-                req.Headers.TryAddWithoutValidation("Cookie", $"SID={sid}");
+                req.Headers.TryAddWithoutValidation("Cookie", sid);
             }
 
             using var res = await client.SendAsync(req, ct);
@@ -351,13 +352,14 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
             throw new InvalidOperationException("IP banned by qBittorrent after too many failed logins.");
         }
 
-        if (!res.IsSuccessStatusCode)
+        // Up to 5.1: 200 with "Ok." or "Fails.". From 5.2: 204 or 401, and the cookie is QBT_SID_<port>.
+        if (!res.IsSuccessStatusCode && res.StatusCode != HttpStatusCode.Unauthorized)
         {
             throw new InvalidOperationException($"qBittorrent answered HTTP {(int)res.StatusCode}");
         }
 
         var body = (await res.Content.ReadAsStringAsync(ct)).Trim();
-        if (body != "Ok.")
+        if (res.StatusCode != HttpStatusCode.NoContent && body != "Ok.")
         {
             throw new InvalidOperationException("Wrong username or password.");
         }
@@ -367,9 +369,9 @@ public sealed class QBittorrent(IHttpClientFactory http) : Provider<QBittorrentS
         {
             foreach (var c in cookies)
             {
-                if (c.StartsWith("SID=", StringComparison.Ordinal))
+                if (c.StartsWith("SID=", StringComparison.Ordinal) || c.StartsWith("QBT_SID", StringComparison.Ordinal))
                 {
-                    sid = c[4..].Split(';')[0];
+                    sid = c.Split(';')[0];
                 }
             }
         }

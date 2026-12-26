@@ -22,6 +22,9 @@ export type LibraryItem = {
   total: number
   size: number
   added: string
+  /** Comma-separated, only for books. */
+  tags?: string
+  format?: string
 }
 
 export function bookState(book: Book, downloading: boolean): LibraryState {
@@ -54,6 +57,8 @@ export function bookItem(book: Book, cover: string, downloading: boolean): Libra
     total: 1,
     size: book.sizeOnDisk,
     added: book.added,
+    tags: book.tags,
+    format: book.format ?? '',
   }
 }
 
@@ -106,6 +111,44 @@ export function jumpLetter(title: string): string {
 export type SortKey = 'title' | 'author' | 'year' | 'state' | 'size' | 'added'
 export type FilterKey = 'all' | 'monitored' | 'unmonitored' | 'downloaded' | 'missing'
 
+export const ruleFields = {
+  title: 'Title',
+  author: 'Author',
+  year: 'Year',
+  state: 'Status',
+  format: 'Format',
+  tags: 'Tag',
+} as const
+export const ruleTests = {
+  contains: 'contains',
+  notContains: 'does not contain',
+  is: 'is',
+  isNot: 'is not',
+  min: 'is at least',
+  max: 'is at most',
+} as const
+export type FilterRule = {
+  field: keyof typeof ruleFields
+  test: keyof typeof ruleTests
+  value: string
+}
+/** A saved filter, like Sonarr's custom filters: every rule must match. */
+export type CustomFilter = { name: string; rules: FilterRule[] }
+
+export function matchesRule(item: LibraryItem, { field, test, value }: FilterRule): boolean {
+  const wanted = value.trim().toLowerCase()
+  if (test === 'min' || test === 'max') {
+    const actual = Number.parseFloat(String(item[field] ?? ''))
+    return test === 'min' ? actual >= Number(wanted) : actual <= Number(wanted)
+  }
+  const text = String(item[field] ?? '').toLowerCase()
+  // A book can have several tags; "is" means one of them.
+  const equal = field === 'tags' ? text.split(',').includes(wanted) : text === wanted
+  if (test === 'is') return equal
+  if (test === 'isNot') return !equal
+  return text.includes(wanted) === (test === 'contains')
+}
+
 const stateOrder: LibraryState[] = ['downloading', 'missing', 'unmonitored', 'downloaded']
 
 const byTitle = (a: LibraryItem, b: LibraryItem) =>
@@ -132,10 +175,12 @@ export function arrange(
   items: LibraryItem[],
   sort: SortKey,
   descending: boolean,
-  filter: FilterKey,
+  filter: FilterKey | CustomFilter,
 ): LibraryItem[] {
+  const shown =
+    typeof filter === 'string'
+      ? matches[filter]
+      : (i: LibraryItem) => filter.rules.every((rule) => matchesRule(i, rule))
   const direction = descending ? -1 : 1
-  return items
-    .filter(matches[filter])
-    .sort((a, b) => direction * compare[sort](a, b) || byTitle(a, b))
+  return items.filter(shown).sort((a, b) => direction * compare[sort](a, b) || byTitle(a, b))
 }

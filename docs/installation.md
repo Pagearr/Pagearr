@@ -170,6 +170,22 @@ SQLite is the default and needs no setup. To use PostgreSQL, set:
 Pagearr's built-in backup only covers SQLite. With PostgreSQL, back up the database yourself.
 `PAGEARR_PORT` (default `8585`) changes the HTTP port.
 
+## Reverse proxy
+
+A domain of its own, such as `pagearr.example.com`, needs no settings in Pagearr. To use a path on a shared domain,
+such as `example.com/pagearr`, set `PAGEARR_URL_BASE=/pagearr` and restart. The proxy must pass the path on unchanged:
+
+```nginx
+location /pagearr/ {
+    proxy_pass http://pagearr:8585;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+API addresses get the same prefix, for example `/pagearr/api/v1`. With single sign-on, include the path in the
+Application URL under Settings > General.
+
 ## Upgrading
 
 ```sh

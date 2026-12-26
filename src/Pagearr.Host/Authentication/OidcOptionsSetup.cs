@@ -80,7 +80,7 @@ internal sealed class OidcOptionsSetup : IConfigureNamedOptions<OpenIdConnectOpt
         };
         options.Events.OnRemoteFailure = context =>
         {
-            context.Response.Redirect("/?oidcError=" + Uri.EscapeDataString(context.Failure?.Message ?? "Sign-in failed"));
+            context.Response.Redirect(context.Request.PathBase + "/?oidcError=" + Uri.EscapeDataString(context.Failure?.Message ?? "Sign-in failed"));
             context.HandleResponse();
             return Task.CompletedTask;
         };

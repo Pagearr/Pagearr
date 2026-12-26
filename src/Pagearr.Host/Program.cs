@@ -51,6 +51,7 @@ builder.Services.AddSingleton<ApiKeyService>();
 builder.Services.AddSingleton<UserService>();
 ExternalHttp.Register(builder.Services);
 builder.Services.AddSingleton<RootFolderService>();
+builder.Services.AddSingleton<LiveUpdates>();
 builder.Services.AddSingleton<HistoryService>();
 builder.Services.AddSingleton<MediaCoverService>();
 builder.Services.AddSingleton<RecycleBin>();
@@ -103,9 +104,15 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 
 var app = builder.Build();
 
+var urlBase = HostSettings.UrlBase(key => config[key]);
+if (urlBase.Length > 0)
+{
+    app.UsePathBase(urlBase);
+}
+
 app.UseRequestProtection();
-app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -120,6 +127,7 @@ api.MapLibraryEndpoints();
 api.MapActivityEndpoints();
 api.MapProviderEndpoints();
 api.MapBookEndpoints();
+api.MapLiveUpdates();
 api.MapFallback(() => Results.NotFound());
 
 var arr = app.MapGroup("/arr/api/v1").RequireAuthorization().DisableCookieRedirect().ExcludeFromDescription();
@@ -127,7 +135,7 @@ arr.MapArrApi();
 app.MapGroup("/arr").MapFallback(() => Results.NotFound());
 app.MapGroup("/feed/v1").RequireAuthorization().DisableCookieRedirect().MapCalendarFeed();
 
-app.MapFallbackToFile("index.html");
+app.MapWebInterface(urlBase);
 
 // Creates the API key on first start so it can be read from the UI.
 app.Services.GetRequiredService<ApiKeyService>().Get();

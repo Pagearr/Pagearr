@@ -106,8 +106,8 @@ public class ArrApiTests
     public void Calendar_escapes_text_and_folds_long_lines()
     {
         var episode = new Episode { Id = 7, PodcastId = 1, Title = "Æ, b; c " + new string('ø', 60), PublishDate = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc), DurationSeconds = 60 };
-        var text = CalendarFeed.Build([episode], new Dictionary<int, string> { [1] = "Pod" });
-        Assert.That(text, Does.Contain("DTSTART:20260102T030405Z\r\n").And.Contain("DTEND:20260102T030505Z").And.Contain(@"SUMMARY:Pod - Æ\, b\; c"));
+        var text = CalendarFeed.Build([new Core.Books.Book { Id = 3, AuthorName = "A", Title = "B", ReleaseDate = "2027-01-05" }], [episode], new Dictionary<int, string> { [1] = "Pod" });
+        Assert.That(text, Does.Contain("DTSTART;VALUE=DATE:20270105\r\n").And.Contain("DTSTART:20260102T030405Z\r\n").And.Contain("DTEND:20260102T030505Z").And.Contain(@"SUMMARY:Pod - Æ\, b\; c"));
         Assert.That(text.Split("\r\n").Max(l => System.Text.Encoding.UTF8.GetByteCount(l)), Is.LessThanOrEqualTo(75));
     }
 }

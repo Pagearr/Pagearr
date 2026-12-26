@@ -2,7 +2,7 @@ import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-qu
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
-import { ApiError } from './api/client'
+import { ApiError, urlBase } from './api/client'
 import { App } from './app/App'
 import { authKey } from './features/auth/useAuth'
 import '@fontsource/inter/400.css'
@@ -34,7 +34,7 @@ document.documentElement.dataset.theme = localStorage.getItem('pagearr.theme') ?
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      <BrowserRouter basename={urlBase}>
         <App />
       </BrowserRouter>
     </QueryClientProvider>

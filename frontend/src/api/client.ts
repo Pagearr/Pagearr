@@ -10,8 +10,13 @@ export class ApiError extends Error {
   }
 }
 
+/** "/pagearr" when Pagearr runs under a path of a reverse proxy, otherwise empty. */
+export const urlBase = new URL(document.baseURI).pathname.replace(/\/$/, '')
+
+export const apiUrl = (path: string) => `${urlBase}/api/v1${path}`
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`/api/v1${path}`, {
+  const response = await fetch(apiUrl(path), {
     credentials: 'same-origin',
     ...init,
     headers: {

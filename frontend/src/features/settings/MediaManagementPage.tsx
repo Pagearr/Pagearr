@@ -6,7 +6,7 @@ import type { MediaType, RootFolder, WatchFolder } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { confirmAction } from '../../components/confirmAction'
 import { Button } from '../../components/Button'
-import { FormGroup, SelectInput, TextInput } from '../../components/Form'
+import { CheckInput, FormGroup, SelectInput, TextInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
 import { Page, Section } from '../../components/Page'
 import { Cell, IconButton, Label, Table } from '../../components/Table'
@@ -19,6 +19,7 @@ type MediaManagement = {
   minimumFreeSpaceMb: number
   recycleBin: string
   recycleBinCleanupDays: number
+  upgradePropers: boolean
 }
 type FileSystem = { parent: string | null; directories: { name: string; path: string }[] }
 
@@ -228,6 +229,18 @@ function FileManagementSection() {
             onChange={(e) =>
               setDraft({ ...current, recycleBinCleanupDays: number(e.target.value) })
             }
+          />
+        )}
+      </FormGroup>
+      <FormGroup
+        label="Propers and Repacks"
+        help="Replaces a book from the last seven days when a corrected version (PROPER, REPACK) of the same format appears. The profile must allow upgrades."
+      >
+        {() => (
+          <CheckInput
+            label="Upgrade automatically"
+            checked={current.upgradePropers}
+            onChange={(e) => setDraft({ ...current, upgradePropers: e.target.checked })}
           />
         )}
       </FormGroup>

@@ -4,7 +4,7 @@ using Pagearr.Common;
 namespace Pagearr.Core.Books;
 
 /// <summary>Settings > Media Management > Book Naming, as in Sonarr's NamingConfig.</summary>
-public sealed record NamingOptions(bool RenameBooks, string StandardBookFormat, string AuthorFolderFormat, string BookFolderFormat)
+public sealed record NamingOptions(bool RenameBooks, string StandardBookFormat, string AuthorFolderFormat, string BookFolderFormat, string StandardEpisodeFormat = "{Release Date - }{Episode Title}")
 {
     public static readonly NamingOptions Default = new(true, "{Author Name} - {Book Title}{ - Part}", "{Author Name}", "{Book Title} {(Release Year)}");
 }
@@ -19,21 +19,24 @@ public static partial class BookNaming
 
     private static readonly string[] Tokens = ["Author Name", "Author SortName", "Book Title", "Book Series", "Release Year", "Quality Title", "Part"];
 
+    private static readonly string[] EpisodeTokens = ["Podcast Title", "Episode Title", "Release Date"];
+
     /// <summary>Error messages by field; empty when the formats are usable.</summary>
     public static Dictionary<string, string[]> Validate(NamingOptions options)
     {
         var errors = new Dictionary<string, string[]>();
-        Check("standardBookFormat", options.StandardBookFormat, "Book Title", "Part");
-        Check("authorFolderFormat", options.AuthorFolderFormat, "Author Name|Author SortName");
-        Check("bookFolderFormat", options.BookFolderFormat, "Book Title");
+        Check("standardBookFormat", Tokens, options.StandardBookFormat, "Book Title", "Part");
+        Check("authorFolderFormat", Tokens, options.AuthorFolderFormat, "Author Name|Author SortName");
+        Check("bookFolderFormat", Tokens, options.BookFolderFormat, "Book Title");
+        Check("standardEpisodeFormat", EpisodeTokens, options.StandardEpisodeFormat, "Episode Title");
         return errors;
 
-        void Check(string field, string? format, params string[] required)
+        void Check(string field, string[] tokens, string? format, params string[] required)
         {
             format ??= string.Empty;
             var names = Token().Matches(format).Select(m => m.Groups["name"].Value).ToList();
             var rest = Token().Replace(format, string.Empty);
-            if (names.FirstOrDefault(n => !Tokens.Contains(n, StringComparer.OrdinalIgnoreCase)) is { } unknown)
+            if (names.FirstOrDefault(n => !tokens.Contains(n, StringComparer.OrdinalIgnoreCase)) is { } unknown)
             {
                 errors[field] = [$"Unknown token {{{unknown}}}."];
             }
@@ -76,16 +79,41 @@ public static partial class BookNaming
         })];
     }
 
+    /// <summary>File name of a podcast episode, without extension.</summary>
+    public static string EpisodeFile(NamingOptions options, string podcast, string episode, DateTime? published, string fallback) =>
+        Name(options.StandardEpisodeFormat, episode, fallback, (token, title, _) => token switch
+        {
+            "PODCAST TITLE" => podcast,
+            "EPISODE TITLE" => title,
+            "RELEASE DATE" => published?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            _ => null,
+        });
+
     /// <summary>Sorts "Chapter 2" before "Chapter 10".</summary>
     public static string SortKey(string path) => Digits().Replace(path.ToLowerInvariant(), m => m.Value.PadLeft(12, '0'));
 
-    private static string Name(string format, Book book, string fallback, int? part = null, int parts = 0)
+    private static string Name(string format, Book book, string fallback, int? part = null, int parts = 0) =>
+        Name(format, book.Title, fallback, (token, title, pad) => token switch
+        {
+            "AUTHOR NAME" => book.AuthorName,
+            "AUTHOR SORTNAME" => SortName(book.AuthorName),
+            "BOOK TITLE" => title,
+            "BOOK SERIES" => book.Series,
+            "RELEASE YEAR" => book.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "QUALITY TITLE" => book.Format?.ToUpperInvariant(),
+            "PART" when part is { } number => "Part " + number.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                .PadLeft(Math.Max(Math.Max(2, pad), parts.ToString(System.Globalization.CultureInfo.InvariantCulture).Length), '0'),
+            _ => null,
+        });
+
+    /// <param name="value">Value of a token (upper case), given the title that fits and the wanted number of digits.</param>
+    private static string Name(string format, string fullTitle, string fallback, Func<string, string, int, string?> value)
     {
-        var name = Build(book.Title);
+        var name = Build(fullTitle);
         if (name.Length > MaxLength)
         {
             // Shorten the title, never the part number behind it.
-            name = Build(book.Title[..Math.Max(1, book.Title.Length - (name.Length - MaxLength))]);
+            name = Build(fullTitle[..Math.Max(1, fullTitle.Length - (name.Length - MaxLength))]);
         }
 
         // A leading dot would hide the file from Pagearr and media servers.
@@ -94,19 +122,8 @@ public static partial class BookNaming
 
         string Build(string title) => string.Join(' ', Token().Replace(format, m =>
         {
-            var value = m.Groups["name"].Value.ToUpperInvariant() switch
-            {
-                "AUTHOR NAME" => book.AuthorName,
-                "AUTHOR SORTNAME" => SortName(book.AuthorName),
-                "BOOK TITLE" => title,
-                "BOOK SERIES" => book.Series,
-                "RELEASE YEAR" => book.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                "QUALITY TITLE" => book.Format?.ToUpperInvariant(),
-                "PART" when part is { } number => "Part " + number.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    .PadLeft(Math.Max(Math.Max(2, m.Groups["pad"].Length), parts.ToString(System.Globalization.CultureInfo.InvariantCulture).Length), '0'),
-                _ => null,
-            };
-            return string.IsNullOrWhiteSpace(value) ? string.Empty : m.Groups["before"].Value + value.Trim() + m.Groups["after"].Value;
+            var text = value(m.Groups["name"].Value.ToUpperInvariant(), title, m.Groups["pad"].Length);
+            return string.IsNullOrWhiteSpace(text) ? string.Empty : m.Groups["before"].Value + text.Trim() + m.Groups["after"].Value;
         }).Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 

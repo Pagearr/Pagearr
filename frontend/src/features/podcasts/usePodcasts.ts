@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { api } from '../../api/client'
+import { apiUrl, api } from '../../api/client'
 import type { Episode, Podcast, RootFolder } from '../../api/types'
 
 export const podcastsKey = ['podcasts']
@@ -29,4 +29,4 @@ export const useRootFolders = () =>
   useQuery({ queryKey: ['rootfolders'], queryFn: () => api<RootFolder[]>('/rootfolder') })
 
 export const coverUrl = (id: number, version: string) =>
-  `/api/v1/mediacover/podcast/${id}?v=${encodeURIComponent(version)}`
+  apiUrl(`/mediacover/podcast/${id}?v=${encodeURIComponent(version)}`)

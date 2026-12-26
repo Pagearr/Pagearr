@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { api } from '../../api/client'
+import { apiUrl, api } from '../../api/client'
 import type { RootFolder } from '../../api/types'
 import type { Book, BookFile, BookMediaType, BookQueueItem, QualityProfile } from './bookTypes'
 
@@ -46,4 +46,4 @@ export const useBookProfiles = (mediaType: BookMediaType) =>
 
 // "v" changes with the row, so a reused id (new database, restore) never shows a cached cover.
 export const bookCoverUrl = (mediaType: BookMediaType, id: number, version: string) =>
-  `/api/v1/mediacover/${mediaType}/${id}?v=${encodeURIComponent(version)}`
+  apiUrl(`/mediacover/${mediaType}/${id}?v=${encodeURIComponent(version)}`)

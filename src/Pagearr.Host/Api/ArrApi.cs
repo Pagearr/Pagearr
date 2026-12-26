@@ -66,12 +66,14 @@ internal static class ArrApi
             return new { totalCount = queue.Count, count = queue.Count, unknownCount = 0, errors = false, warnings = queue.Any(q => q.Status == "importBlocked"), unknownErrors = false, unknownWarnings = false };
         });
 
-        // Books have no release date in the metadata, so the calendar holds podcast episodes.
-        api.MapGet("/calendar", (PodcastService podcasts, DateTime? start, DateTime? end) =>
+        // Books whose release day is known, and podcast episodes.
+        api.MapGet("/calendar", (PodcastService podcasts, BookService books, DateTime? start, DateTime? end) =>
         {
             var from = (start ?? DateTime.UtcNow.Date).ToUniversalTime();
             var names = podcasts.All().ToDictionary(p => p.Id, p => p.Title);
-            return podcasts.EpisodesBetween(from, end?.ToUniversalTime() ?? from.AddDays(2)).Select(e => new
+            var to = end?.ToUniversalTime() ?? from.AddDays(2);
+            var released = books.ReleasedBetween(DateOnly.FromDateTime(from), DateOnly.FromDateTime(to)).Select(Book);
+            return released.Concat(podcasts.EpisodesBetween(from, to).Select(e => (object)new
             {
                 e.Id,
                 e.Title,
@@ -79,7 +81,7 @@ internal static class ArrApi
                 e.Monitored,
                 author = new { id = e.PodcastId, authorName = names.GetValueOrDefault(e.PodcastId, string.Empty) },
                 statistics = new { bookFileCount = e.FilePath is null ? 0 : 1, bookCount = 1 },
-            });
+            }));
         });
     }
 
@@ -205,7 +207,7 @@ internal static class ArrApi
         b.Monitored,
         mediaType = b.MediaType,
         b.Added,
-        releaseDate = b.Year is { } year ? new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Utc) : (DateTime?)null,
+        releaseDate = b.ReleaseDate is { } day ? day + "T00:00:00Z" : b.Year is { } year ? $"{year:0000}-01-01T00:00:00Z" : null,
         statistics = new { bookFileCount = b.FileCount, bookCount = 1, totalBookCount = 1, b.SizeOnDisk, percentOfBooks = b.FileCount > 0 ? 100 : 0 },
     };
 

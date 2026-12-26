@@ -15,6 +15,15 @@ internal static class HostSettings
             ? port
             : DefaultPort;
 
+    /// <summary>"/pagearr" when Pagearr runs under a path of a reverse proxy, otherwise empty.</summary>
+    public static string UrlBase(Func<string, string?> get)
+    {
+        var value = (get("PAGEARR_URL_BASE") ?? string.Empty).Trim().Trim('/');
+        return value.Length == 0 ? string.Empty
+            : value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or '/') ? "/" + value
+            : throw new InvalidOperationException("PAGEARR_URL_BASE can only have letters, digits, '-', '_', '.' and '/'.");
+    }
+
     public static DatabaseOptions Database(AppFolders folders, Func<string, string?> get)
     {
         var host = get("PAGEARR_POSTGRES_HOST");

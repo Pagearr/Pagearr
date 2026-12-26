@@ -1,6 +1,7 @@
 using Dapper;
 using Pagearr.Common;
 using Pagearr.Core.Datastore;
+using Pagearr.Core.Jobs;
 
 namespace Pagearr.Core.History;
 
@@ -38,7 +39,7 @@ public sealed record HistoryItem
     public string? Message { get; init; }
 }
 
-public sealed class HistoryService(DbConnectionFactory db)
+public sealed class HistoryService(DbConnectionFactory db, LiveUpdates updates)
 {
     public void Add(HistoryEventType type, MediaType mediaType, string title, int? itemId = null, int? parentId = null, string? message = null)
     {
@@ -47,6 +48,7 @@ public sealed class HistoryService(DbConnectionFactory db)
             "INSERT INTO \"History\" (\"Date\", \"EventType\", \"MediaType\", \"ItemId\", \"ParentId\", \"Title\", \"Message\") " +
             "VALUES (@now, @type, @mediaType, @itemId, @parentId, @title, @message)",
             new { now = DateTime.UtcNow, type = (int)type, mediaType = (int)mediaType, itemId, parentId, title, message });
+        updates.Changed();
     }
 
     /// <param name="eventTypes">Only these events; empty for all.</param>

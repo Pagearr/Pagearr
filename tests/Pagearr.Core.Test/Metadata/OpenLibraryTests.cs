@@ -54,6 +54,21 @@ public class OpenLibraryTests
         Assert.That(b.Isbns, Is.EqualTo(new[] { "9780261102217", "0261102214" }));
         Assert.That(b.Language, Is.EqualTo("eng"));
         Assert.That(b.Year, Is.EqualTo(1937));
+        Assert.That(b.ReleaseDate, Is.EqualTo(new DateOnly(1937, 6, 1)));
+    }
+
+    [TestCase("1965", "Aug 2, 1965", 8)]
+    [TestCase("1965", "January 1, 1965", null)] // stands for "some time in 1965"
+    [TestCase("1965", "March 3, 1990", null)] // a later edition
+    [TestCase("1965", "1965", null)]
+    public async Task Get_takes_the_release_day_from_the_first_edition(string first, string edition, int? month)
+    {
+        var fake = new Fake
+        {
+            ["/works/OL1W.json"] = $$"""{"title":"T","first_publish_date":"{{first}}"}""",
+            ["/works/OL1W/editions.json"] = $$"""{"entries":[{"publish_date":"{{edition}}"}]}""",
+        };
+        Assert.That((await new OpenLibrary(fake).GetAsync(Settings, "openlibrary:OL1W", default))!.ReleaseDate?.Month, Is.EqualTo(month));
     }
 
     [TestCase(7, 9)] // the work's cover is the Spanish edition's

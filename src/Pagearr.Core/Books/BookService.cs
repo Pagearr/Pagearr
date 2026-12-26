@@ -68,6 +68,9 @@ public sealed record Book
 
     internal IReadOnlyList<string> AlternateTitleList => (AlternateTitles ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
+    /// <summary>"yyyy-MM-dd", null when only the year is known.</summary>
+    public string? ReleaseDate { get; init; }
+
     /// <summary>Best format on disk (lower-case extension), null when missing.</summary>
     public string? Format { get; init; }
 }
@@ -304,9 +307,9 @@ public sealed partial class BookService(
             id = connection.ExecuteScalar<int>(
                 """
                 INSERT INTO "Books" ("AuthorId", "MediaType", "Title", "ForeignId", "Isbn", "Year", "Description", "Language", "Series",
-                    "ImageUrl", "Path", "Monitored", "QualityProfileId", "Added", "Tags", "AlternateTitles")
+                    "ImageUrl", "Path", "Monitored", "QualityProfileId", "Added", "Tags", "AlternateTitles", "ReleaseDate")
                 VALUES (@authorId, @mediaType, @Title, @ForeignId, @isbn, @Year, @Description, @Language, @Series, @CoverUrl, @folder,
-                    @Monitored, @QualityProfileId, @now, @tags, @alternateTitles)
+                    @Monitored, @QualityProfileId, @now, @tags, @alternateTitles, @releaseDate)
                 RETURNING "Id"
                 """,
                 new
@@ -327,6 +330,7 @@ public sealed partial class BookService(
                     now = DateTime.UtcNow,
                     tags = Tags.Normalize(request.Tags),
                     alternateTitles = string.Join('\n', meta.AlternateTitles),
+                    releaseDate = Day(meta.ReleaseDate),
                 },
                 transaction);
             transaction.Commit();
@@ -345,6 +349,12 @@ public sealed partial class BookService(
         return (Get(id), null);
     }
 
+    private static string? Day(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Books with a known release day in the range; the last day is not included.</summary>
+    public IReadOnlyList<Book> ReleasedBetween(DateOnly start, DateOnly end) =>
+        [.. All().Where(b => b.ReleaseDate is { } day && string.CompareOrdinal(day, Day(start)) >= 0 && string.CompareOrdinal(day, Day(end)) < 0).OrderBy(b => b.ReleaseDate, StringComparer.Ordinal)];
+
     /// <summary>Books from before alternate titles existed get them the first time they are searched for.</summary>
     internal async Task<Book> WithAlternateTitlesAsync(Book book, CancellationToken cancellationToken)
     {
@@ -355,7 +365,7 @@ public sealed partial class BookService(
 
         var titles = string.Join('\n', meta.AlternateTitles);
         using var connection = db.Open();
-        connection.Execute("UPDATE \"Books\" SET \"AlternateTitles\" = @titles WHERE \"Id\" = @Id", new { titles, book.Id });
+        connection.Execute("UPDATE \"Books\" SET \"AlternateTitles\" = @titles, \"ReleaseDate\" = @releaseDate WHERE \"Id\" = @Id", new { titles, releaseDate = Day(meta.ReleaseDate), book.Id });
         return book with { AlternateTitles = titles };
     }
 

@@ -21,6 +21,15 @@ public static partial class ReleaseTitle
     // "Dune - Dune Chronicles 01" names the series, "Dune - Dune Messiah" another book.
     private static readonly HashSet<string> SeriesWords = ["chronicles", "saga", "series", "trilogy", "cycle", "universe", "vol", "volume", "part", "no"];
 
+    /// <summary>1 for a normal release, 2 for a proper or repack, 3 for "REPACK2" and so on.</summary>
+    public static int Revision(string releaseTitle, string bookTitle) =>
+        RevisionWord().Match(releaseTitle) is { Success: true } m && !Words(bookTitle).Contains(m.Groups["word"].Value.ToLowerInvariant())
+            ? 1 + (m.Groups["number"].Success ? int.Parse(m.Groups["number"].Value, System.Globalization.CultureInfo.InvariantCulture) : 1)
+            : 1;
+
+    [GeneratedRegex(@"\b(?<word>proper|repack|rerip)(?<number>[1-9])?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex RevisionWord();
+
     /// <summary>The same check for every title the book is known by.</summary>
     public static bool Matches(string releaseTitle, Book book) =>
         book.AlternateTitleList.Prepend(book.Title).Any(title => Matches(releaseTitle, title, book.AuthorName));

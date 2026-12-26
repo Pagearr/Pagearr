@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Pagearr.Common;
+using Pagearr.Core.Books;
 using Pagearr.Core.Configuration;
 using Pagearr.Core.History;
 using Pagearr.Core.Http;
@@ -59,8 +60,6 @@ public sealed class EpisodeDownloader(
     private readonly ConcurrentDictionary<int, QueueItem> _active = new();
     private readonly ConcurrentDictionary<string, int> _targets = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Default minimum free space, as in Sonarr's Media Management settings.</summary>
-
     public IReadOnlyList<QueueItem> Active() => [.. _active.Values.OrderBy(i => i.Started)];
 
     public IReadOnlyList<QueueItem> Queue()
@@ -117,7 +116,7 @@ public sealed class EpisodeDownloader(
             DiskSpace.Ensure(podcast.Path, size ?? 0, config.MediaManagementOptions().MinimumFreeSpaceMb);
 
             var extension = Extension(result.FinalUri, result.Response.Content.Headers.ContentType?.MediaType ?? episode.EnclosureType);
-            var name = FileNames.Clean($"{episode.PublishDate:yyyy-MM-dd} - {episode.Title}".TrimStart(' ', '-'), $"Episode {episode.Id}");
+            var name = BookNaming.EpisodeFile(config.NamingOptions(), podcast.Title, episode.Title, episode.PublishDate, $"Episode {episode.Id}");
             destination = UniquePath(FileNames.Inside(podcast.Path, name + extension), episode);
             partial = destination + ".partial";
 

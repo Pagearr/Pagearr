@@ -374,6 +374,45 @@ public class BookTests
     }
 
     [Test]
+    public async Task A_proper_replaces_a_recent_download_even_at_the_cutoff()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
+        var fakeClient = new FakeClient(Directory.CreateTempSubdirectory("pagearr-empty-").FullName);
+        var indexer = new FakeIndexer { Extra = "J.R.R. Tolkien - The Hobbit (1937) PROPER [EPUB]" };
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary());
+            services.AddSingleton<IProvider>(indexer);
+            services.AddSingleton<IProvider>(fakeClient);
+        }));
+        var client = await PodcastTests.SignedIn(app);
+        var bookId = await AddHobbit(client, library);
+        await Create(client, "/api/v1/indexer", "FakeIndexer", "Fake indexer");
+        await Create(client, "/api/v1/downloadclient", "FakeClient", "Fake client");
+        var releases = app.Services.GetRequiredService<ReleaseService>();
+        var options = new { minimumFreeSpaceMb = 0, recycleBin = "", recycleBinCleanupDays = 7 };
+
+        await releases.RssSyncAsync(default);
+        Assert.That(fakeClient.Added, Is.EqualTo(new[] { indexer.Extra }), "a proper is preferred from the start");
+
+        // The normal release is what was imported.
+        Execute(app, $"UPDATE \"Downloads\" SET \"Status\" = {(int)DownloadStatus.Imported}, \"Title\" = 'J.R.R. Tolkien - The Hobbit (1937) [EPUB]'");
+        Execute(app, $"INSERT INTO \"BookFiles\" (\"BookId\", \"Path\", \"Size\", \"Format\", \"DateAdded\") VALUES ({bookId}, 'hobbit.epub', 1, 'epub', '2026-01-01')");
+        await client.PutAsJsonAsync("/api/v1/config/mediamanagement", new { options.minimumFreeSpaceMb, options.recycleBin, options.recycleBinCleanupDays, upgradePropers = false });
+        await releases.RssSyncAsync(default);
+        Assert.That(fakeClient.Added, Has.Count.EqualTo(1), "turned off");
+
+        await client.PutAsJsonAsync("/api/v1/config/mediamanagement", options);
+        await releases.RssSyncAsync(default);
+        Assert.That(fakeClient.Added, Has.Count.EqualTo(2), "on when nothing is said");
+
+        Execute(app, $"UPDATE \"Downloads\" SET \"Status\" = {(int)DownloadStatus.Imported}");
+        await releases.RssSyncAsync(default);
+        Assert.That(fakeClient.Added, Has.Count.EqualTo(2), "the proper is not replaced by itself");
+    }
+
+    [Test]
     public async Task Renames_rescans_and_recycles_files()
     {
         var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
@@ -600,6 +639,8 @@ public class BookTests
 
     private sealed class FakeIndexer : Provider<EmptySettings>, IIndexer
     {
+        public string? Extra { get; init; }
+
         public override ProviderKind Kind => ProviderKind.Indexer;
 
         public override string DisplayName => "Fake indexer";
@@ -610,6 +651,7 @@ public class BookTests
                 Release("1", "J.R.R. Tolkien - The Hobbit (1937) [EPUB]") with { DownloadUrl = "https://indexer.test/dl/1" },
                 Release("2", "Tolkien - The Hobbit FLAC"),
                 Release("3", "Tolkien - The Silmarillion EPUB"),
+                .. Extra is null ? Array.Empty<ReleaseInfo>() : [Release("4", Extra)],
             ]);
 
         protected override Task<string?> TestAsync(EmptySettings settings, CancellationToken cancellationToken) => Task.FromResult<string?>(null);

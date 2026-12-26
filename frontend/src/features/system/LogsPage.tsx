@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Copy, RefreshCw, ScrollText } from 'lucide-react'
 import { Fragment, useState } from 'react'
-import { api } from '../../api/client'
+import { apiUrl, api } from '../../api/client'
 import type { LogFile } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { EmptyState } from '../../components/EmptyState'
@@ -43,7 +43,7 @@ export function LogsPage({ events = false }: { events?: boolean }) {
     queryKey: ['system', 'logs', name],
     enabled: !!name,
     queryFn: async () => {
-      const response = await fetch(`/api/v1/log/file/${encodeURIComponent(name!)}`, {
+      const response = await fetch(apiUrl(`/log/file/${encodeURIComponent(name!)}`), {
         credentials: 'same-origin',
       })
       if (!response.ok) throw new Error(`Could not load ${name}`)
@@ -126,7 +126,7 @@ export function LogsPage({ events = false }: { events?: boolean }) {
           onChange={(e) => setSearch(e.target.value)}
         />
         {name && (
-          <a href={`/api/v1/log/file/${encodeURIComponent(name)}`} download={name}>
+          <a href={apiUrl(`/log/file/${encodeURIComponent(name)}`)} download={name}>
             Download
           </a>
         )}

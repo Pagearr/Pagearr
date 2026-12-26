@@ -123,11 +123,12 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
             // Many works have no first_publish_date; the oldest edition is the best guess.
             year = editions.Select(e => YearRegex().Match(e?["publish_date"]?.GetValue<string>() ?? "")).Where(m => m.Success).MinBy(m => m.Value) ?? year;
         }
+        int? firstYear = year.Success ? int.Parse(year.Value, System.Globalization.CultureInfo.InvariantCulture) : null;
         return new BookMetadata(
             foreignId,
             title,
             authors,
-            year.Success ? int.Parse(year.Value, System.Globalization.CultureInfo.InvariantCulture) : null,
+            firstYear,
             isbns,
             description,
             cover is null or < 0 ? null : $"https://covers.openlibrary.org/b/id/{cover}-L.jpg",
@@ -136,8 +137,14 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
             Source)
         {
             AlternateTitles = ReleaseTitle.Alternates(title, editions.Where(e => language is not null && EditionLanguage(e) == language).Select(e => e?["title"]?.GetValue<string>()).OfType<string>()),
+            ReleaseDate = editions.Select(e => Day(e?["publish_date"]?.GetValue<string>())).Append(Day(work["first_publish_date"]?.GetValue<string>())).Where(d => d is not null && d.Value.Year == firstYear).Min(),
         };
     }
+
+    /// <summary>Editions write dates in many ways, and most only give a year. 1 January nearly always means that too.</summary>
+    private static DateOnly? Day(string? text) =>
+        DateOnly.TryParseExact(text?.Trim(), ["MMMM d, yyyy", "MMM d, yyyy", "MMM dd, yyyy", "d MMMM yyyy", "d MMM yyyy", "yyyy-MM-dd"],
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) && day.DayOfYear > 1 ? day : null;
 
     private static string? EditionLanguage(JsonNode? edition) =>
         edition?["languages"]?.AsArray().FirstOrDefault()?["key"]?.GetValue<string>()?.Replace("/languages/", "");

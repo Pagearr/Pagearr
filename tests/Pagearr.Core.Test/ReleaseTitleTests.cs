@@ -112,4 +112,11 @@ public class ReleaseTitleTests
         Assert.That(ReleaseTitle.Matches("J.K. Rowling - Harry Potter and the Sorcerer's Stone (1998) [EPUB]", book), Is.True);
         Assert.That(ReleaseTitle.Matches("J.K. Rowling - Harry Potter and the Goblet of Fire [EPUB]", book), Is.False);
     }
+
+    [TestCase("Author - Dune [EPUB]", "Dune", 1)]
+    [TestCase("Author - Dune PROPER EPUB", "Dune", 2)]
+    [TestCase("Author.Dune.REPACK2.EPUB", "Dune", 3)]
+    [TestCase("Doris Lessing - A Proper Marriage EPUB", "A Proper Marriage", 1)]
+    public void Reads_the_revision(string release, string title, int revision) =>
+        Assert.That(ReleaseTitle.Revision(release, title), Is.EqualTo(revision));
 }

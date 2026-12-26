@@ -6,18 +6,18 @@ import { api } from '../../api/client'
 import type { Episode } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Page, ToolbarButton } from '../../components/Page'
+import type { Book } from '../books/bookTypes'
+import { mediaLabels } from '../books/bookUtils'
 import { usePodcasts } from '../podcasts/usePodcasts'
 import styles from './Calendar.module.css'
-import { monthGrid } from './calendar'
-
-const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+import { isoDay, monthGrid } from './calendar'
 
 export function CalendarPage() {
   const [cursor, setCursor] = useState(() => {
     const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), 1)
   })
-  const [today] = useState(() => dayKey(new Date()))
+  const [today] = useState(() => isoDay(new Date()))
   const days = monthGrid(cursor.getFullYear(), cursor.getMonth())
   const start = days[0]
   const end = new Date(days[days.length - 1])
@@ -27,11 +27,15 @@ export function CalendarPage() {
     queryFn: () =>
       api<Episode[]>(`/calendar?start=${start.toISOString()}&end=${end.toISOString()}`),
   })
+  const books = useQuery({
+    queryKey: ['calendar', 'book', isoDay(start)],
+    queryFn: () => api<Book[]>(`/calendar/book?start=${isoDay(start)}&end=${isoDay(end)}`),
+  })
   const podcasts = usePodcasts()
   const titles = new Map(podcasts.data?.map((p) => [p.id, p.title]))
   const byDay = new Map<string, Episode[]>()
   episodes.data?.forEach((e) => {
-    const key = dayKey(new Date(e.publishDate!))
+    const key = isoDay(new Date(e.publishDate!))
     byDay.set(key, [...(byDay.get(key) ?? []), e])
   })
   const move = (months: number) =>
@@ -63,12 +67,15 @@ export function CalendarPage() {
       <h1 className={styles.month}>
         {cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
       </h1>
-      {episodes.error && <Alert kind="danger">{episodes.error.message}</Alert>}
+      {(episodes.error ?? books.error) && (
+        <Alert kind="danger">{(episodes.error ?? books.error)?.message}</Alert>
+      )}
       <p className={styles.legend}>
-        Podcast episodes by release date. <span className={styles.downloaded}>Downloaded</span>{' '}
+        Books and podcast episodes by release date.{' '}
+        <span className={styles.downloaded}>Downloaded</span>{' '}
         <span className={styles.missing}>Monitored, not downloaded</span>{' '}
-        <span className={styles.unmonitored}>Unmonitored</span>. Books have no reliable release
-        dates in Open Library, so they are not shown here.
+        <span className={styles.unmonitored}>Unmonitored</span>. Books only show when Open Library
+        knows the day, not just the year.
       </p>
       <div className={styles.grid}>
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
@@ -78,13 +85,31 @@ export function CalendarPage() {
         ))}
         {days.map((d) => (
           <div
-            key={dayKey(d)}
+            key={isoDay(d)}
             className={styles.day}
             data-outside={d.getMonth() !== cursor.getMonth() || undefined}
-            data-today={dayKey(d) === today || undefined}
+            data-today={isoDay(d) === today || undefined}
           >
             <div className={styles.date}>{d.getDate()}</div>
-            {byDay.get(dayKey(d))?.map((e) => (
+            {books.data
+              ?.filter((b) => b.releaseDate === isoDay(d))
+              .map((b) => (
+                <Link
+                  key={`book-${b.id}`}
+                  to={`${mediaLabels[b.mediaType].route}/${b.id}`}
+                  className={
+                    b.fileCount > 0
+                      ? styles.downloaded
+                      : b.monitored
+                        ? styles.missing
+                        : styles.unmonitored
+                  }
+                  title={`${b.authorName}: ${b.title}`}
+                >
+                  <strong>{b.authorName}</strong> {b.title}
+                </Link>
+              ))}
+            {byDay.get(isoDay(d))?.map((e) => (
               <Link
                 key={e.id}
                 to={`/podcasts/${e.podcastId}`}

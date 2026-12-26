@@ -22,6 +22,8 @@ export type Book = {
   sizeOnDisk: number
   format: string | null
   tags: string
+  /** yyyy-MM-dd, null when only the year is known. */
+  releaseDate: string | null
 }
 
 export type BookMetadata = {

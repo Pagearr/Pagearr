@@ -155,11 +155,11 @@ http://pagearr:8585/arr
 `qualityprofile` and `tag`.
 
 Not included: adding books, authors and the detailed queue. Use `/api/v1` for those. The calendar holds podcast
-episodes, since the book data has no exact release dates.
+episodes and the books whose exact release day is known.
 
 ## Calendar feed
 
-`/feed/v1/calendar/pagearr.ics?apikey=…` gives podcast episodes to calendar apps. `pastDays` and `futureDays`
+`/feed/v1/calendar/pagearr.ics?apikey=…` gives podcast episodes and books with a known release day to calendar apps. `pastDays` and `futureDays`
 (default 30) set the range.
 
 ## Something missing?

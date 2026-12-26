@@ -71,6 +71,7 @@ public sealed record ScheduledTaskModel(
 public sealed class TaskManager(
     IEnumerable<IPagearrTask> tasks,
     DbConnectionFactory db,
+    LiveUpdates updates,
     ILogger<TaskManager> logger) : BackgroundService
 {
     private const int Workers = 3;
@@ -245,6 +246,8 @@ public sealed class TaskManager(
         {
             UpdateSchedule(task, "LastExecution", command.Ended ?? DateTime.UtcNow);
         }
+
+        updates.Changed();
     }
 
     private void UpdateSchedule(IPagearrTask task, string column, DateTime value)

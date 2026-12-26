@@ -12,7 +12,8 @@ public sealed record IndexerOptions(int MinimumAgeMinutes, int RetentionDays, in
 /// <summary>Settings > Media Management > File Management.</summary>
 /// <param name="RecycleBin">Empty: files are deleted for good.</param>
 /// <param name="RecycleBinCleanupDays">0 keeps files in the bin forever.</param>
-public sealed record MediaManagementOptions(int MinimumFreeSpaceMb = 100, string RecycleBin = "", int RecycleBinCleanupDays = 7);
+/// <param name="UpgradePropers">Replace a recent download when a proper or repack of it appears.</param>
+public sealed record MediaManagementOptions(int MinimumFreeSpaceMb = 100, string RecycleBin = "", int RecycleBinCleanupDays = 7, bool UpgradePropers = true);
 
 public static class ArrOptionsExtensions
 {
@@ -37,20 +38,22 @@ public static class ArrOptionsExtensions
     }
 
     public static MediaManagementOptions MediaManagementOptions(this ConfigRepository config) =>
-        new(Int(config, "MinimumFreeSpaceMb", 100), config.Get("RecycleBin") ?? string.Empty, Int(config, "RecycleBinCleanupDays", 7));
+        new(Int(config, "MinimumFreeSpaceMb", 100), config.Get("RecycleBin") ?? string.Empty, Int(config, "RecycleBinCleanupDays", 7), config.Get("UpgradePropers") != "false");
 
     public static void Save(this ConfigRepository config, MediaManagementOptions options)
     {
         config.Set("MinimumFreeSpaceMb", options.MinimumFreeSpaceMb.ToString(CultureInfo.InvariantCulture));
         config.Set("RecycleBin", options.RecycleBin);
         config.Set("RecycleBinCleanupDays", options.RecycleBinCleanupDays.ToString(CultureInfo.InvariantCulture));
+        config.Set("UpgradePropers", options.UpgradePropers ? "true" : "false");
     }
 
     public static NamingOptions NamingOptions(this ConfigRepository config) =>
         new(config.Get("RenameBooks") != "false",
             config.Get("StandardBookFormat") ?? Books.NamingOptions.Default.StandardBookFormat,
             config.Get("AuthorFolderFormat") ?? Books.NamingOptions.Default.AuthorFolderFormat,
-            config.Get("BookFolderFormat") ?? Books.NamingOptions.Default.BookFolderFormat);
+            config.Get("BookFolderFormat") ?? Books.NamingOptions.Default.BookFolderFormat,
+            config.Get("StandardEpisodeFormat") ?? Books.NamingOptions.Default.StandardEpisodeFormat);
 
     public static void Save(this ConfigRepository config, NamingOptions options)
     {
@@ -58,6 +61,7 @@ public static class ArrOptionsExtensions
         config.Set("StandardBookFormat", options.StandardBookFormat.Trim());
         config.Set("AuthorFolderFormat", options.AuthorFolderFormat.Trim());
         config.Set("BookFolderFormat", options.BookFolderFormat.Trim());
+        config.Set("StandardEpisodeFormat", options.StandardEpisodeFormat.Trim());
     }
 
     private static int Int(ConfigRepository config, string key, int fallback = 0) =>

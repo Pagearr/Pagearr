@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiError } from '../../api/client'
+import { apiUrl, ApiError } from '../../api/client'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { TextInput } from '../../components/Form'
@@ -62,7 +62,7 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
             <span>Pagearr</span>
           </div>
           <p className={styles.lead}>Your browser will ask for the username and password.</p>
-          <a className={styles.sso} href="/api/v1/auth/basic">
+          <a className={styles.sso} href={apiUrl('/auth/basic')}>
             Sign in
           </a>
         </div>
@@ -89,7 +89,7 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
         )}
         {mode === 'login' && status?.oidcEnabled && (
           <>
-            <a className={styles.sso} href="/api/v1/auth/oidc/login">
+            <a className={styles.sso} href={apiUrl('/auth/oidc/login')}>
               {status.oidcButtonLabel ?? 'Sign in with SSO'}
             </a>
             <p className={styles.or}>or sign in with your password</p>

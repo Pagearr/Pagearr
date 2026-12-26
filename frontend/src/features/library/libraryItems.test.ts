@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { arrange, bookState, jumpLetter, type LibraryItem } from './libraryItems'
+import { arrange, bookState, jumpLetter, matchesRule, type LibraryItem } from './libraryItems'
 import type { Book } from '../books/bookTypes'
 
 const item = (title: string, rest: Partial<LibraryItem> = {}): LibraryItem => ({
@@ -35,6 +35,19 @@ it('breaks ties by title and filters', () => {
   const items = [item('B', { size: 1 }), item('A', { size: 1 }), item('C', { monitored: false })]
   expect(titles(arrange(items, 'size', true, 'all'))).toEqual(['A', 'B', 'C'])
   expect(titles(arrange(items, 'title', false, 'unmonitored'))).toEqual(['C'])
+})
+
+it('applies custom filters', () => {
+  const dune = item('Dune', { year: 1965, tags: 'scifi,kids', author: 'Frank Herbert' })
+  const items = [dune, item('Emma', { year: 1815, tags: '' }), item('No year')]
+  const filter = {
+    name: 'Old',
+    rules: [{ field: 'year', test: 'max', value: '1900' } as const],
+  }
+  expect(titles(arrange(items, 'title', false, filter))).toEqual(['Emma'])
+  expect(matchesRule(dune, { field: 'tags', test: 'is', value: 'Kids' })).toBe(true)
+  expect(matchesRule(dune, { field: 'tags', test: 'is', value: 'kid' })).toBe(false)
+  expect(matchesRule(dune, { field: 'author', test: 'notContains', value: 'herbert' })).toBe(false)
 })
 
 it('finds the jump bar letter', () => {

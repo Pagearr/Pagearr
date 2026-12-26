@@ -134,6 +134,7 @@ public sealed partial class ReleaseService(
         var formats = customFormats.All();
         var delay = delays.For(book);
         var currentScore = book.FileCount > 0 ? CurrentScore(book, profile, formats) : 0;
+        var recent = book.FileCount > 0 && config.MediaManagementOptions().UpgradePropers ? RecentImports().GetValueOrDefault(book.Id) : null;
 
         return [.. releases.Select(release =>
         {
@@ -225,7 +226,10 @@ public sealed partial class ReleaseService(
                 rejections.Add("Blocklisted after an earlier failed download.");
             }
 
-            if (book.FileCount > 0)
+            // A corrected version of what was just downloaded is better even when the cutoff is met.
+            var isProper = recent is not null && rank == currentRank && score >= currentScore
+                && ReleaseTitle.Revision(release.Title, book.Title) > ReleaseTitle.Revision(recent, book.Title);
+            if (book.FileCount > 0 && !(isProper && profile.UpgradeAllowed))
             {
                 if (!profile.UpgradeAllowed)
                 {
@@ -246,6 +250,7 @@ public sealed partial class ReleaseService(
         .OrderBy(d => d.Approved ? 0 : 1)
         .ThenBy(d => d.Format is null ? profile.FormatList.Count : profile.Rank(d.Format))
         .ThenByDescending(d => d.Score)
+        .ThenByDescending(d => ReleaseTitle.Revision(d.Release.Title, book.Title))
         .ThenBy(d => delay is null || d.Release.Protocol == delay.PreferredProtocol ? 0 : 1)
         .ThenByDescending(d => d.Release.Seeders ?? 0)
         .ThenByDescending(d => d.Release.PublishDate)];
@@ -369,7 +374,8 @@ public sealed partial class ReleaseService(
     public async Task RssSyncAsync(CancellationToken cancellationToken)
     {
         var active = ActiveDownloadBookIds(includeBlocked: true);
-        var wanted = books.All().Where(b => b.Monitored && !active.Contains(b.Id)).Where(NeedsRelease).ToLookup(b => b.MediaType);
+        var recent = config.MediaManagementOptions().UpgradePropers ? RecentImports() : [];
+        var wanted = books.All().Where(b => b.Monitored && !active.Contains(b.Id)).Where(b => NeedsRelease(b) || recent.ContainsKey(b.Id)).ToLookup(b => b.MediaType);
         var indexers = providers.Available<IIndexer, IProviderSettings>(ProviderKind.Indexer).Where(x => x.Definition.EnableRss).ToList();
         var pending = delays.Pending();
         if (indexers.Count == 0 && pending.Count == 0)
@@ -416,6 +422,16 @@ public sealed partial class ReleaseService(
     private bool NeedsRelease(Book book) =>
         book.FileCount == 0 || (books.Profile(book.QualityProfileId) is { UpgradeAllowed: true } p
             && (p.Rank(book.Format) > p.Rank(p.Cutoff) || CurrentScore(book, p, customFormats.All()) < p.CutoffFormatScore));
+
+    /// <summary>Release names of the books imported in the last week, the time Sonarr looks for propers.</summary>
+    private Dictionary<int, string> RecentImports()
+    {
+        using var connection = db.Open();
+        return connection.Query<(int BookId, string Title)>(
+            "SELECT \"BookId\", \"Title\" FROM \"Downloads\" WHERE \"Status\" = @status AND \"Grabbed\" > @since ORDER BY \"Id\"",
+            new { status = (int)DownloadStatus.Imported, since = DateTime.UtcNow.AddDays(-7) })
+            .GroupBy(x => x.BookId).ToDictionary(g => g.Key, g => g.Last().Title);
+    }
 
     /// <summary>Score of what is on disk, from the release it was imported from; files added by hand score 0.</summary>
     private int CurrentScore(Book book, QualityProfile profile, IReadOnlyList<CustomFormat> formats)

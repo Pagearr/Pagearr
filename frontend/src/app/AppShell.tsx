@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Heart, LogOut, Menu, Moon, RotateCw, Sun, User } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { api, post } from '../api/client'
+import { api, post, urlBase } from '../api/client'
 import type { HealthCheck, QueueItem } from '../api/types'
 import { ConfirmHost } from '../components/Confirm'
 import { confirmAction } from '../components/confirmAction'
@@ -12,6 +12,7 @@ import { useAuthStatus, useLogout } from '../features/auth/useAuth'
 import { useBookQueue } from '../features/books/useBooks'
 import { HeaderSearch } from './HeaderSearch'
 import { navigation, type NavStatus } from './navigation'
+import { useLiveUpdates } from './useLiveUpdates'
 import { useTheme } from './useTheme'
 import styles from './AppShell.module.css'
 
@@ -20,6 +21,7 @@ export function AppShell() {
   const { data: auth } = useAuthStatus()
   const logout = useLogout()
   const { pathname } = useLocation()
+  useLiveUpdates()
   const [menuOpen, setMenuOpen] = useState(false)
   // "Local" and "External" are the bypass identities (local network, reverse proxy): nothing to sign out of.
   const signedIn =
@@ -30,7 +32,7 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
-      <a href="#main" className={styles.skip}>
+      <a href={`${urlBase}${pathname}#main`} className={styles.skip}>
         Skip to content
       </a>
       <header className={styles.header}>

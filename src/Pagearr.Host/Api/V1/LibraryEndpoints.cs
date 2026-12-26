@@ -51,6 +51,8 @@ internal static class LibraryEndpoints
                 ? Validation("end", "Choose a range of at most two months.")
                 : Results.Ok(podcasts.EpisodesBetween(start.ToUniversalTime(), end.ToUniversalTime())));
 
+        api.MapGet("/calendar/book", (DateOnly start, DateOnly end, BookService books) => books.ReleasedBetween(start, end));
+
         api.MapGet("/watchfolder", (WatchFolderService watch) => watch.Folders());
 
         api.MapPost("/watchfolder", (AddRootFolderRequest request, WatchFolderService watch, TaskManager tasks) =>
@@ -174,6 +176,7 @@ internal static class LibraryEndpoints
                 Audiobook = BookNaming.FileNamesFor(options, example, ["01 original.mp3", "02 original.mp3"])[0],
                 AuthorFolder = BookNaming.AuthorFolder(options, example),
                 BookFolder = BookNaming.BookFolder(options, example),
+                Episode = BookNaming.EpisodeFile(options, "The Daily", "A Sunday Read", new DateTime(2026, 1, 4), "Episode") + ".mp3",
             });
         });
 

@@ -448,3 +448,32 @@
   border-radius: var(--radius-md);
   background: var(--surface, var(--bg));
 }
+
+.rule {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.5fr auto;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.savedFilter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.savedFilter button:first-child {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .rule {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -15,12 +15,15 @@ internal sealed class PagearrFactory : WebApplicationFactory<Program>
 
     public string ConfigDir { get; }
 
+    public string? UrlBase { get; init; }
+
     protected override IHost CreateHost(IHostBuilder builder)
     {
         // Program reads PAGEARR_CONFIG_DIR before the host is built, so it must come from the environment.
         lock (EnvLock)
         {
             Environment.SetEnvironmentVariable("PAGEARR_CONFIG_DIR", ConfigDir);
+            Environment.SetEnvironmentVariable("PAGEARR_URL_BASE", UrlBase);
             try
             {
                 return base.CreateHost(builder);
@@ -28,6 +31,7 @@ internal sealed class PagearrFactory : WebApplicationFactory<Program>
             finally
             {
                 Environment.SetEnvironmentVariable("PAGEARR_CONFIG_DIR", null);
+                Environment.SetEnvironmentVariable("PAGEARR_URL_BASE", null);
             }
         }
     }

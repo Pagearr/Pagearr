@@ -34,6 +34,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 
 - Notifications: Discord, Telegram, email, ntfy, Pushover, Gotify, Slack, Apprise and webhook.
   Audiobookshelf can be told to scan its library after an import
+- Live updates in the browser, saved library filters, and a URL base for use behind a reverse proxy
 - Sign-in with forms, Basic, OIDC single sign-on (Authentik, Keycloak, Authelia …) or a reverse proxy
 - Health checks, scheduled tasks, logs, and database backups before every upgrade that changes the database
 - REST API with API key and OpenAPI document, an Arr-compatible API so indexer managers and dashboards work as
@@ -48,7 +49,8 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 
 - Book data comes from [Open Library](https://openlibrary.org). It is free and open, but some books
   have a different title, cover or language than you expect.
-- Not there yet: import lists from other sites, books in the calendar, naming formats for podcasts, more metadata sources.
+- The calendar only shows books whose exact release day is known. For many books Open Library only has the year.
+- Not there yet: import lists from other sites, more metadata sources, editing individual files, other languages.
 
 ## Installation
 
@@ -113,7 +115,7 @@ Pagearr is a small project and would like help from other developers. Good place
 
 - Try it with your own indexers, download clients and library, and [report what breaks](https://github.com/Pagearr/Pagearr/issues)
 - More metadata sources (Hardcover, Google Books, Audnexus)
-- More import lists, books in the calendar and naming formats for podcasts
+- More import lists, a file manager for books and translations of the interface
 - Support for Pagearr in other programs, with the [API guide](docs/api.md)
 - Review of existing code, especially download client handling and import
 

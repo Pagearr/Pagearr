@@ -48,7 +48,7 @@ public sealed class RecycleBin(ConfigRepository config, ILogger<RecycleBin> logg
     /// <summary>Removes days older than the configured number of days; 0 keeps everything.</summary>
     public void Cleanup()
     {
-        var (_, bin, days) = config.MediaManagementOptions();
+        var (_, bin, days, _) = config.MediaManagementOptions();
         if (bin.Length == 0 || days == 0 || !Directory.Exists(bin))
         {
             return;

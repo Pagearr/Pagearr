@@ -274,6 +274,9 @@ public sealed record BookMetadata(
 {
     /// <summary>Other titles of the same book in the same language (Sonarr: alternate titles).</summary>
     public IReadOnlyList<string> AlternateTitles { get; init; } = [];
+
+    /// <summary>Day of the first edition; null when only the year is known.</summary>
+    public DateOnly? ReleaseDate { get; init; }
 }
 
 public enum WorkSource

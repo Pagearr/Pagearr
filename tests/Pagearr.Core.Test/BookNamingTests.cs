@@ -52,4 +52,14 @@ public class BookNamingTests
     [TestCase("", "{Book Title}")]
     public void Refuses_unusable_formats(string format, string message) =>
         Assert.That(BookNaming.Validate(NamingOptions.Default with { StandardBookFormat = format })["standardBookFormat"][0], Does.Contain(message));
+
+    [Test]
+    public void Episodes_keep_their_old_name_by_default()
+    {
+        var day = new DateTime(2026, 1, 4);
+        Assert.That(BookNaming.EpisodeFile(NamingOptions.Default, "Pod", "A: b", day, "x"), Is.EqualTo("2026-01-04 - A- b"));
+        Assert.That(BookNaming.EpisodeFile(NamingOptions.Default, "Pod", "A", null, "x"), Is.EqualTo("A"));
+        Assert.That(BookNaming.EpisodeFile(NamingOptions.Default with { StandardEpisodeFormat = "{Podcast Title} - {Episode Title}" }, "Pod", "A", day, "x"), Is.EqualTo("Pod - A"));
+        Assert.That(BookNaming.Validate(NamingOptions.Default with { StandardEpisodeFormat = "{Book Title}" }), Contains.Key("standardEpisodeFormat"));
+    }
 }

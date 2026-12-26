@@ -71,20 +71,20 @@ internal static class AuthEndpoints
 
             try
             {
-                await http.ChallengeAsync(AuthenticationSetup.OidcScheme, new AuthenticationProperties { RedirectUri = "/" });
+                await http.ChallengeAsync(AuthenticationSetup.OidcScheme, new AuthenticationProperties { RedirectUri = http.Request.PathBase + "/" });
                 return Results.Empty;
             }
             catch (Exception e) when (e is InvalidOperationException or HttpRequestException or IOException)
             {
                 // Usually a wrong issuer URL: the discovery document could not be fetched.
                 log.LogWarning(e, "Could not start the OIDC login");
-                return Results.Redirect("/?oidcError=" + Uri.EscapeDataString("Could not reach the identity provider. Check the issuer URL."));
+                return Results.Redirect(http.Request.PathBase + "/?oidcError=" + Uri.EscapeDataString("Could not reach the identity provider. Check the issuer URL."));
             }
         });
 
         // Basic: a top-level visit here makes the browser show its login popup, then returns to the app.
         auth.MapGet("/basic", (HttpContext http) =>
-            http.User.Identity?.IsAuthenticated == true ? Results.Redirect("/") : Results.Challenge());
+            http.User.Identity?.IsAuthenticated == true ? Results.Redirect(http.Request.PathBase + "/") : Results.Challenge());
 
         auth.MapPost("/setup", async (Credentials body, HttpContext http, UserService users, AuthSettingsService settings, ConfigRepository config) =>
         {

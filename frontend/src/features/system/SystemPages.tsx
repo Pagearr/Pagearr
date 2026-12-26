@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Play, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { api, ApiError, del, post } from '../../api/client'
+import { apiUrl, api, ApiError, del, post } from '../../api/client'
 import type { BackupFile, ScheduledTask } from '../../api/types'
 import { useCommand } from '../../app/useCommand'
 import { Alert } from '../../components/Alert'
@@ -96,7 +96,7 @@ export function BackupPage() {
     mutationFn: async (f: File) => {
       const body = new FormData()
       body.append('file', f)
-      const response = await fetch('/api/v1/system/backup/restore/upload', {
+      const response = await fetch(apiUrl('/system/backup/restore/upload'), {
         method: 'POST',
         body,
         credentials: 'same-origin',
@@ -168,7 +168,7 @@ export function BackupPage() {
               <Label kind={b.type === 'manual' ? 'primary' : 'default'}>{b.type}</Label>
             </Cell>
             <Cell>
-              <a href={`/api/v1/system/backup/${encodeURIComponent(b.name)}`}>{b.name}</a>
+              <a href={apiUrl(`/system/backup/${encodeURIComponent(b.name)}`)}>{b.name}</a>
             </Cell>
             <Cell>{formatBytes(b.size)}</Cell>
             <Cell>{formatDateTime(b.time)}</Cell>

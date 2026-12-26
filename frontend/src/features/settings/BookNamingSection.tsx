@@ -12,8 +12,15 @@ type Naming = {
   standardBookFormat: string
   authorFolderFormat: string
   bookFolderFormat: string
+  standardEpisodeFormat: string
 }
-type Examples = { book: string; audiobook: string; authorFolder: string; bookFolder: string }
+type Examples = {
+  book: string
+  audiobook: string
+  authorFolder: string
+  bookFolder: string
+  episode: string
+}
 
 const key = ['config', 'naming']
 
@@ -47,7 +54,7 @@ export function BookNamingSection() {
 
   const errors = examples.error instanceof ApiError ? examples.error.fieldErrors : {}
   const format = (
-    field: 'standardBookFormat' | 'authorFolderFormat' | 'bookFolderFormat',
+    field: Exclude<keyof Naming, 'renameBooks'>,
     label: string,
     example: string | undefined,
   ) => (
@@ -67,7 +74,7 @@ export function BookNamingSection() {
   )
 
   return (
-    <Section legend="Book Naming">
+    <Section legend="Naming">
       {save.error && <Alert kind="danger">{save.error.message}</Alert>}
       <FormGroup
         label="Rename Books"
@@ -95,6 +102,11 @@ export function BookNamingSection() {
         <code>{'{Quality Title}'}</code> <code>{'{Part}'}</code>. Text inside the braces, as in{' '}
         <code>{'{(Release Year)}'}</code>, is left out when the value is empty. Folder formats apply
         to books you add from now on.
+      </p>
+      {format('standardEpisodeFormat', 'Podcast Episode Format', examples.data?.episode)}
+      <p className={styles.intro}>
+        Tokens: <code>{'{Podcast Title}'}</code> <code>{'{Episode Title}'}</code>{' '}
+        <code>{'{Release Date}'}</code>. Applies to episodes that are downloaded from now on.
       </p>
       <div className={styles.buttons}>
         <Button

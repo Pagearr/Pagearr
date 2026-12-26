@@ -18,17 +18,31 @@ import { formatBytes, formatDate } from '../../utils/format'
 import {
   arrange,
   jumpLetter,
+  type CustomFilter,
   type FilterKey,
   type LibraryItem,
   type LibraryState,
   type SortKey,
 } from './libraryItems'
+import { CustomFilterModal } from './CustomFilterModal'
 import styles from './Library.module.css'
 
 type View = 'posters' | 'overview' | 'table'
-type Prefs = { view: View; sort: SortKey; descending: boolean; filter: FilterKey }
+type Prefs = {
+  view: View
+  sort: SortKey
+  descending: boolean
+  filter: string
+  custom: CustomFilter[]
+}
 
-const defaults: Prefs = { view: 'posters', sort: 'title', descending: false, filter: 'all' }
+const defaults: Prefs = {
+  view: 'posters',
+  sort: 'title',
+  descending: false,
+  filter: 'all',
+  custom: [],
+}
 
 /** View, sort and filter are remembered per library in this browser. */
 function usePrefs(name: string) {
@@ -54,6 +68,8 @@ const views: { value: View; label: string }[] = [
   { value: 'table', label: 'Table' },
 ]
 
+const customPrefix = 'custom:'
+const editFilters = 'edit'
 const filters: { value: FilterKey; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'monitored', label: 'Monitored Only' },
@@ -88,7 +104,12 @@ type Props = Actions & {
 export function LibraryPage(props: Props) {
   const { title, route, icon: Icon, items, toolbar, empty, error, square, hasYear } = props
   const [prefs, update] = usePrefs(route.slice(1))
-  const { view, sort, descending, filter } = prefs
+  const { view, sort, descending, custom } = prefs
+  const [editing, setEditing] = useState(false)
+  const chosen = custom.find((f) => customPrefix + f.name === prefs.filter)
+  // Falls back to everything when the saved filter was deleted.
+  const filter: FilterKey | CustomFilter =
+    chosen ?? filters.find((f) => f.value === prefs.filter)?.value ?? 'all'
   const shown = items && arrange(items, sort, descending, filter)
   // null = not selecting
   const [selection, setSelection] = useState<ReadonlySet<number> | null>(null)
@@ -162,16 +183,29 @@ export function LibraryPage(props: Props) {
             <ToolbarMenu
               icon={<Funnel size={16} />}
               label="Filter"
-              options={filters}
-              value={filter}
+              options={[
+                ...filters,
+                ...custom.map((f) => ({ value: customPrefix + f.name, label: f.name })),
+                { value: editFilters, label: 'Custom Filters…' },
+              ]}
+              value={chosen ? prefs.filter : (filter as string)}
               indicator={filter !== 'all'}
-              onSelect={(v) => update({ filter: v })}
+              onSelect={(v) => (v === editFilters ? setEditing(true) : update({ filter: v }))}
             />
           </>
         )
       }
     >
       <h1 className={styles.srOnly}>{title}</h1>
+      {editing && (
+        <CustomFilterModal
+          filters={custom}
+          onSave={(next, use) =>
+            update({ custom: next, ...(use ? { filter: customPrefix + use } : {}) })
+          }
+          onClose={() => setEditing(false)}
+        />
+      )}
       {error && <Alert kind="danger">{error.message}</Alert>}
       {items?.length === 0 && empty}
       {!!items?.length && shown?.length === 0 && (

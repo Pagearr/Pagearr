@@ -70,20 +70,25 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
     {
         var s = (DelugeSettings)settings;
         var options = new Dictionary<string, object?> { ["add_paused"] = s.AddPaused };
-        string? hash;
-        string fallback;
-        if (file is not null)
+        var hash = (file is not null ? TorrentInfo.InfoHash(file) : TorrentInfo.MagnetHash(release.DownloadUrl)).ToLowerInvariant();
+        string? added = null;
+        try
         {
-            fallback = TorrentInfo.InfoHash(file);
-            hash = Str(await CallAsync(s, "core.add_torrent_file", ["release.torrent", Convert.ToBase64String(file), options], cancellationToken));
+            added = Str(file is not null
+                ? await CallAsync(s, "core.add_torrent_file", ["release.torrent", Convert.ToBase64String(file), options], cancellationToken)
+                : await CallAsync(s, "core.add_torrent_magnet", [release.DownloadUrl, options], cancellationToken));
         }
-        else
+        catch (InvalidOperationException ex) when (ex.Message.Contains("already", StringComparison.OrdinalIgnoreCase))
         {
-            fallback = TorrentInfo.MagnetHash(release.DownloadUrl);
-            hash = Str(await CallAsync(s, "core.add_torrent_magnet", [release.DownloadUrl, options], cancellationToken));
+            // Deluge 2 answers with an error for a torrent it has, Deluge 1 with no hash.
         }
 
-        hash = (hash ?? fallback).ToLowerInvariant();
+        if (added is null)
+        {
+            await CheckOwnAsync(s, hash, cancellationToken);
+        }
+
+        hash = (added ?? hash).ToLowerInvariant();
 
         var category = ((IDownloadClientSettings)s).CategoryFor(release.MediaType);
         if (!string.IsNullOrWhiteSpace(category))
@@ -102,6 +107,22 @@ public sealed class Deluge(IHttpClientFactory http) : Provider<DelugeSettings>, 
         }
 
         return hash;
+    }
+
+    /// <summary>A failed import removes the download with its files, which must never hit someone else's torrent.</summary>
+    private async Task CheckOwnAsync(DelugeSettings s, string hash, CancellationToken ct)
+    {
+        var found = await CallAsync(s, "core.get_torrents_status", [new Dictionary<string, object?> { ["id"] = new[] { hash } }, new[] { "label" }], ct);
+        if (found.ValueKind != JsonValueKind.Object || !found.TryGetProperty(hash, out var torrent))
+        {
+            throw new InvalidOperationException("Deluge refused the torrent.");
+        }
+
+        var label = Str(torrent, "label") ?? string.Empty;
+        if (label.Length == 0 || !((IDownloadClientSettings)s).AllCategories.Append(s.PostImportCategory).Contains(label, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new DuplicateDownloadException($"Deluge already has this torrent {(label.Length == 0 ? "without a label" : $"with the label '{label}'")}, which Pagearr does not manage.");
+        }
     }
 
     public async Task<IReadOnlyList<DownloadClientItem>> GetItemsAsync(IProviderSettings settings, CancellationToken cancellationToken)

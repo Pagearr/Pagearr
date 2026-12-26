@@ -123,6 +123,42 @@ public class TorrentClientTests
         Assert.That(handler.Requests.Any(r => r.Body.Contains("stop_ratio")), Is.True);
     }
 
+    [TestCase("radarr", false)]
+    [TestCase("pagearr", true)]
+    public async Task ExistingTorrentsAreOnlyUsedFromPagearrsOwnCategories(string label, bool ours)
+    {
+        var transmission = new Transmission(new Factory(new FakeHandler(r => Json(
+            r.Body.Contains("torrent-add") ? "{\"result\":\"success\",\"arguments\":{\"torrent-duplicate\":{\"hashString\":\"" + Hash + "\"}}}"
+            : r.Body.Contains("torrent-get") ? "{\"result\":\"success\",\"arguments\":{\"torrents\":[{\"hashString\":\"" + Hash + "\",\"name\":\"n\",\"downloadDir\":\"/d\",\"labels\":[\"" + label + "\"]}]}}"
+            : """{"result":"success","arguments":{}}"""))));
+        FakeHandler? handler = null;
+        var deluge = new Deluge(new Factory(handler = new FakeHandler(r =>
+        {
+            if (r.Body.Contains("auth.login"))
+            {
+                var res = Json("""{"result":true,"error":null,"id":1}""");
+                res.Headers.Add("Set-Cookie", "_session_id=abc; Path=/");
+                return res;
+            }
+
+            return Json(r.Body.Contains("web.connected") ? """{"result":true,"error":null,"id":2}"""
+                : r.Body.Contains("core.add_torrent_magnet") ? """{"result":null,"error":{"message":"Torrent already in session","code":2},"id":3}"""
+                : r.Body.Contains("get_torrents_status") ? "{\"result\":{\"" + Hash + "\":{\"label\":\"" + label + "\"}},\"error\":null,\"id\":4}"
+                : """{"result":null,"error":null,"id":5}""");
+        })));
+
+        if (ours)
+        {
+            Assert.That(await transmission.AddAsync(new TransmissionSettings(), Release(), null, default), Is.EqualTo(Hash));
+            Assert.That(await deluge.AddAsync(new DelugeSettings(), Release(), null, default), Is.EqualTo(Hash));
+            return;
+        }
+
+        Assert.ThrowsAsync<DuplicateDownloadException>(() => transmission.AddAsync(new TransmissionSettings(), Release(), null, default));
+        Assert.ThrowsAsync<DuplicateDownloadException>(() => deluge.AddAsync(new DelugeSettings(), Release(), null, default));
+        Assert.That(handler!.Requests.Any(r => r.Body.Contains("label.set_torrent")), Is.False);
+    }
+
     [Test]
     public async Task DelugeMapsUpdateUi()
     {

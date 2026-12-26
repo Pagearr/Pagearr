@@ -99,10 +99,18 @@ public sealed class Transmission(IHttpClientFactory http) : Provider<Transmissio
         }
 
         var res = await RpcAsync(s, "torrent-add", args, cancellationToken);
-        var added = res.TryGetProperty("torrent-added", out var a) ? a
-            : res.TryGetProperty("torrent-duplicate", out var d) ? d
-            : throw new InvalidOperationException("Transmission refused the torrent.");
+        var duplicate = !res.TryGetProperty("torrent-added", out var added);
+        if (duplicate && !res.TryGetProperty("torrent-duplicate", out added))
+        {
+            throw new InvalidOperationException("Transmission refused the torrent.");
+        }
+
         var hash = (Str(added, "hashString") ?? throw new InvalidOperationException("Transmission returned no torrent hash.")).ToLowerInvariant();
+        if (duplicate && (await GetItemsAsync(s, cancellationToken)).All(i => i.DownloadId != hash))
+        {
+            // A failed import removes the download with its files, which must never hit someone else's torrent.
+            throw new DuplicateDownloadException("Transmission already has this torrent outside Pagearr's categories, so Pagearr does not touch it.");
+        }
 
         if (s.Priority == "1")
         {

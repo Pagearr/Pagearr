@@ -7,7 +7,7 @@ import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { FormGroup, TextInput } from '../../components/Form'
-import { Page } from '../../components/Page'
+import { Page, Section } from '../../components/Page'
 import { Cell, IconButton, Table } from '../../components/Table'
 import { formatDateTime } from '../../utils/format'
 
@@ -88,8 +88,7 @@ export function RemotePathMappings() {
   })
 
   return (
-    <section style={{ marginTop: 32 }}>
-      <h2>Remote Path Mappings</h2>
+    <Section legend="Remote Path Mappings">
       <p>
         Only needed when the download client sees its download folder at a different path than
         Pagearr, for example when they run in different containers with different volumes.
@@ -151,6 +150,6 @@ export function RemotePathMappings() {
           Add mapping
         </Button>
       </form>
-    </section>
+    </Section>
   )
 }

@@ -4,6 +4,7 @@ import { api, ApiError, put } from '../../api/client'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, TextInput } from '../../components/Form'
+import { Section } from '../../components/Page'
 import type { DownloadClientOptions, IndexerOptions } from './providerTypes'
 import styles from './Providers.module.css'
 
@@ -26,13 +27,13 @@ function SaveBar({
   save: { isPending: boolean; isSuccess: boolean; error: Error | null; mutate: () => void }
 }) {
   return (
-    <>
+    <div className={styles.saveBar}>
       {save.error && <Alert kind="danger">{save.error.message}</Alert>}
       <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
         Save
       </Button>
       {save.isSuccess && ' Saved'}
-    </>
+    </div>
   )
 }
 
@@ -66,8 +67,7 @@ function IndexerOptionsForm({ initial }: { initial: IndexerOptions }) {
     </FormGroup>
   )
   return (
-    <section className={styles.options}>
-      <h3 className={styles.heading}>Options</h3>
+    <Section legend="Options">
       {num(
         'minimumAgeMinutes',
         'Minimum Age (minutes)',
@@ -84,7 +84,7 @@ function IndexerOptionsForm({ initial }: { initial: IndexerOptions }) {
         'Maximum size for a release to be grabbed in MB. Set to zero to set to unlimited.',
       )}
       <SaveBar save={save} />
-    </section>
+    </Section>
   )
 }
 
@@ -98,36 +98,38 @@ function DownloadClientOptionsForm({ initial }: { initial: DownloadClientOptions
   const [draft, setDraft] = useState(initial)
   const save = useSaveConfig('downloadclient', draft)
   return (
-    <section className={styles.options}>
-      <h3 className={styles.heading}>Completed Download Handling</h3>
-      <FormGroup
-        label="Enable"
-        help="Automatically import completed downloads from download client"
-      >
-        {() => (
-          <CheckInput
-            label="Enable"
-            checked={draft.enableCompletedDownloadHandling}
-            onChange={(e) =>
-              setDraft({ ...draft, enableCompletedDownloadHandling: e.target.checked })
-            }
-          />
-        )}
-      </FormGroup>
-      <h3 className={styles.heading}>Failed Download Handling</h3>
-      <FormGroup
-        label="Redownload"
-        help="Automatically search for and attempt to download a different release"
-      >
-        {() => (
-          <CheckInput
-            label="Redownload"
-            checked={draft.autoRedownloadFailed}
-            onChange={(e) => setDraft({ ...draft, autoRedownloadFailed: e.target.checked })}
-          />
-        )}
-      </FormGroup>
+    <>
+      <Section legend="Completed Download Handling">
+        <FormGroup
+          label="Enable"
+          help="Automatically import completed downloads from download client"
+        >
+          {() => (
+            <CheckInput
+              label="Enable"
+              checked={draft.enableCompletedDownloadHandling}
+              onChange={(e) =>
+                setDraft({ ...draft, enableCompletedDownloadHandling: e.target.checked })
+              }
+            />
+          )}
+        </FormGroup>
+      </Section>
+      <Section legend="Failed Download Handling">
+        <FormGroup
+          label="Redownload"
+          help="Automatically search for and attempt to download a different release"
+        >
+          {() => (
+            <CheckInput
+              label="Redownload"
+              checked={draft.autoRedownloadFailed}
+              onChange={(e) => setDraft({ ...draft, autoRedownloadFailed: e.target.checked })}
+            />
+          )}
+        </FormGroup>
+      </Section>
       <SaveBar save={save} />
-    </section>
+    </>
   )
 }

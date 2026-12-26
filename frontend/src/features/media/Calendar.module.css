@@ -1,8 +1,9 @@
 .month {
   margin: 0 0 8px;
-  color: var(--heading);
+  color: var(--ink);
+  font-weight: 600;
   font-size: 24px;
-  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 
 .legend {
@@ -14,17 +15,20 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
+  overflow: hidden;
+  border: 1px solid var(--borderColor);
+  border-radius: 12px;
 }
 
 .weekday {
-  padding: 6px 8px;
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--borderColor);
+  color: var(--inkMuted);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
 }
 
 .day {

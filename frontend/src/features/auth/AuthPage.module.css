@@ -8,20 +8,22 @@
 
 .card {
   width: 100%;
-  max-width: 380px;
-  padding: var(--space-6);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--card-shadow);
+  max-width: 400px;
+  padding: 32px;
+  border: 1px solid var(--borderColor);
+  border-radius: 12px;
+  background-color: var(--paperCard);
+  box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.4);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  color: var(--heading);
-  font-size: var(--text-2xl);
-  font-weight: 500;
+  gap: 12px;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 24px;
+  letter-spacing: -0.02em;
 }
 
 .lead {
@@ -32,9 +34,11 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  margin-bottom: var(--space-4);
-  font-weight: bold;
+  gap: 6px;
+  margin-bottom: 16px;
+  color: var(--inkSoft);
+  font-weight: 500;
+  font-size: 13px;
 }
 
 .error {
@@ -50,17 +54,18 @@
 .sso {
   display: block;
   width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border-radius: 4px;
-  background: var(--button-primary-bg);
-  color: #fff;
+  padding: 9px 16px;
+  border: 1px solid var(--primaryBorderColor);
+  border-radius: 8px;
+  background: var(--primaryBackgroundColor);
+  color: var(--primaryButtonColor);
+  font-weight: 500;
   text-align: center;
-  text-decoration: none;
-  font-weight: bold;
 }
 
 .sso:hover {
-  background: var(--button-primary-hover-bg);
+  background: var(--primaryHoverBackgroundColor);
+  color: var(--primaryButtonColor);
 }
 
 .or {

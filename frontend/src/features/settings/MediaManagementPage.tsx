@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { api, del, post, put } from '../../api/client'
 import type { MediaType, RootFolder, WatchFolder } from '../../api/types'
 import { Alert } from '../../components/Alert'
+import { confirmAction } from '../../components/confirmAction'
 import { Button } from '../../components/Button'
 import { FormGroup, SelectInput, TextInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
@@ -53,9 +54,14 @@ export function MediaManagementPage() {
               <Cell>
                 <IconButton
                   title="Remove root folder"
-                  onClick={() => {
-                    if (confirm(`Remove ${f.path} from Pagearr? Files are not deleted.`))
-                      remove.mutate(f.id)
+                  onClick={async () => {
+                    const ok = await confirmAction({
+                      title: 'Remove Root Folder',
+                      message: `Remove ${f.path} from Pagearr? Files are not deleted.`,
+                      confirmLabel: 'Remove',
+                      danger: true,
+                    })
+                    if (ok) remove.mutate(f.id)
                   }}
                 >
                   <Trash2 size={16} />
@@ -128,9 +134,14 @@ function WatchFoldersSection({ onAdd }: { onAdd: () => void }) {
               <Cell>
                 <IconButton
                   title="Stop watching"
-                  onClick={() => {
-                    if (confirm(`Stop watching ${f.path}? Files are not deleted.`))
-                      remove.mutate(f.id)
+                  onClick={async () => {
+                    const ok = await confirmAction({
+                      title: 'Remove Watched Folder',
+                      message: `Stop watching ${f.path}? Files are not deleted.`,
+                      confirmLabel: 'Remove',
+                      danger: true,
+                    })
+                    if (ok) remove.mutate(f.id)
                   }}
                 >
                   <Trash2 size={16} />

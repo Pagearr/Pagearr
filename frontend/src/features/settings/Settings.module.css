@@ -1,37 +1,40 @@
 .index {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
 }
 
 .indexItem {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-4);
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--card-shadow);
-  color: var(--text);
+  gap: 8px;
+  padding: 24px;
+  border: 1px solid var(--borderColor);
+  border-radius: 12px;
+  background-color: var(--paperCard);
+  color: var(--ink);
+  transition:
+    border-color var(--transitionSmooth),
+    box-shadow var(--transitionSmooth);
 }
 
 .indexItem:hover {
   border-color: var(--accent);
-  text-decoration: none;
+  box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.18);
 }
 
 .indexTitle {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  color: var(--heading);
-  font-size: var(--text-lg);
-  font-weight: 500;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.01em;
 }
 
 .indexText {
-  color: var(--text-muted);
+  color: var(--inkMuted);
+  font-size: 13px;
 }
 
 .badge {

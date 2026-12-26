@@ -1,58 +1,114 @@
+/* From Sonarr v5 Components/Modal. */
 .modal {
-  width: min(650px, calc(100vw - 20px));
-  max-height: calc(100vh - 60px);
+  width: min(720px, 90vw);
+  max-width: none;
+  max-height: 90vh;
   padding: 0;
+  overflow: hidden;
   border: 0;
-  border-radius: 6px;
-  background: var(--surface-raised);
-  color: var(--text);
-  box-shadow: 0 5px 15px rgb(0 0 0 / 0.5);
+  border-radius: 12px;
+  background: var(--modalBackgroundColor);
+  color: var(--textColor);
+  box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.4);
+}
+
+.modal[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .wide {
-  width: min(1000px, calc(100vw - 20px));
+  width: min(1080px, 90vw);
+}
+
+.small {
+  width: min(480px, 90vw);
 }
 
 .modal::backdrop {
-  background: rgb(0 0 0 / 0.6);
+  background: var(--modalBackdropBackgroundColor);
 }
 
 .header {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 30px;
-  border-bottom: 1px solid var(--border);
+  gap: 16px;
+  padding: 22px 28px 18px;
+  border-bottom: 1px solid var(--borderColor);
 }
 
 .header h2 {
+  overflow: hidden;
   margin: 0;
-  color: var(--heading);
-  font-size: 18px;
-  font-weight: 400;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.018em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   border: 0;
+  border-radius: 6px;
   background: none;
-  color: var(--text-muted);
+  color: var(--inkMuted);
   cursor: pointer;
 }
 
 .close:hover {
-  color: var(--text);
+  background: var(--menuItemHoverBackgroundColor);
+  color: var(--ink);
 }
 
 .body {
   overflow-y: auto;
-  max-height: calc(100vh - 200px);
-  padding: 30px;
+  padding: 28px;
+}
+
+.message {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .footer {
   display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: var(--space-2);
-  padding: 15px 30px;
-  border-top: 1px solid var(--border);
+  gap: 10px;
+  padding: 15px 28px;
+  border-top: 1px solid var(--borderColor);
+}
+
+@media (max-width: 768px) {
+  .modal:not(.small) {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+
+  .modal:not(.small) .body {
+    flex: 1;
+  }
+
+  .header,
+  .footer {
+    padding: 15px;
+  }
+
+  .body {
+    padding: 15px;
+  }
 }

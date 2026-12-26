@@ -1,3 +1,4 @@
+/* From Sonarr v5 Components/Table, Label, IconButton and ProgressBar. */
 .wrapper {
   overflow-x: auto;
 }
@@ -15,71 +16,107 @@
 }
 
 .table th {
-  padding: 8px;
-  border-bottom: 1px solid var(--border);
-  color: var(--heading);
-  font-weight: bold;
+  padding: 12px 10px;
+  color: var(--inkMuted);
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.06em;
   text-align: left;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sort:hover,
+.sort[data-active] {
+  color: var(--ink);
+}
+
+.sort svg {
+  color: var(--accentDeep);
+}
+
 .table tbody tr {
-  transition: background-color 500ms;
+  transition: background-color 200ms cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 .table tbody tr:hover {
-  background: rgb(255 255 255 / 0.03);
-}
-
-:global([data-theme='light']) .table tbody tr:hover {
-  background: #fafbfc;
+  background-color: var(--tableRowHoverBackgroundColor);
 }
 
 .cell {
-  padding: 8px;
-  border-top: 1px solid var(--border);
+  padding: 12px 10px;
+  border-top: 1px solid var(--borderColor);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
 
 .label {
-  display: inline-block;
-  margin: 0 2px;
-  padding: 1px 5px;
-  border: 1px solid;
-  border-radius: 2px;
-  font-size: var(--text-sm);
-  line-height: 1.5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 2px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: color-mix(in oklch, var(--ink) 12%, transparent);
+  color: var(--inkSoft);
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
-.default {
-  border-color: var(--text-muted);
-  color: var(--text);
+.label::before {
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background-color: var(--label-color, var(--inkMuted));
+  content: '';
+}
+
+.primary,
+.success,
+.warning,
+.danger {
+  background-color: color-mix(in oklab, var(--label-color) 24%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--label-color) 16%, transparent);
+  color: var(--ink);
 }
 
 .primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  --label-color: var(--accent);
 }
 
 .success {
-  border-color: var(--success);
-  background: var(--success);
-  color: #fff;
+  --label-color: var(--successColor);
 }
 
 .warning {
-  border-color: var(--warning);
-  background: var(--warning);
-  color: #fff;
+  --label-color: var(--warningColor);
 }
 
 .danger {
-  border-color: var(--danger);
-  background: var(--danger);
-  color: #fff;
+  --label-color: var(--dangerColor);
 }
 
 .iconButton {
@@ -88,13 +125,18 @@
   width: 28px;
   height: 28px;
   border: 0;
+  border-radius: 6px;
   background: none;
-  color: var(--text);
+  color: var(--inkMuted);
   cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .iconButton:hover:not(:disabled) {
-  color: var(--accent);
+  background-color: var(--menuItemHoverBackgroundColor);
+  color: var(--ink);
 }
 
 .iconButton:disabled {
@@ -106,14 +148,14 @@
   overflow: hidden;
   width: 100%;
   min-width: 100px;
-  height: 16px;
-  border-radius: 4px;
-  background: var(--surface-raised);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.1);
+  height: 14px;
+  border-radius: 6px;
+  background-color: var(--progressBarBackgroundColor);
 }
 
 .progressBar {
   height: 100%;
-  background: var(--accent);
+  border-radius: 6px;
+  background-color: var(--accentDeep);
   transition: width 600ms ease;
 }

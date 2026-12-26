@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, ApiError, post } from '../../api/client'
 import type { MonitorOption, Podcast, PodcastSearchResult } from '../../api/types'
 import { Alert } from '../../components/Alert'
@@ -13,9 +13,15 @@ import { Cover } from './Cover'
 import { podcastsKey, useRootFolders } from './usePodcasts'
 import styles from './Podcasts.module.css'
 
+/** `?term=` comes from the header search; a new term starts a fresh page. */
 export function AddPodcastPage() {
-  const [input, setInput] = useState('')
-  const [term, setTerm] = useState('')
+  const term = useSearchParams()[0].get('term') ?? ''
+  return <AddPodcast key={term} initialTerm={term} />
+}
+
+function AddPodcast({ initialTerm }: { initialTerm: string }) {
+  const [input, setInput] = useState(initialTerm)
+  const [term, setTerm] = useState(initialTerm)
   const [selected, setSelected] = useState<PodcastSearchResult | null>(null)
 
   const results = useQuery({

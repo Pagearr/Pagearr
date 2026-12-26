@@ -10,12 +10,14 @@ export function Modal({
   children,
   footer,
   wide,
+  size,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
   wide?: boolean
+  size?: 'small'
 }) {
   const ref = useRef<HTMLDialogElement>(null)
 
@@ -27,7 +29,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={`${styles.modal} ${wide ? styles.wide : ''}`}
+      className={`${styles.modal} ${wide ? styles.wide : ''} ${size ? styles[size] : ''}`}
       onClose={onClose}
       onCancel={onClose}
       aria-label={title}

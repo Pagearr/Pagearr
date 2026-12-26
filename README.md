@@ -102,7 +102,8 @@ If you like the project, you can [buy me a coffee](https://buymeacoffee.com/revd
 ## Acknowledgements
 
 Pagearr's architecture and workflows are inspired by Sonarr, Radarr, Prowlarr and the retired
-Readarr. Pagearr is an independent project and is not affiliated with the Servarr team.
+Readarr, and the web interface is adapted from Sonarr v5 (see [NOTICE](NOTICE.md)). Pagearr is an
+independent project and is not affiliated with the Servarr team.
 
 ## License
 

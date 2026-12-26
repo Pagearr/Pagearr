@@ -4,8 +4,8 @@ import type { Episode, Podcast, RootFolder } from '../../api/types'
 
 export const podcastsKey = ['podcasts']
 
-export const usePodcasts = () =>
-  useQuery({ queryKey: podcastsKey, queryFn: () => api<Podcast[]>('/podcast') })
+export const usePodcasts = (enabled = true) =>
+  useQuery({ queryKey: podcastsKey, queryFn: () => api<Podcast[]>('/podcast'), enabled })
 
 // While monitored episodes are waiting, poll so finished downloads show up without a reload.
 const whileWaiting = (podcast?: Podcast) =>

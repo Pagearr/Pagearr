@@ -1,18 +1,22 @@
-/*
- * Pagearr design tokens.
- * The dark and light themes use the same neutral palette as Radarr's dark.js / light.js
- * (github.com/Radarr/Radarr, frontend/src/Styles/Themes) so Pagearr feels at home next to it.
- * Radarr's yellow theme colour is replaced by Pagearr purple.
- */
+@import './themes.css';
+
+/* Sizes and fonts from Sonarr v5's variables.css. The short names below map to the theme. */
 :root {
-  --font-sans: Roboto, 'open sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  --font-mono: 'Ubuntu Mono', Menlo, Monaco, Consolas, 'Courier New', monospace;
+  --headerHeight: 56px;
+  --sidebarWidth: 220px;
+  --toolbarHeight: 52px;
+  --defaultFontFamily:
+    Inter, ui-sans-serif, system-ui, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --monoSpaceFontFamily: 'JetBrains Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;
+
+  --font-sans: var(--defaultFontFamily);
+  --font-mono: var(--monoSpaceFontFamily);
 
   --text-xs: 11px;
   --text-sm: 12px;
   --text-md: 14px;
   --text-lg: 16px;
-  --text-xl: 20px;
+  --text-xl: 18px;
   --text-2xl: 24px;
 
   --space-1: 4px;
@@ -20,131 +24,34 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
-  --space-6: 30px;
+  --space-6: 32px;
   --space-7: 48px;
 
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
 
-  --header-height: 60px;
-  --sidebar-width: 210px;
-  --toolbar-height: 60px;
-
-  /* Brand */
-  --purple-300: #c4b5fd;
-  --purple-400: #a78bfa;
-  --purple-500: #8b5cf6;
-  --purple-600: #7c3aed;
-  --purple-700: #6d28d9;
-  --purple-800: #5b21b6;
-
-  /* Status (Radarr values) */
-  --success: #27c24c;
-  --warning: #ff902b;
-  --danger: #f05050;
-  --info: #5d9cec;
-
-  /* Dark theme (default) – Radarr dark.js */
-  --bg: #202020;
-  --surface: #333333;
-  --surface-raised: #2a2a2a;
-  --border: #393f45;
-  --text: #cccccc;
-  --text-muted: #909293;
-  --heading: #e1e2e3;
-
-  --header-bg: #2a2a2a;
-  --sidebar-bg: #2a2a2a;
-  --sidebar-active-bg: #333333;
-  --chrome-text: #e1e2e3;
-  --chrome-text-muted: #adadad;
-  --chrome-active: var(--purple-400);
-  --chrome-hover-bg: #333333;
-  --toolbar-bg: #262626;
-  --toolbar-text: #e1e2e3;
-
-  --accent: var(--purple-400);
-  --accent-hover: var(--purple-300);
-  --button-primary-bg: var(--purple-600);
-  --button-primary-border: #7535ea;
-  --button-primary-hover-bg: var(--purple-700);
-  --accent-contrast: #ffffff;
-  --button-bg: #333333;
-  --button-border: #393f45;
-  --button-text: #eeeeee;
-  --button-hover-bg: #444444;
-  --button-hover-border: #5a6265;
-
-  --input-bg: #333333;
-  --input-readonly-bg: #222222;
-  --input-border: #dde6e9;
-  --input-focus-border: var(--purple-400);
-  --input-focus-shadow: rgb(167 139 250 / 0.6);
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--purple-400);
-
-  --card-shadow: 0 0 10px 1px #111111;
-  --alert-info-border: #31708f;
-  --alert-info-bg: rgb(0 0 255 / 0.1);
-  --alert-success-border: #3c763d;
-  --alert-success-bg: rgb(0 255 0 / 0.1);
-  --alert-warning-border: #8a6d3b;
-  --alert-warning-bg: rgb(255 255 0 / 0.1);
-  --alert-danger-border: #a94442;
-  --alert-danger-bg: rgb(255 0 0 / 0.1);
-  --alert-info-text: #cccccc;
-  --alert-success-text: #cccccc;
-  --alert-warning-text: #cccccc;
-  --alert-danger-text: #cccccc;
-
-  color-scheme: dark;
+  --page-padding: 32px;
 }
 
-/* Light theme – Radarr light.js */
-:root[data-theme='light'] {
-  --bg: #f5f7fa;
-  --surface: #ffffff;
-  --surface-raised: #ffffff;
-  --border: #e5e5e5;
-  --text: #515253;
-  --text-muted: #909293;
-  --heading: #3a3f51;
+:root,
+[data-theme='dark'] {
+  --bg: var(--paper);
+  --surface: var(--paperCard);
+  --surface-raised: var(--paperWarm);
+  --border: var(--borderColor);
+  --text: var(--textColor);
+  --text-muted: var(--inkMuted);
+  --heading: var(--ink);
+  --success: var(--successColor);
+  --warning: var(--warningColor);
+  --danger: var(--dangerColor);
+  --button-hover-bg: var(--menuItemHoverBackgroundColor);
+}
 
-  --header-bg: #464b51;
-  --sidebar-bg: #595959;
-  --sidebar-active-bg: #333333;
-  --chrome-active: var(--purple-300);
-  --chrome-hover-bg: #4a4a4a;
-  --toolbar-bg: #707070;
-
-  --accent: var(--purple-600);
-  --accent-hover: var(--purple-700);
-  --button-bg: #ffffff;
-  --button-border: #eaeaea;
-  --button-text: #333333;
-  --button-hover-bg: #f5f5f5;
-  --button-hover-border: #d6d6d6;
-
-  --input-bg: #ffffff;
-  --input-readonly-bg: #eeeeee;
-  --input-border: #dde6e9;
-  --input-focus-border: var(--purple-500);
-  --input-focus-shadow: rgb(139 92 246 / 0.4);
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--purple-500);
-
-  --card-shadow: 0 0 10px 1px #e1e1e1;
-  --alert-info-border: #bce8f1;
-  --alert-info-bg: #d9edf7;
-  --alert-success-border: #d6e9c6;
-  --alert-success-bg: #dff0d8;
-  --alert-warning-border: #faebcc;
-  --alert-warning-bg: #fcf8e3;
-  --alert-danger-border: #ebccd1;
-  --alert-danger-bg: #f2dede;
-  --alert-info-text: #31708f;
-  --alert-success-text: #3c763d;
-  --alert-warning-text: #8a6d3b;
-  --alert-danger-text: #a94442;
-
-  color-scheme: light;
+@media (max-width: 768px) {
+  :root {
+    --headerHeight: 48px;
+    --page-padding: 16px;
+  }
 }

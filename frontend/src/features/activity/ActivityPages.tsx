@@ -180,7 +180,7 @@ function PendingImports({ query }: { query: ReturnType<typeof usePendingImports>
 
   return (
     <>
-      <h2 className={styles.sectionTitle}>Waiting for manual import</h2>
+      <h2 className={styles.sectionTitle}>Waiting for Manual Import</h2>
       <p className={styles.muted}>
         Found in watched folders, but Pagearr could not decide which book they belong to.
       </p>

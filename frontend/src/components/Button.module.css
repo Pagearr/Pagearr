@@ -1,50 +1,61 @@
-/* Radarr Button: default / primary / danger. */
+/* From Sonarr v5 Components/Link/Button.module.css. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  min-height: 35px;
-  padding: 6px 16px;
-  border: 1px solid var(--button-border);
-  border-radius: var(--radius-md);
-  background: var(--button-bg);
-  color: var(--button-text);
-  font: inherit;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid var(--defaultBorderColor);
+  border-radius: 8px;
+  background-color: var(--defaultBackgroundColor);
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color var(--transitionSmooth),
+    border-color var(--transitionSmooth),
+    color var(--transitionSmooth);
 }
 
 .button:hover:not(:disabled) {
-  background: var(--button-hover-bg);
-  border-color: var(--button-hover-border);
+  border-color: var(--defaultHoverBorderColor);
+  background-color: var(--defaultHoverBackgroundColor);
+}
+
+.button:focus-visible {
+  border-radius: 8px;
+  box-shadow: 0 0 0 4px var(--inputFocusBoxShadowColor);
 }
 
 .button:disabled {
-  opacity: 0.65;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
 .primary {
-  background: var(--button-primary-bg);
-  border-color: var(--button-primary-border);
-  color: var(--accent-contrast);
+  border-color: var(--primaryBorderColor);
+  background-color: var(--primaryBackgroundColor);
+  color: var(--primaryButtonColor);
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--button-primary-hover-bg);
-  border-color: var(--button-primary-hover-bg);
+  border-color: var(--primaryHoverBorderColor);
+  background-color: var(--primaryHoverBackgroundColor);
 }
 
 .danger {
-  background: #f05050;
-  border-color: #f04b4b;
-  color: #ffffff;
+  border-color: var(--dangerBorderColor);
+  background-color: var(--dangerBackgroundColor);
+  color: var(--white);
 }
 
 .danger:hover:not(:disabled) {
-  background: #ee3d3d;
-  border-color: #ec2626;
+  border-color: var(--dangerHoverBorderColor);
+  background-color: var(--dangerHoverBackgroundColor);
 }
 
 .spinner {

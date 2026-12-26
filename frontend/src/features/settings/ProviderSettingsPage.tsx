@@ -7,6 +7,7 @@ import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, SelectInput, TextInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
 import { Page } from '../../components/Page'
+import { RemotePathMappings } from '../activity/BookActivity'
 import { buildInput, initialValues } from './providerHelpers'
 import { DownloadClientOptionsSection, IndexerOptionsSection } from './OptionsSections'
 import type {
@@ -100,7 +101,12 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
         </button>
       </div>
       {kind === 'indexer' && <IndexerOptionsSection />}
-      {kind === 'downloadclient' && <DownloadClientOptionsSection />}
+      {kind === 'downloadclient' && (
+        <>
+          <DownloadClientOptionsSection />
+          <RemotePathMappings />
+        </>
+      )}
       {picking && (
         <PickerModal
           kind={kind}

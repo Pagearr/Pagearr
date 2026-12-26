@@ -4,7 +4,7 @@ import { AuthPage } from '../features/auth/AuthPage'
 import { useAuthStatus } from '../features/auth/useAuth'
 import { HistoryPage, QueuePage } from '../features/activity/ActivityPages'
 import { CalendarPage } from '../features/media/MediaPages'
-import { BlocklistPage, RemotePathMappings } from '../features/activity/BookActivity'
+import { BlocklistPage } from '../features/activity/BookActivity'
 import { AddBookPage } from '../features/books/AddBookPage'
 import { ImportLibraryPage } from '../features/books/ImportLibraryPage'
 import { BookDetailPage } from '../features/books/BookDetailPage'
@@ -70,12 +70,7 @@ export function App() {
         <Route path="settings/indexers" element={<ProviderSettingsPage kind="indexer" />} />
         <Route
           path="settings/downloadclients"
-          element={
-            <>
-              <ProviderSettingsPage kind="downloadclient" />
-              <RemotePathMappings />
-            </>
-          }
+          element={<ProviderSettingsPage kind="downloadclient" />}
         />
         <Route path="settings/ui" element={<UiSettingsPage />} />
         <Route path="settings/connect" element={<ProviderSettingsPage kind="notification" />} />

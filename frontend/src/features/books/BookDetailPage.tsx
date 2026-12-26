@@ -1,17 +1,29 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Search, Trash2, UserSearch } from 'lucide-react'
+import {
+  BookOpen,
+  Folder,
+  HardDrive,
+  Headphones,
+  Pencil,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  UserSearch,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, del, put } from '../../api/client'
 import { Alert } from '../../components/Alert'
+import { confirmAction } from '../../components/confirmAction'
 import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, SelectInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
-import { Page, Section, ToolbarButton } from '../../components/Page'
+import { Page, Section, ToolbarButton, ToolbarSeparator } from '../../components/Page'
 import { Cell, IconButton, Label, Table } from '../../components/Table'
 import { useCommand } from '../../app/useCommand'
 import { formatBytes, formatDate } from '../../utils/format'
-import { BookCover } from './BookCover'
+import { languageName, plainText } from '../../utils/text'
+import { DetailHero, DetailOverview, HeroChip } from '../library/DetailHero'
 import type { Book } from './bookTypes'
 import { mediaLabels } from './bookUtils'
 import { QueueStatus } from './BookQueueTable'
@@ -73,7 +85,29 @@ export function BookDetailPage() {
   return (
     <Page
       title={b.title}
-      hideTitle
+      hero={
+        <DetailHero
+          title={b.title}
+          subtitle={<Link to={`/authors/${b.authorId}`}>{b.authorName}</Link>}
+          cover={bookCoverUrl(b.mediaType, b.id, b.added)}
+          icon={b.mediaType === 'audiobook' ? Headphones : BookOpen}
+          monitored={b.monitored}
+          onToggleMonitored={() => toggle.mutate(b)}
+          busy={toggle.isPending}
+          facts={[b.year, b.series, languageName(b.language), b.isbn && `ISBN ${b.isbn}`]}
+        >
+          <HeroChip icon={Folder} title="Path">
+            {b.path}
+          </HeroChip>
+          <HeroChip icon={HardDrive} title="Size on disk">
+            {b.fileCount === 1 ? '1 file' : `${b.fileCount} files`}
+            {b.sizeOnDisk > 0 && `, ${formatBytes(b.sizeOnDisk)}`}
+          </HeroChip>
+          <HeroChip icon={SlidersHorizontal} title="Quality profile">
+            {profiles.data?.find((p) => p.id === b.qualityProfileId)?.name ?? '-'}
+          </HeroChip>
+        </DetailHero>
+      }
       toolbar={
         <>
           <ToolbarButton
@@ -87,6 +121,7 @@ export function BookDetailPage() {
             label="Manual Search"
             onClick={() => setManual(true)}
           />
+          <ToolbarSeparator />
           <ToolbarButton
             icon={<Pencil size={20} />}
             label="Edit"
@@ -100,45 +135,13 @@ export function BookDetailPage() {
         </>
       }
     >
-      <div className={styles.header}>
-        <BookCover
-          src={bookCoverUrl(b.mediaType, b.id, b.added)}
-          title={b.title}
-          size={160}
-          mediaType={b.mediaType}
-        />
-        <div className={styles.headerText}>
-          <h1>{b.title}</h1>
-          <div className={styles.muted}>{b.authorName}</div>
-          <div className={styles.details}>
-            <label className={styles.check}>
-              <input
-                type="checkbox"
-                checked={b.monitored}
-                disabled={toggle.isPending}
-                onChange={() => toggle.mutate(b)}
-              />
-              Monitored
-            </label>
-            {b.year && <Label>{b.year}</Label>}
-            {b.series && <Label>{b.series}</Label>}
-            {b.language && <Label>{b.language}</Label>}
-            {b.isbn && <Label>ISBN {b.isbn}</Label>}
-            {b.sizeOnDisk > 0 && <Label>{formatBytes(b.sizeOnDisk)}</Label>}
-            <Label>{profiles.data?.find((p) => p.id === b.qualityProfileId)?.name ?? '-'}</Label>
-            <span className={styles.pathLabel} title={b.path}>
-              <Label>{b.path}</Label>
-            </span>
-          </div>
-          {b.description && <p className={styles.description}>{b.description}</p>}
-        </div>
-      </div>
-
       {error && <Alert kind="danger">{error.message}</Alert>}
       {search.running && <Alert kind="info">Searching...</Alert>}
 
+      <DetailOverview text={plainText(b.description)} />
+
       {mine.length > 0 && (
-        <Section legend="Queue">
+        <Section plain legend="Queue">
           <Table columns={['Release', 'Client', 'Status']}>
             {mine.map((q) => (
               <tr key={q.id}>
@@ -153,7 +156,7 @@ export function BookDetailPage() {
         </Section>
       )}
 
-      <Section legend="Files">
+      <Section plain legend="Files">
         {files.data?.length === 0 && <p className={styles.muted}>No files.</p>}
         {!!files.data?.length && (
           <Table columns={['Path', 'Format', 'Size', 'Added', '']}>
@@ -168,8 +171,14 @@ export function BookDetailPage() {
                 <Cell className={styles.actions}>
                   <IconButton
                     title="Delete file"
-                    onClick={() => {
-                      if (confirm(`Delete ${f.path}?`)) deleteFile.mutate(f.id)
+                    onClick={async () => {
+                      const ok = await confirmAction({
+                        title: 'Delete File',
+                        message: `Delete this file from disk?\n\n${f.path}`,
+                        confirmLabel: 'Delete',
+                        danger: true,
+                      })
+                      if (ok) deleteFile.mutate(f.id)
                     }}
                   >
                     <Trash2 size={16} />

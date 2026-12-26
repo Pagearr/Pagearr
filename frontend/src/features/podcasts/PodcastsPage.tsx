@@ -1,42 +1,60 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Podcast as PodcastIcon, RefreshCw } from 'lucide-react'
-import { Link, useNavigate } from 'react-router'
-import { Alert } from '../../components/Alert'
+import { useNavigate } from 'react-router'
+import { put } from '../../api/client'
+import { useCommand } from '../../app/useCommand'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
-import { Page, ToolbarButton } from '../../components/Page'
-import { useCommand } from '../../app/useCommand'
-import { formatBytes } from '../../utils/format'
-import { Cover } from './Cover'
+import { ToolbarButton } from '../../components/Page'
+import { podcastItem } from '../library/libraryItems'
+import { LibraryPage } from '../library/LibraryPage'
 import { coverUrl, podcastsKey, usePodcasts } from './usePodcasts'
 import styles from './Podcasts.module.css'
 
 export function PodcastsPage() {
   const podcasts = usePodcasts()
   const navigate = useNavigate()
+  const client = useQueryClient()
   const refresh = useCommand('RefreshPodcasts', [podcastsKey])
 
+  const monitor = useMutation({
+    mutationFn: (id: number) => {
+      const p = podcasts.data!.find((x) => x.id === id)!
+      return put(`/podcast/${id}`, {
+        monitored: !p.monitored,
+        monitorNewEpisodes: p.monitorNewEpisodes,
+        keepEpisodes: p.keepEpisodes,
+      })
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: podcastsKey }),
+  })
+
   return (
-    <Page
+    <LibraryPage
       title="Podcasts"
+      route="/podcasts"
+      icon={PodcastIcon}
+      square
+      doneLabel="Up to date"
+      items={podcasts.data?.map((p) => podcastItem(p, coverUrl(p.id, p.added)))}
+      error={podcasts.error ?? refresh.error ?? monitor.error}
+      onToggleMonitored={(i) => monitor.mutate(i.id)}
       toolbar={
         <>
           <ToolbarButton
-            icon={<Plus size={20} />}
+            icon={<Plus size={16} />}
             label="Add New"
             onClick={() => navigate('/podcasts/add')}
           />
           <ToolbarButton
-            icon={<RefreshCw size={20} className={refresh.running ? styles.spin : undefined} />}
+            icon={<RefreshCw size={16} className={refresh.running ? styles.spin : undefined} />}
             label="Update All"
             onClick={() => refresh.run(undefined)}
             disabled={refresh.running || !podcasts.data?.length}
           />
         </>
       }
-    >
-      {refresh.error && <Alert kind="danger">{refresh.error.message}</Alert>}
-      {podcasts.error && <Alert kind="danger">{podcasts.error.message}</Alert>}
-      {podcasts.data?.length === 0 && (
+      empty={
         <EmptyState icon={<PodcastIcon size={28} />} title="No podcasts yet">
           <p>Search for a podcast or paste its RSS feed address.</p>
           <Button
@@ -47,29 +65,7 @@ export function PodcastsPage() {
             Add podcast
           </Button>
         </EmptyState>
-      )}
-      <div className={styles.grid}>
-        {podcasts.data?.map((p) => (
-          <Link key={p.id} to={`/podcasts/${p.id}`} className={styles.poster}>
-            <Cover src={coverUrl(p.id, p.added)} title={p.title} size={170} />
-            <div
-              className={styles.posterBar}
-              data-state={p.lastRefreshError ? 'error' : p.monitored ? 'ok' : 'off'}
-              title={`${p.episodeFileCount} of ${p.episodeCount} episodes downloaded`}
-            >
-              <div
-                style={{
-                  width: `${p.episodeCount ? (p.episodeFileCount / p.episodeCount) * 100 : 0}%`,
-                }}
-              />
-            </div>
-            <div className={styles.posterTitle}>{p.title}</div>
-            <div className={styles.posterMeta}>
-              {p.episodeFileCount}/{p.episodeCount} episodes · {formatBytes(p.sizeOnDisk)}
-            </div>
-          </Link>
-        ))}
-      </div>
-    </Page>
+      }
+    />
   )
 }

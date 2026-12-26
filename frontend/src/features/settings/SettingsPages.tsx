@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { api, post } from '../../api/client'
 import type { HostConfig } from '../../api/types'
 import { Alert } from '../../components/Alert'
+import { confirmAction } from '../../components/confirmAction'
 import { Button } from '../../components/Button'
 import { FormGroup, TextInput } from '../../components/Form'
 import { Page, Section } from '../../components/Page'
@@ -50,14 +51,15 @@ export function GeneralSettingsPage() {
     setTimeout(() => setCopied(false), 1500)
   }
 
-  const confirmReset = () => {
-    if (
-      window.confirm(
+  const confirmReset = async () => {
+    const ok = await confirmAction({
+      title: 'Reset API Key',
+      message:
         'Generate a new API key? Apps and scripts using the old key will stop working until you update them.',
-      )
-    ) {
-      reset.mutate()
-    }
+      confirmLabel: 'Reset',
+      danger: true,
+    })
+    if (ok) reset.mutate()
   }
 
   return (

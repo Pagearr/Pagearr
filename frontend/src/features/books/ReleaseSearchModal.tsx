@@ -3,6 +3,7 @@ import { Download, TriangleAlert } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { api, post } from '../../api/client'
 import { Alert } from '../../components/Alert'
+import { confirmAction } from '../../components/confirmAction'
 import { Button } from '../../components/Button'
 import { Modal } from '../../components/Modal'
 import { Cell, IconButton, Label, Table } from '../../components/Table'
@@ -28,13 +29,15 @@ export function ReleaseSearchModal({ book, onClose }: { book: Book; onClose: () 
     onSuccess: () => void client.invalidateQueries({ queryKey: bookQueueKey }),
   })
 
-  const download = (d: ReleaseDecision) => {
-    if (
-      !d.approved &&
-      !confirm(`This release was rejected:\n\n${d.rejections.join('\n')}\n\nGrab it anyway?`)
-    )
-      return
-    grab.mutate(d)
+  const download = async (d: ReleaseDecision) => {
+    const ok =
+      d.approved ||
+      (await confirmAction({
+        title: 'Grab Rejected Release',
+        message: `This release was rejected:\n\n${d.rejections.join('\n')}\n\nGrab it anyway?`,
+        confirmLabel: 'Grab',
+      }))
+    if (ok) grab.mutate(d)
   }
 
   return (

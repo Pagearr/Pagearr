@@ -14,33 +14,62 @@ body,
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--text-md);
-  line-height: 1.5;
+  background: var(--pageBackground);
+  color: var(--textColor);
+  font-family: var(--defaultFontFamily);
+  font-size: 14px;
+  font-variant-ligatures: none;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
+button,
+input,
+select,
+textarea {
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+}
+
 a {
-  color: var(--accent);
+  color: var(--linkColor);
   text-decoration: none;
 }
 
 a:hover {
-  text-decoration: underline;
+  color: var(--linkHoverColor);
 }
 
 :focus-visible {
   outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 0 0 4px var(--inputFocusBoxShadowColor);
 }
 
 code,
 .mono {
-  font-family: var(--font-mono);
-  font-size: 0.95em;
+  font-family: var(--monoSpaceFontFamily);
+  font-size: 0.92em;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accentDeep);
+}
+
+* {
+  scrollbar-color: var(--scrollbarBackgroundColor) transparent;
+}
+
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

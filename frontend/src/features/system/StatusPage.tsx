@@ -32,7 +32,7 @@ export function StatusPage() {
 
   return (
     <Page title="Status">
-      <Section legend="Health">
+      <Section plain legend="Health">
         {health.data?.length === 0 && (
           <Alert kind="success">No issues with your configuration.</Alert>
         )}

@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { ReactNode, TdHTMLAttributes } from 'react'
 import styles from './Table.module.css'
 
@@ -16,6 +17,32 @@ export function Table({ columns, children }: { columns: ReactNode[]; children: R
         <tbody>{children}</tbody>
       </table>
     </div>
+  )
+}
+
+/** Clickable column heading. */
+export function SortHeader({
+  label,
+  active,
+  descending,
+  onClick,
+}: {
+  label: string
+  active: boolean
+  descending: boolean
+  onClick: () => void
+}) {
+  const Icon = descending ? ArrowDown : ArrowUp
+  return (
+    <button
+      type="button"
+      className={styles.sort}
+      data-active={active || undefined}
+      onClick={onClick}
+    >
+      {label}
+      {active && <Icon size={12} aria-label={descending ? 'descending' : 'ascending'} />}
+    </button>
   )
 }
 

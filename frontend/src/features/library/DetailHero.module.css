@@ -1,0 +1,229 @@
+/* From Sonarr v5 Series/Details/SeriesDetails.module.css. The backdrop is the blurred cover. */
+.hero {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  min-height: 340px;
+  background: oklch(20% 0.02 295);
+  container-type: inline-size;
+}
+
+.backdrop {
+  position: absolute;
+  inset: -60px;
+  z-index: -2;
+  background-position: center 25%;
+  background-size: cover;
+  filter: blur(32px) saturate(1.2);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0.42),
+    rgb(0 0 0 / 0.56) 50%,
+    rgb(0 0 0 / 0.78)
+  );
+}
+
+.content {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 36px 32px 32px;
+  color: var(--seriesOverlayInk);
+}
+
+.poster {
+  flex-shrink: 0;
+  overflow: hidden;
+  width: clamp(160px, 20cqi, 200px);
+  border-radius: 12px;
+  box-shadow:
+    0 24px 60px -16px rgb(0 0 0 / 0.55),
+    0 6px 14px -2px rgb(0 0 0 / 0.3);
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.titleRow h1 {
+  margin: 0;
+  color: var(--white);
+  font-weight: 600;
+  font-size: clamp(2rem, 4.5cqi, 3rem);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.monitor {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.monitor:disabled {
+  opacity: 0.55;
+}
+
+.subtitle {
+  font-weight: 500;
+  font-size: 16px;
+}
+
+.subtitle a {
+  color: inherit;
+}
+
+.subtitle a:hover {
+  color: var(--white);
+  text-decoration: underline;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  font-size: 14px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+}
+
+.facts > span:not(:last-child)::after {
+  margin: 0 7px;
+  color: color-mix(in oklch, var(--seriesOverlayInk) 45%, transparent);
+  content: '·';
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 12px 6px 10px;
+  border-radius: 999px;
+  background-color: var(--seriesOverlayBackdrop);
+  color: var(--seriesOverlayInk);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.chip a {
+  color: inherit;
+}
+
+.overview {
+  position: relative;
+  max-width: 110ch;
+  margin: 8px 0 36px;
+}
+
+.overview h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  color: var(--accentDeep);
+  font-weight: 600;
+  font-size: 12px;
+  font-family: var(--monoSpaceFontFamily);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.overview h2::after {
+  flex: 1;
+  height: 1px;
+  background-color: var(--borderColor);
+  content: '';
+}
+
+.overview p {
+  margin: 0;
+  color: var(--inkSoft);
+  font-size: 15px;
+  line-height: 1.6;
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+
+.overview .clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+.overview button {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--linkColor);
+  font-weight: 500;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .hero {
+    min-height: 0;
+  }
+
+  .content {
+    align-items: flex-start;
+    gap: 16px;
+    padding: 24px 16px;
+  }
+
+  .poster {
+    width: 96px;
+  }
+
+  .titleRow {
+    gap: 8px;
+  }
+
+  .titleRow h1 {
+    font-size: 24px;
+  }
+
+  .monitor svg {
+    width: 24px;
+  }
+}

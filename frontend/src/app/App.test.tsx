@@ -10,7 +10,13 @@ afterEach(() => vi.unstubAllGlobals())
 function renderAt(path: string, auth: object) {
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve(auth) }),
+    vi.fn((url: string) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(url.includes('/auth') ? auth : []),
+      }),
+    ),
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -40,8 +46,8 @@ it('shows the app shell with navigation when signed in', async () => {
     'Authors',
     'Podcasts',
     'Calendar',
-    'Activity',
     'Wanted',
+    'Queue',
     'Settings',
     'System',
   ]) {

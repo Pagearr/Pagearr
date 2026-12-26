@@ -43,7 +43,7 @@ export function ProfilesPage() {
         <Alert kind="danger">{(profiles.error ?? formats.error)?.message}</Alert>
       )}
       {(['book', 'audiobook'] as const).map((type) => (
-        <Section key={type} legend={type === 'book' ? 'Books' : 'Audiobooks'}>
+        <Section key={type} plain legend={type === 'book' ? 'Books' : 'Audiobooks'}>
           <div className={styles.grid}>
             {profiles.data
               ?.filter((p) => p.mediaType === type)

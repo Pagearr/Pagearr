@@ -5,6 +5,7 @@ import { api, ApiError, del, post } from '../../api/client'
 import type { BackupFile, ScheduledTask } from '../../api/types'
 import { useCommand } from '../../app/useCommand'
 import { Alert } from '../../components/Alert'
+import { confirmAction } from '../../components/confirmAction'
 import { Button } from '../../components/Button'
 import { Page, Section, ToolbarButton } from '../../components/Page'
 import { Cell, IconButton, Label, Table } from '../../components/Table'
@@ -57,6 +58,14 @@ function TaskRow({ task }: { task: ScheduledTask }) {
     </tr>
   )
 }
+
+const confirmRestore = (name: string) =>
+  confirmAction({
+    title: 'Restore Backup',
+    message: `Restore ${name}? The current database is replaced after a restart (a copy is kept).`,
+    confirmLabel: 'Restore',
+    danger: true,
+  })
 
 export function BackupPage() {
   const client = useQueryClient()
@@ -120,16 +129,10 @@ export function BackupPage() {
         type="file"
         accept=".zip"
         hidden
-        onChange={(e) => {
+        onChange={async (e) => {
           const f = e.target.files?.[0]
-          if (
-            f &&
-            confirm(
-              `Restore ${f.name}? The current database is replaced after a restart (a copy is kept).`,
-            )
-          )
-            upload.mutate(f)
           e.target.value = ''
+          if (f && (await confirmRestore(f.name))) upload.mutate(f)
         }}
       />
       {error && <Alert kind="danger">{error.message}</Alert>}
@@ -165,21 +168,22 @@ export function BackupPage() {
             <Cell className={styles.actions}>
               <IconButton
                 title="Restore"
-                onClick={() => {
-                  if (
-                    confirm(
-                      `Restore ${b.name}? The current database is replaced after a restart (a copy is kept).`,
-                    )
-                  )
-                    restore.mutate(b.name)
+                onClick={async () => {
+                  if (await confirmRestore(b.name)) restore.mutate(b.name)
                 }}
               >
                 <RotateCcw size={16} />
               </IconButton>
               <IconButton
                 title="Delete"
-                onClick={() => {
-                  if (confirm(`Delete backup ${b.name}?`)) remove.mutate(b.name)
+                onClick={async () => {
+                  const ok = await confirmAction({
+                    title: 'Delete Backup',
+                    message: `Delete backup ${b.name}?`,
+                    confirmLabel: 'Delete',
+                    danger: true,
+                  })
+                  if (ok) remove.mutate(b.name)
                 }}
               >
                 <Trash2 size={16} />

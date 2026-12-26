@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, ApiError, post } from '../../api/client'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
@@ -14,10 +14,16 @@ import { mediaLabels } from './bookUtils'
 import { booksKey, useBookProfiles, useBookRootFolders, useBooks } from './useBooks'
 import styles from './Books.module.css'
 
+/** `?term=` comes from the header search; a new term starts a fresh page. */
 export function AddBookPage({ mediaType }: { mediaType: BookMediaType }) {
+  const term = useSearchParams()[0].get('term') ?? ''
+  return <AddBook key={`${mediaType}:${term}`} mediaType={mediaType} initialTerm={term} />
+}
+
+function AddBook({ mediaType, initialTerm }: { mediaType: BookMediaType; initialTerm: string }) {
   const { plural, singular } = mediaLabels[mediaType]
-  const [input, setInput] = useState('')
-  const [term, setTerm] = useState('')
+  const [input, setInput] = useState(initialTerm)
+  const [term, setTerm] = useState(initialTerm)
   const [selected, setSelected] = useState<BookMetadata | null>(null)
   const library = useBooks(mediaType)
   const inLibrary = new Set(library.data?.map((b) => b.foreignId))

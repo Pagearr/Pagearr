@@ -4,7 +4,10 @@ import {
   BookmarkX,
   Download,
   ExternalLink,
+  Folder,
+  HardDrive,
   Pencil,
+  Podcast as PodcastIcon,
   RefreshCw,
   Trash2,
 } from 'lucide-react'
@@ -13,14 +16,16 @@ import { useNavigate, useParams } from 'react-router'
 import { ApiError, del, put } from '../../api/client'
 import type { Episode, Podcast } from '../../api/types'
 import { Alert } from '../../components/Alert'
+import { confirmAction } from '../../components/confirmAction'
 import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, TextInput } from '../../components/Form'
 import { Modal } from '../../components/Modal'
-import { Page, ToolbarButton } from '../../components/Page'
+import { Page, ToolbarButton, ToolbarSeparator } from '../../components/Page'
 import { Cell, IconButton, Label, Table } from '../../components/Table'
 import { useCommand } from '../../app/useCommand'
 import { formatBytes, formatDate, formatDateTime, formatDuration } from '../../utils/format'
-import { Cover } from './Cover'
+import { languageName, plainText } from '../../utils/text'
+import { DetailHero, DetailOverview, HeroChip } from '../library/DetailHero'
 import { coverUrl, podcastsKey, useEpisodes, usePodcast } from './usePodcasts'
 import styles from './Podcasts.module.css'
 
@@ -46,6 +51,16 @@ export function PodcastDetailPage() {
     onSettled: () => client.invalidateQueries({ queryKey: podcastsKey }),
   })
 
+  const toggle = useMutation({
+    mutationFn: (x: Podcast) =>
+      put(`/podcast/${x.id}`, {
+        monitored: !x.monitored,
+        monitorNewEpisodes: x.monitorNewEpisodes,
+        keepEpisodes: x.keepEpisodes,
+      }),
+    onSettled: () => client.invalidateQueries({ queryKey: podcastsKey }),
+  })
+
   if (podcast.error) {
     return (
       <Page title="Podcast">
@@ -56,14 +71,48 @@ export function PodcastDetailPage() {
 
   const p = podcast.data
   if (!p) return null
-  const error = refresh.error ?? download.error ?? monitorEpisodes.error ?? deleteFile.error
+  const error =
+    refresh.error ?? download.error ?? monitorEpisodes.error ?? deleteFile.error ?? toggle.error
   const all = episodes.data ?? []
   const allMonitored = all.length > 0 && all.every((e) => e.monitored)
 
   return (
     <Page
       title={p.title}
-      hideTitle
+      hero={
+        <DetailHero
+          title={p.title}
+          subtitle={p.author}
+          cover={coverUrl(p.id, p.added)}
+          icon={PodcastIcon}
+          square
+          monitored={p.monitored}
+          onToggleMonitored={() => toggle.mutate(p)}
+          busy={toggle.isPending}
+          facts={[
+            `${p.episodeFileCount}/${p.episodeCount} episodes`,
+            p.keepEpisodes > 0 && `Keeps newest ${p.keepEpisodes}`,
+            languageName(p.language),
+          ]}
+        >
+          <HeroChip icon={Folder} title="Path">
+            {p.path}
+          </HeroChip>
+          <HeroChip icon={HardDrive} title="Size on disk">
+            {formatBytes(p.sizeOnDisk)}
+          </HeroChip>
+          <HeroChip icon={RefreshCw} title="Feed refreshed">
+            {formatDateTime(p.lastRefresh)}
+          </HeroChip>
+          {p.websiteUrl && (
+            <HeroChip icon={ExternalLink} title="Website">
+              <a href={p.websiteUrl} target="_blank" rel="noreferrer noopener">
+                Website
+              </a>
+            </HeroChip>
+          )}
+        </DetailHero>
+      }
       toolbar={
         <>
           <ToolbarButton
@@ -86,6 +135,7 @@ export function PodcastDetailPage() {
             }
             disabled={monitorEpisodes.isPending || all.length === 0}
           />
+          <ToolbarSeparator />
           <ToolbarButton
             icon={<Pencil size={20} />}
             label="Edit"
@@ -99,52 +149,24 @@ export function PodcastDetailPage() {
         </>
       }
     >
-      <div className={styles.header}>
-        <Cover src={coverUrl(p.id, p.added)} title={p.title} size={220} />
-        <div className={styles.headerText}>
-          <h1>{p.title}</h1>
-          {p.author && <div className={styles.muted}>{p.author}</div>}
-          <div className={styles.details}>
-            <Label kind={p.monitored ? 'primary' : 'default'}>
-              {p.monitored ? 'Monitored' : 'Unmonitored'}
-            </Label>
-            <span className={styles.pathLabel} title={p.path}>
-              <Label>{p.path}</Label>
-            </span>
-            <Label>{formatBytes(p.sizeOnDisk)}</Label>
-            <Label>
-              {p.episodeFileCount}/{p.episodeCount} episodes
-            </Label>
-            {p.keepEpisodes > 0 && <Label>Keeps newest {p.keepEpisodes}</Label>}
-            {p.language && <Label>{p.language}</Label>}
-            {p.websiteUrl && (
-              <a href={p.websiteUrl} target="_blank" rel="noreferrer noopener">
-                Website <ExternalLink size={12} />
-              </a>
-            )}
-          </div>
-          {p.description && <p className={styles.description}>{p.description}</p>}
-          <div className={styles.muted}>Feed refreshed {formatDateTime(p.lastRefresh)}</div>
-        </div>
-      </div>
-
       {p.lastRefreshError && (
         <Alert kind="warning">Last feed refresh failed: {p.lastRefreshError}</Alert>
       )}
       {error && <Alert kind="danger">{error.message}</Alert>}
 
+      <DetailOverview text={plainText(p.description)} />
+
       <Table columns={['', 'Title', 'Published', 'Length', 'Status', '']}>
         {episodes.data?.map((e) => (
           <tr key={e.id}>
             <Cell>
-              <input
-                type="checkbox"
-                aria-label={e.monitored ? 'Unmonitor episode' : 'Monitor episode'}
-                title={e.monitored ? 'Monitored' : 'Unmonitored'}
-                checked={e.monitored}
+              <IconButton
+                title={e.monitored ? 'Unmonitor episode' : 'Monitor episode'}
                 disabled={!e.enclosureUrl}
-                onChange={() => monitorEpisodes.mutate({ ids: [e.id], monitored: !e.monitored })}
-              />
+                onClick={() => monitorEpisodes.mutate({ ids: [e.id], monitored: !e.monitored })}
+              >
+                <Bookmark size={16} fill={e.monitored ? 'currentColor' : 'none'} />
+              </IconButton>
             </Cell>
             <Cell className={styles.episodeTitle} title={e.description ?? undefined}>
               {e.title}
@@ -158,11 +180,14 @@ export function PodcastDetailPage() {
               {e.filePath ? (
                 <IconButton
                   title="Delete file"
-                  onClick={() => {
-                    if (
-                      confirm(`Delete the file for “${e.title}”? It will not be downloaded again.`)
-                    )
-                      deleteFile.mutate(e.id)
+                  onClick={async () => {
+                    const ok = await confirmAction({
+                      title: 'Delete File',
+                      message: `Delete the file for “${e.title}”? It will not be downloaded again.`,
+                      confirmLabel: 'Delete',
+                      danger: true,
+                    })
+                    if (ok) deleteFile.mutate(e.id)
                   }}
                 >
                   <Trash2 size={16} />

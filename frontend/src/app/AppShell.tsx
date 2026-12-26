@@ -1,11 +1,17 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Heart, LogOut, Menu, Moon, RotateCw, Sun, User } from 'lucide-react'
 import { useState } from 'react'
-import { post } from '../api/client'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { api, post } from '../api/client'
+import type { HealthCheck, QueueItem } from '../api/types'
+import { ConfirmHost } from '../components/Confirm'
+import { confirmAction } from '../components/confirmAction'
 import { LogoMark } from '../components/Logo'
+import { Label } from '../components/Table'
 import { useAuthStatus, useLogout } from '../features/auth/useAuth'
-import { navigation } from './navigation'
+import { useBookQueue } from '../features/books/useBooks'
+import { HeaderSearch } from './HeaderSearch'
+import { navigation, type NavStatus } from './navigation'
 import { useTheme } from './useTheme'
 import styles from './AppShell.module.css'
 
@@ -24,6 +30,9 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
+      <a href="#main" className={styles.skip}>
+        Skip to content
+      </a>
       <header className={styles.header}>
         <button
           type="button"
@@ -32,13 +41,14 @@ export function AppShell() {
           aria-label="Toggle menu"
           aria-expanded={menuOpen}
         >
-          <Menu size={22} />
+          <Menu size={18} />
         </button>
         <Link to="/" className={styles.brand}>
-          <LogoMark size={32} />
+          <LogoMark size={26} />
           <span>Pagearr</span>
         </Link>
         <div className={styles.headerActions}>
+          <HeaderSearch />
           <a
             className={`${styles.iconButton} ${styles.donate}`}
             href="https://buymeacoffee.com/revdal"
@@ -47,7 +57,7 @@ export function AppShell() {
             title="Donate"
             aria-label="Donate"
           >
-            <Heart size={18} fill="currentColor" />
+            <Heart size={17} />
           </a>
           <button
             type="button"
@@ -70,39 +80,94 @@ export function AppShell() {
         aria-label="Main"
         onClick={() => setMenuOpen(false)}
       >
-        {navigation.map((item) => {
-          const section = item.children ? '/' + item.to.split('/')[1] : item.to
-          const active = pathname === section || pathname.startsWith(section + '/')
-          return (
-            <div key={item.label} className={`${styles.item} ${active ? styles.itemActive : ''}`}>
-              <NavLink
-                to={item.to}
-                className={`${styles.navItem} ${active ? styles.active : ''} ${active && item.children ? styles.parentActive : ''}`}
-              >
-                <item.icon size={18} aria-hidden="true" />
-                <span>{item.label}</span>
-              </NavLink>
-              {active &&
-                item.children?.map((child) => (
+        {navigation.map((group) => (
+          <div key={group.label ?? 'other'} className={styles.group}>
+            {group.label && <div className={styles.groupLabel}>{group.label}</div>}
+            {group.items.map((item) => {
+              const section = item.children ? '/' + item.to.split('/')[1] : item.to
+              const active = pathname === section || pathname.startsWith(section + '/')
+              const childActive = item.children?.some((c) => c.to === pathname)
+              return (
+                <div key={item.label}>
                   <NavLink
-                    key={child.to}
-                    to={child.to}
-                    className={({ isActive }) =>
-                      `${styles.navChild} ${isActive ? styles.childActive : ''}`
-                    }
+                    to={item.to}
+                    className={[
+                      styles.navItem,
+                      active && styles.active,
+                      active && !childActive && styles.bar,
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                   >
-                    {child.label}
+                    <item.icon size={18} aria-hidden="true" />
+                    <span>{item.label}</span>
+                    {item.status && !(active && item.children) && <NavBadge status={item.status} />}
                   </NavLink>
-                ))}
-            </div>
-          )
-        })}
+                  {active &&
+                    item.children?.map((child) => (
+                      <NavLink
+                        key={child.to}
+                        to={child.to}
+                        className={({ isActive }) =>
+                          `${styles.navChild} ${isActive ? `${styles.active} ${styles.bar}` : ''}`
+                        }
+                      >
+                        {child.label}
+                        {child.status && <NavBadge status={child.status} />}
+                      </NavLink>
+                    ))}
+                </div>
+              )
+            })}
+          </div>
+        ))}
       </nav>
 
-      <main className={styles.main}>
+      <main id="main" className={styles.main} tabIndex={-1}>
         <Outlet />
       </main>
+      <ConfirmHost />
     </div>
+  )
+}
+
+/** Sonarr's queue and health counts in the sidebar. */
+function NavBadge({ status }: { status: NavStatus }) {
+  return status === 'queue' ? <QueueBadge /> : <HealthBadge />
+}
+
+function QueueBadge() {
+  const books = useBookQueue(15000)
+  const podcasts = useQuery({
+    queryKey: ['queue'],
+    queryFn: () => api<QueueItem[]>('/queue'),
+    refetchInterval: 15000,
+  })
+  const count = (books.data?.length ?? 0) + (podcasts.data?.length ?? 0)
+  if (!count) return null
+  const attention = books.data?.some((q) =>
+    ['failed', 'warning', 'importBlocked'].includes(q.status),
+  )
+  return (
+    <span className={styles.status}>
+      <Label kind={attention ? 'warning' : 'primary'}>{count}</Label>
+    </span>
+  )
+}
+
+function HealthBadge() {
+  const { data } = useQuery({
+    queryKey: ['health'],
+    queryFn: () => api<HealthCheck[]>('/health'),
+    refetchInterval: 60000,
+  })
+  if (!data?.length) return null
+  return (
+    <span className={styles.status}>
+      <Label kind={data.some((h) => h.type === 'error') ? 'danger' : 'warning'}>
+        {data.length}
+      </Label>
+    </span>
   )
 }
 
@@ -142,9 +207,14 @@ function UserMenu({
             type="button"
             role="menuitem"
             disabled={restart.isPending}
-            onClick={() => {
-              if (confirm('Are you sure you want to restart Pagearr?')) restart.mutate()
+            onClick={async () => {
               setOpen(false)
+              const ok = await confirmAction({
+                title: 'Restart',
+                message: 'Are you sure you want to restart Pagearr?',
+                confirmLabel: 'Restart',
+              })
+              if (ok) restart.mutate()
             }}
           >
             <RotateCw size={14} /> Restart

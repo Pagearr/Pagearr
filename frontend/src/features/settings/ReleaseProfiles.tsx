@@ -34,7 +34,7 @@ export function ReleaseProfiles() {
   })
 
   return (
-    <Section legend="Release Profiles">
+    <Section plain legend="Release Profiles">
       {profiles.error && <Alert kind="danger">{profiles.error.message}</Alert>}
       <div className={styles.grid}>
         {profiles.data?.map((p) => (

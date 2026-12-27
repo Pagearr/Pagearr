@@ -9,11 +9,12 @@ internal static class HostSettings
 {
     public const int DefaultPort = 8585;
 
-    public static int Port(Func<string, string?> get) =>
-        int.TryParse(get("PAGEARR_PORT"), NumberStyles.None, CultureInfo.InvariantCulture, out var port)
-            && port is > 0 and < 65536
-            ? port
-            : DefaultPort;
+    public static int Port(Func<string, string?> get) => Port(get("PAGEARR_PORT"), DefaultPort);
+
+    public static int SslPort(Func<string, string?> get) => Port(get("PAGEARR_SSL_PORT"), 8586);
+
+    private static int Port(string? value, int fallback) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port is > 0 and < 65536 ? port : fallback;
 
     /// <summary>"/pagearr" when Pagearr runs under a path of a reverse proxy, otherwise empty.</summary>
     public static string UrlBase(Func<string, string?> get)

@@ -140,6 +140,16 @@ internal static class ProviderEndpoints
 internal static class BookEndpoints
 {
     /// <summary>No errors and no item: the id does not exist.</summary>
+    private static IResult SavedRule((AutoTag? Rule, Dictionary<string, string[]>? Errors) result, BookService books)
+    {
+        if (result.Rule is not null)
+        {
+            books.ApplyAutoTags();
+        }
+
+        return Saved(result);
+    }
+
     private static IResult Saved<T>((T? Item, Dictionary<string, string[]>? Errors) result)
         where T : class =>
         result.Item is not null ? Results.Ok(result.Item) : result.Errors is not null ? Results.ValidationProblem(result.Errors) : Results.NotFound();
@@ -178,9 +188,9 @@ internal static class BookEndpoints
 
         api.MapGet("/follow", (FollowService follows) => follows.All());
 
-        api.MapPost("/follow", (FollowInput input, FollowService follows, TaskManager tasks) =>
+        api.MapPost("/follow", async (FollowInput input, FollowService follows, TaskManager tasks, CancellationToken ct) =>
         {
-            var (follow, error) = follows.Add(input);
+            var (follow, error) = await follows.AddAsync(input, ct);
             if (follow is null)
             {
                 return LibraryEndpoints.Validation("follow", error!);
@@ -313,10 +323,15 @@ internal static class BookEndpoints
         api.MapPut("/delayprofile/{id:int}", (int id, DelayProfile input, DelayProfileService delays) => Saved(delays.Save(id, input)));
         api.MapDelete("/delayprofile/{id:int}", (int id, DelayProfileService delays) => delays.Delete(id) ? Results.NoContent() : Results.NotFound());
 
+        api.MapGet("/autotagging", (AutoTagService rules) => rules.All());
+        api.MapPost("/autotagging", (AutoTag input, AutoTagService rules, BookService books) => SavedRule(rules.Save(null, input), books));
+        api.MapPut("/autotagging/{id:int}", (int id, AutoTag input, AutoTagService rules, BookService books) => SavedRule(rules.Save(id, input), books));
+        api.MapDelete("/autotagging/{id:int}", (int id, AutoTagService rules) => rules.Delete(id) ? Results.NoContent() : Results.NotFound());
+
         api.MapGet("/queue/pending", (DelayProfileService delays) => delays.Pending().Select(p => new { p.Id, p.BookId, p.Title, p.Added, p.Release.Indexer, p.Release.Protocol }));
         api.MapDelete("/queue/pending/{id:int}", (int id, DelayProfileService delays) => delays.DeletePending(id) ? Results.NoContent() : Results.NotFound());
 
-        api.MapGet("/tag", (BookService books, ProviderService providers, ReleaseProfileService releases, DelayProfileService delays, FollowService follows) =>
+        api.MapGet("/tag", (BookService books, ProviderService providers, ReleaseProfileService releases, DelayProfileService delays, FollowService follows, AutoTagService rules) =>
             books.All().Select(b => (b.Tags, Use: "books"))
                 .Concat(Enum.GetValues<ProviderKind>().Where(k => k != ProviderKind.Metadata).SelectMany(k => providers.All(k).Select(p => (p.Tags, Use: k switch
                 {
@@ -327,6 +342,7 @@ internal static class BookEndpoints
                 .Concat(releases.All().Select(p => (p.Tags, Use: "release profiles")))
                 .Concat(delays.All().Select(p => (p.Tags, Use: "delay profiles")))
                 .Concat(follows.All().Select(f => (f.Tags, Use: "followed")))
+                .Concat(rules.All().Select(r => (r.Tags, Use: "auto tagging rules")))
                 .SelectMany(x => Tags.List(x.Tags).Select(label => (label, x.Use)))
                 .GroupBy(x => x.label).OrderBy(g => g.Key, StringComparer.Ordinal)
                 .Select(g => new { Label = g.Key, Uses = g.GroupBy(x => x.Use).Select(u => new { Name = u.Key, Count = u.Count() }) }));

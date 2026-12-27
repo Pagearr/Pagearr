@@ -101,7 +101,7 @@ the libraries, and `user` set to the UID:GID of the account that owns them.
 4. Podcasts: **Podcasts > Add New**, search by name (Apple's podcast directory) or paste an RSS URL.
 5. Books and audiobooks: add an indexer under **Settings > Indexers** (Prowlarr is easiest: URL
    like `http://prowlarr:9696` and its API key) and a download client under
-   **Settings > Download Clients** (for example qBittorrent, Transmission, Deluge, SABnzbd or NZBGet), press **Test** on both, then
+   **Settings > Download Clients** (for example qBittorrent, Transmission, Deluge, rTorrent, SABnzbd or NZBGet), press **Test** on both, then
    **Books > Add New**. Pagearr reads new releases from your indexers every
    15 minutes (RSS sync) and searches every 6 hours, or press **Search** on a book.
 
@@ -169,6 +169,27 @@ SQLite is the default and needs no setup. To use PostgreSQL, set:
 
 Pagearr's built-in backup only covers SQLite. With PostgreSQL, back up the database yourself.
 `PAGEARR_PORT` (default `8585`) changes the HTTP port.
+
+## HTTPS (optional)
+
+A reverse proxy is the usual way to get HTTPS. To let Pagearr do it, mount a certificate as a PFX file and set:
+
+| Variable | Default |
+|---|---|
+| `PAGEARR_SSL_CERT_PATH` | unset (no HTTPS) |
+| `PAGEARR_SSL_CERT_PASSWORD` | empty |
+| `PAGEARR_SSL_PORT` | `8586` |
+
+HTTP stays open on `PAGEARR_PORT`, because the container's health check uses it. Only publish the HTTPS port if
+nothing else should reach it. Restart Pagearr when the certificate is renewed.
+
+## Outgoing proxy (optional)
+
+Pagearr uses the standard variables `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, such as
+`HTTPS_PROXY=http://user:password@proxy:3128` or `ALL_PROXY=socks5://proxy:1080`. List your own services in
+`NO_PROXY`, such as `NO_PROXY=localhost,prowlarr,qbittorrent`. The proxy looks up addresses itself, so Pagearr
+cannot stop a podcast feed from pointing to an address inside the proxy's network. The proxy for podcasts and covers
+cannot be on `localhost`.
 
 ## Reverse proxy
 

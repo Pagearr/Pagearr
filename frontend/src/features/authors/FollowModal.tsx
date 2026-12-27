@@ -27,7 +27,7 @@ export function FollowModal({
 }) {
   const isList = kind === 'list'
   const [address, setForeignId] = useState(initialForeignId)
-  const [source, setSource] = useState<'apple' | 'openlibrary'>('apple')
+  const [source, setSource] = useState<'apple' | 'openlibrary' | 'hardcover'>('apple')
   const [country, setCountry] = useState('us')
   const [chart, setChart] = useState('top-paid')
   const [size, setSize] = useState('10')
@@ -109,6 +109,7 @@ export function FollowModal({
               >
                 <option value="apple">Apple Books chart</option>
                 <option value="openlibrary">Open Library reading list</option>
+                <option value="hardcover">Hardcover list</option>
               </SelectInput>
             )}
           </FormGroup>
@@ -151,7 +152,11 @@ export function FollowModal({
         <>
           <FormGroup
             label="Address"
-            help="A public Open Library reading log or list, such as https://openlibrary.org/people/name/books/want-to-read"
+            help={
+              source === 'hardcover'
+                ? 'A public list, such as https://hardcover.app/@name/lists/favorites. Needs Hardcover under Settings > Metadata.'
+                : 'A public Open Library reading log or list, such as https://openlibrary.org/people/name/books/want-to-read'
+            }
           >
             {(id) => (
               <TextInput

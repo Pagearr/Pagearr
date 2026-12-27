@@ -16,7 +16,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 **Library**
 
 - Books, audiobooks and podcasts as sections of one app, with one database, API and container
-- Follow an author, a series, an Apple Books chart or an Open Library reading list, and new books are added on their own
+- Follow an author, a series, an Apple Books chart or a list on Open Library or Hardcover, and new books are added on their own
 - Poster, overview and table views, sorting, filters, and editing many books at once
 - Import of an existing library, disk rescans, naming formats with rename preview, and a recycle bin
 - Podcasts: RSS feeds, automatic episode downloads and retention
@@ -24,17 +24,18 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 **Finding and downloading**
 
 - New releases are grabbed as they appear (RSS sync), with a scheduled search as backup
-- Quality profiles with upgrades, custom formats with scores, delay profiles, release profiles and tags
+- Quality profiles with upgrades, custom formats with scores, delay profiles, release profiles, tags and auto tagging
 - Manual search that shows why a release was rejected, and a blocklist
-- Indexers: Prowlarr, Torznab and Newznab
-- Download clients: qBittorrent, Transmission, Deluge, SABnzbd, NZBGet and blackhole folders
+- Indexers: Prowlarr, Torznab, Newznab and torrent RSS feeds
+- Download clients: qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet and blackhole folders
 - Hardlinks when possible, multi-file audiobooks, remote path mappings and watched folders
 
 **Everything around it**
 
-- Notifications: Discord, Telegram, email, ntfy, Pushover, Gotify, Slack, Apprise and webhook.
-  Audiobookshelf can be told to scan its library after an import
-- Live updates in the browser, saved library filters, and a URL base for use behind a reverse proxy
+- Notifications: Discord, Telegram, email, ntfy, Pushover, Gotify, Slack, Apprise, Pushbullet, Prowl, Pushcut,
+  Simplepush, Join, Signal and webhook
+- Audiobookshelf, Kavita, Jellyfin, Emby and Plex can be told to scan their library after an import
+- Live updates in the browser, saved library filters, HTTPS, and a URL base for use behind a reverse proxy
 - Sign-in with forms, Basic, OIDC single sign-on (Authentik, Keycloak, Authelia …) or a reverse proxy
 - Health checks, scheduled tasks, logs, and database backups before every upgrade that changes the database
 - REST API with API key and OpenAPI document, an Arr-compatible API so indexer managers and dashboards work as
@@ -47,11 +48,12 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 
 ## Good to know
 
-- Book data comes from [Open Library](https://openlibrary.org), with Apple Books when it finds nothing. It is free and open, but some books
+- Book data comes from [Open Library](https://openlibrary.org), with Apple Books when it finds nothing. Hardcover and Google Books
+  can be added with your own free key. Open Library is free and open, but some books
   have a different title, cover or language than you expect.
 - The calendar only shows books whose exact release day is known. For many books Open Library only has the year.
-- Authors can only be followed through Open Library, not when the book was added from Apple Books.
-- Not there yet: import lists from more sites and other languages.
+- rTorrent and aria2 cannot delete files, so finished downloads stay on disk when Pagearr removes them there.
+- Not there yet: the interface in other languages.
 
 ## Installation
 
@@ -115,8 +117,8 @@ scripts is under **Settings → General** and is sent in the `X-Api-Key` header.
 Pagearr is a small project and would like help from other developers. Good places to start:
 
 - Try it with your own indexers, download clients and library, and [report what breaks](https://github.com/Pagearr/Pagearr/issues)
-- More metadata sources (Hardcover, Google Books)
-- More import lists and translations of the interface
+- Translations of the interface
+- More metadata sources and import lists
 - Support for Pagearr in other programs, with the [API guide](docs/api.md)
 - Review of existing code, especially download client handling and import
 

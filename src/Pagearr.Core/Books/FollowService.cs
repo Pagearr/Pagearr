@@ -55,16 +55,16 @@ public sealed class FollowService(DbConnectionFactory db, BookService books, Met
         })];
     }
 
-    public (Follow? Follow, string? Error) Add(FollowInput input)
+    public async Task<(Follow? Follow, string? Error)> AddAsync(FollowInput input, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(input.ForeignId) || string.IsNullOrWhiteSpace(input.Name) || !Enum.IsDefined(input.Kind))
         {
             return (null, "Choose an author, a series or a list.");
         }
 
-        if (input.Kind == WorkSource.List && Metadata.OpenLibrary.ListPath(input.ForeignId) is null && !Metadata.AppleBooks.IsChart(input.ForeignId))
+        if (input.Kind == WorkSource.List && Metadata.OpenLibrary.ListPath(input.ForeignId) is null && !Metadata.AppleBooks.IsChart(input.ForeignId) && !Metadata.Hardcover.IsList(input.ForeignId))
         {
-            return (null, "Choose an Apple Books chart, or enter the address of a public Open Library reading list, such as https://openlibrary.org/people/name/books/want-to-read");
+            return (null, "Choose an Apple Books chart, or enter the address of a public list on Open Library or Hardcover, such as https://openlibrary.org/people/name/books/want-to-read");
         }
 
         if (books.ValidateTarget(input.MediaType, input.RootFolderId, input.QualityProfileId) is { } error)
@@ -75,6 +75,24 @@ public sealed class FollowService(DbConnectionFactory db, BookService books, Met
         if (All().Any(f => f.Kind == input.Kind && f.ForeignId == input.ForeignId && f.MediaType == input.MediaType))
         {
             return (null, $"You already follow {input.Name}.");
+        }
+
+        if (input.Kind == WorkSource.Author)
+        {
+            if (await metadata.FollowableAuthorAsync(input.ForeignId, input.Name, cancellationToken) is not { } author)
+            {
+                return (null, $"No metadata provider can list the books of {input.Name}.");
+            }
+
+            if (author != input.ForeignId)
+            {
+                using (var authors = db.Open())
+                {
+                    authors.Execute("UPDATE \"Authors\" SET \"ForeignId\" = @author WHERE \"ForeignId\" = @old AND NOT EXISTS (SELECT 1 FROM \"Authors\" WHERE \"ForeignId\" = @author)", new { author, old = input.ForeignId });
+                }
+
+                return await AddAsync(input with { ForeignId = author }, cancellationToken);
+            }
         }
 
         using var connection = db.Open();

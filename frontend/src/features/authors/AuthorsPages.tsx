@@ -50,7 +50,9 @@ export function FollowingSection({ lists = false }: { lists?: boolean }) {
                   ? 'Series'
                   : f.foreignId.includes('apple.com')
                     ? 'Apple Books'
-                    : 'Open Library'}
+                    : f.foreignId.includes('hardcover.app')
+                      ? 'Hardcover'
+                      : 'Open Library'}
             </Cell>
             <Cell>
               {f.newOnly ? 'New' : 'All'} {mediaLabels[f.mediaType].plural.toLowerCase()}

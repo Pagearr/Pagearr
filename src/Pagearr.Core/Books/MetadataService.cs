@@ -52,6 +52,37 @@ public sealed class MetadataService(ProviderService providers, ILogger<MetadataS
         return (null, null);
     }
 
+    /// <summary>
+    /// An author id whose books can be listed: the given one, or that of the same author at another provider
+    /// (Apple and Google Books only know single books). Null when nobody knows the author.
+    /// </summary>
+    public async Task<string?> FollowableAuthorAsync(string foreignId, string name, CancellationToken cancellationToken)
+    {
+        var sources = providers.Available<IMetadataProvider, IProviderSettings>(ProviderKind.Metadata).Where(p => p.Item2.AuthorPrefix is not null).ToList();
+        if (sources.Any(p => foreignId.StartsWith(p.Item2.AuthorPrefix!, StringComparison.Ordinal)))
+        {
+            return foreignId;
+        }
+
+        foreach (var (definition, provider, settings) in sources)
+        {
+            try
+            {
+                var authors = (await provider.SearchAsync(settings, name, MediaType.Book, cancellationToken)).SelectMany(b => b.Authors);
+                if (authors.FirstOrDefault(a => ReleaseTitle.Words(a.Name).SequenceEqual(ReleaseTitle.Words(name))) is { } author)
+                {
+                    return author.ForeignId;
+                }
+            }
+            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                logger.LogWarning("{Provider} could not look up {Author}: {Error}", definition.Name, name, e.Message);
+            }
+        }
+
+        return null;
+    }
+
     public async Task<(IReadOnlyList<BookMetadata> Works, string? Error)> WorksAsync(WorkSource source, string id, CancellationToken cancellationToken)
     {
         foreach (var (definition, provider, settings) in providers.Available<IMetadataProvider, IProviderSettings>(ProviderKind.Metadata))

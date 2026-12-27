@@ -29,7 +29,15 @@ if (args.Contains("--healthcheck"))
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
-builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenAnyIP(HostSettings.Port(key => config[key])));
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    kestrel.ListenAnyIP(HostSettings.Port(key => config[key]));
+    if (config["PAGEARR_SSL_CERT_PATH"] is { Length: > 0 } certificate)
+    {
+        // Next to HTTP, which the container health check uses. A missing or wrong certificate stops the start.
+        kestrel.ListenAnyIP(HostSettings.SslPort(key => config[key]), https => https.UseHttps(certificate, config["PAGEARR_SSL_CERT_PASSWORD"]));
+    }
+});
 builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(30));
 
 var folders = new AppFolders(config["PAGEARR_CONFIG_DIR"]);
@@ -69,6 +77,7 @@ foreach (var type in typeof(IProvider).Assembly.GetTypes().Where(t => t is { IsC
 builder.Services.AddSingleton<ProviderService>();
 builder.Services.AddSingleton<MetadataService>();
 builder.Services.AddSingleton<NotificationService>();
+builder.Services.AddSingleton<AutoTagService>();
 builder.Services.AddSingleton<BookService>();
 builder.Services.AddSingleton<FollowService>();
 builder.Services.AddSingleton<IPagearrTask, RefreshFollowsTask>();

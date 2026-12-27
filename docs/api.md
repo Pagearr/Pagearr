@@ -81,6 +81,25 @@ The answer is `201` with the book, including its `id`.
 
 Podcasts are added by feed address with `POST /api/v1/podcast`; `GET /api/v1/podcast/lookup?term=` finds feeds.
 
+## Follow authors, series and lists
+
+`POST /api/v1/follow` adds new books on its own. `kind` is `author`, `series` or `list`; for a list, `foreignId` is
+its address. With `newOnly`, only books that appear from now on are added.
+
+```json
+{
+  "kind": "author",
+  "foreignId": "openlibrary:OL26320A",
+  "name": "J. R. R. Tolkien",
+  "mediaType": "book",
+  "rootFolderId": 1,
+  "qualityProfileId": 1,
+  "newOnly": true
+}
+```
+
+`GET`, `POST`, `PUT` and `DELETE` on `/api/v1/autotagging` manage the rules that give books tags.
+
 ## Commands
 
 Longer work runs as a command. Start it with `POST /api/v1/command` and follow it at `/api/v1/command/{id}`.

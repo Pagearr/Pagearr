@@ -4,6 +4,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { Page } from '../../components/Page'
 import { Cell, Label, Table } from '../../components/Table'
 import { useTags } from '../../components/useTags'
+import { AutoTags } from './AutoTags'
 
 export function TagsPage() {
   const tags = useTags()
@@ -30,6 +31,7 @@ export function TagsPage() {
           ))}
         </Table>
       )}
+      <AutoTags />
     </Page>
   )
 }

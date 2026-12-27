@@ -113,6 +113,34 @@ public class NotificationTests
         Assert.That(ex.Message, Does.Not.Contain("SECRET"));
     }
 
+    [Test]
+    public async Task More_services_get_what_their_api_expects()
+    {
+        var fake = new Fake();
+        var import = new NotificationMessage(NotificationEvent.Import, "T", "a b");
+        await new Pushbullet(fake).SendAsync(new PushbulletSettings { ApiKey = "k" }, import, default);
+        await new Prowl(fake).SendAsync(new ProwlSettings { ApiKey = "k" }, import, default);
+        await new Pushcut(fake).SendAsync(new PushcutSettings { ApiKey = "k", NotificationName = "My books" }, import, default);
+        await new Simplepush(fake).SendAsync(new SimplepushSettings { Key = "k" }, import, default);
+        await new Join(fake).SendAsync(new JoinSettings { ApiKey = "k" }, import, default);
+        await new Signal(fake).SendAsync(new SignalSettings { ServerUrl = "http://signal:8080/", SenderNumber = "+471", Recipients = "+472, +473" }, import, default);
+        await new Jellyfin(fake).SendAsync(new JellyfinSettings { ServerUrl = "http://jf/", ApiKey = "k" }, import, default);
+        await new Plex(fake).SendAsync(new PlexSettings { ServerUrl = "http://plex", AuthToken = "k", SectionId = "3" }, import, default);
+        await new Kavita(fake).SendAsync(new KavitaSettings { ServerUrl = "http://kavita", ApiKey = "k", LibraryId = "2" }, import, default);
+        await new Plex(fake).SendAsync(new PlexSettings { ServerUrl = "http://plex", AuthToken = "k", SectionId = "3" }, import with { Event = NotificationEvent.Grab }, default);
+
+        Assert.That(fake.Requests.Select(r => r.RequestUri!.AbsoluteUri), Is.EqualTo(new[]
+        {
+            "https://api.pushbullet.com/v2/pushes", "https://api.prowlapp.com/publicapi/add", "https://api.pushcut.io/v1/notifications/My%20books", "https://api.simplepush.io/send",
+            "https://joinjoaomgcd.appspot.com/_ah/api/messaging/v1/sendPush?deviceId=group.all&apikey=k&title=T&text=a%20b&priority=0", "http://signal:8080/v2/send",
+            "http://jf/Library/Refresh", "http://plex/library/sections/3/refresh", "http://kavita/api/Library/scan?libraryId=2",
+        }), "and nothing for a grab");
+        Assert.That(fake.Bodies[1], Is.EqualTo("apikey=k&application=Pagearr&event=T&description=a+b&priority=0"));
+        Assert.That(JsonNode.Parse(fake.Bodies[5])!["recipients"]!.AsArray().Select(r => (string?)r), Is.EqualTo(new[] { "+472", "+473" }));
+        Assert.That(fake.Requests[6].Headers.GetValues("Authorization").Single(), Is.EqualTo("MediaBrowser Token=\"k\""));
+        Assert.ThrowsAsync<HttpRequestException>(() => new Join(new Fake(response: """{"success":false,"errorMessage":"wrong key"}""")).SendAsync(new JoinSettings { ApiKey = "k" }, import, default));
+    }
+
     private sealed class Fake(HttpStatusCode status = HttpStatusCode.OK, string response = "{}") : HttpMessageHandler, IHttpClientFactory
     {
         public List<HttpRequestMessage> Requests { get; } = [];

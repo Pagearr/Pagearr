@@ -70,6 +70,8 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
         return result;
     }
 
+    public string? AuthorPrefix => Prefix;
+
     public async Task<BookMetadata?> GetAsync(IProviderSettings settings, string foreignId, CancellationToken cancellationToken)
     {
         if (!foreignId.StartsWith(Prefix, StringComparison.Ordinal))

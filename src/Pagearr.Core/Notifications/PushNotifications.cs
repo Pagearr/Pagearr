@@ -25,6 +25,12 @@ public abstract class HttpNotification<TSettings>(IHttpClientFactory http) : Pro
     protected static bool IsProblem(NotificationEvent e) =>
         e is NotificationEvent.DownloadFailed or NotificationEvent.ImportFailed or NotificationEvent.HealthIssue or NotificationEvent.ManualInteraction;
 
+    protected static bool FilesChanged(NotificationEvent e) =>
+        e is NotificationEvent.Import or NotificationEvent.Rename or NotificationEvent.Deleted;
+
+    protected static HttpRequestMessage Form(string url, Dictionary<string, string> fields) =>
+        new(HttpMethod.Post, url) { Content = new FormUrlEncodedContent(fields) };
+
     protected static HttpRequestMessage Post(string url, object? body, string? bearer = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = body is null ? null : JsonContent.Create(body) };
@@ -45,9 +51,14 @@ public abstract class HttpNotification<TSettings>(IHttpClientFactory http) : Pro
         }
 
         using var response = await http.CreateClient(ProviderHttp.ClientName).SendAsync(request, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (NotificationHttp.Description(body, "errorMessage") is { Length: > 0 } refused)
+        {
+            throw new HttpRequestException($"{DisplayName}: {refused}"); // Join says no with HTTP 200
+        }
+
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
             var detail = NotificationHttp.Description(body, "error") ?? NotificationHttp.Description(body, "errorDescription");
             throw new HttpRequestException($"{DisplayName} returned {(int)response.StatusCode}{(detail is null ? "" : ": " + detail)}");
         }
@@ -211,7 +222,7 @@ public sealed class Audiobookshelf(IHttpClientFactory http) : HttpNotification<A
     public override string? InfoLink => "https://www.audiobookshelf.org";
 
     protected override HttpRequestMessage? Request(AudiobookshelfSettings settings, NotificationMessage message) =>
-        message.Event is NotificationEvent.Import or NotificationEvent.Rename or NotificationEvent.Deleted
+        FilesChanged(message.Event)
             ? Post($"{settings.ServerUrl.TrimEnd('/')}/api/libraries/{Uri.EscapeDataString(settings.LibraryId)}/scan", null, settings.ApiToken)
             : null;
 }

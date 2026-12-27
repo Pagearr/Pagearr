@@ -605,6 +605,36 @@ public class BookTests
     }
 
     [Test]
+    public async Task Auto_tagging_and_following_an_author_from_another_source()
+    {
+        var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary())));
+        var client = await PodcastTests.SignedIn(app);
+        var id = await AddHobbit(client, library);
+        var books = app.Services.GetRequiredService<BookService>();
+
+        Assert.That((await client.PostAsJsonAsync("/api/v1/autotagging", new { name = "All", tags = "x" })).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), "no condition");
+        var response = await client.PostAsJsonAsync("/api/v1/autotagging", new { name = "Old", tags = "Classic", removeTags = true, yearTo = 1950, mediaType = "book" });
+        Assert.That(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        Assert.That(books.Get(id)!.Tags, Is.EqualTo("classic"), "books that are there already");
+        var rule = (await client.GetFromJsonAsync<JsonElement>("/api/v1/autotagging"))[0].GetProperty("id").GetInt32();
+        await client.PutAsJsonAsync($"/api/v1/autotagging/{rule}", new { name = "Old", tags = "classic", removeTags = true, yearTo = 1900 });
+        Assert.That(books.Get(id)!.Tags, Is.Empty);
+
+        // As if the book came from Apple Books, which cannot list an author's books.
+        Execute(app, "UPDATE \"Authors\" SET \"ForeignId\" = 'apple:7'");
+        var hobbit = books.Get(id)!;
+        var root = (await client.GetFromJsonAsync<JsonElement>("/api/v1/rootfolder"))[0].GetProperty("id").GetInt32();
+        var (other, error) = await books.AddAsync(new AddBookRequest("openlibrary:OL2W", MediaType.Book, root, hobbit.QualityProfileId, true, false), default);
+        Assert.That(other?.AuthorId, Is.EqualTo(hobbit.AuthorId), error ?? "the same author, not a second one");
+        var (follow, _) = await app.Services.GetRequiredService<FollowService>().AddAsync(new(WorkSource.Author, "apple:7", hobbit.AuthorName, MediaType.Book, root, hobbit.QualityProfileId, true), default);
+        Assert.That(follow!.ForeignId, Is.EqualTo("openlibrary:OL1A"));
+        Assert.That(books.Get(id)!.AuthorForeignId, Is.EqualTo("openlibrary:OL1A"));
+    }
+
+    [Test]
     public async Task Following_an_author_adds_new_books_once()
     {
         var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
@@ -621,8 +651,8 @@ public class BookTests
         var root = (await client.GetFromJsonAsync<JsonElement>("/api/v1/rootfolder"))[0].GetProperty("id").GetInt32();
         FollowInput Input(bool newOnly) => new(WorkSource.Author, hobbit.AuthorForeignId, hobbit.AuthorName, MediaType.Book, root, hobbit.QualityProfileId, newOnly);
 
-        var (follow, _) = follows.Add(Input(newOnly: true));
-        Assert.That(follows.Add(Input(newOnly: true)).Error, Does.Contain("already follow"));
+        var (follow, _) = await follows.AddAsync(Input(newOnly: true), default);
+        Assert.That((await follows.AddAsync(Input(newOnly: true), default)).Error, Does.Contain("already follow"));
         Assert.That(await follows.RefreshAsync(follow!.Id, default), Is.Empty, "existing books stay out");
         openLibrary.Announced = true;
         var added = await follows.RefreshAsync(follow.Id, default);
@@ -633,7 +663,7 @@ public class BookTests
 
         Assert.That((await client.DeleteAsync($"/api/v1/follow/{follow.Id}")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
         openLibrary.Announced = false;
-        var all = follows.Add(Input(newOnly: false)).Follow!;
+        var all = (await follows.AddAsync(Input(newOnly: false), default)).Follow!;
         Assert.That((await follows.RefreshAsync(all.Id, default)).Select(i => books.Get(i)!.Title), Is.EqualTo(new[] { "The Silmarillion" }));
     }
 

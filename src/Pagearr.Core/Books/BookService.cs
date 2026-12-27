@@ -173,6 +173,7 @@ public sealed record QualityProfileInput(string? Name, MediaType MediaType, stri
 public sealed partial class BookService(
     DbConnectionFactory db,
     MetadataService metadata,
+    AutoTagService autoTags,
     RootFolderService rootFolders,
     HistoryService history,
     MediaCoverService covers,
@@ -336,6 +337,7 @@ public sealed partial class BookService(
             transaction.Commit();
         }
 
+        ApplyAutoTags([id]);
         if (!string.IsNullOrWhiteSpace(request.ExistingPath) && Get(id) is { } imported)
         {
             ReplaceFiles(imported, ScanFiles(folder, request.MediaType));
@@ -381,7 +383,22 @@ public sealed partial class BookService(
         using var connection = db.Open();
         connection.Execute("UPDATE \"Books\" SET \"Monitored\" = @Monitored, \"QualityProfileId\" = @QualityProfileId, \"Tags\" = @tags WHERE \"Id\" = @id",
             new { id, request.Monitored, request.QualityProfileId, tags = request.Tags is null ? book.Tags : Tags.Normalize(request.Tags) });
+        ApplyAutoTags([id]);
         return Get(id);
+    }
+
+    /// <summary>Runs the auto tagging rules on these books, or on the whole library.</summary>
+    public void ApplyAutoTags(IReadOnlyCollection<int>? ids = null)
+    {
+        var rules = autoTags.All();
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        var changed = All().Where(b => ids is null || ids.Contains(b.Id)).Select(b => new { b.Id, b.Tags, tags = AutoTagService.TagsFor(rules, b) }).Where(b => b.tags != b.Tags).Select(b => new { b.Id, b.tags }).ToList();
+        using var connection = db.Open();
+        connection.Execute("UPDATE \"Books\" SET \"Tags\" = @tags WHERE \"Id\" = @Id", changed);
     }
 
     /// <returns>Why nothing was changed, or null.</returns>
@@ -422,6 +439,7 @@ public sealed partial class BookService(
         }
 
         transaction.Commit();
+        ApplyAutoTags(ids);
         return null;
     }
 
@@ -687,6 +705,10 @@ public sealed partial class BookService(
                 ? "SELECT \"Id\" FROM \"Authors\" WHERE \"ForeignId\" IS NULL AND LOWER(\"Name\") = LOWER(@Name)"
                 : "SELECT \"Id\" FROM \"Authors\" WHERE \"ForeignId\" = @foreignId",
             new { foreignId, author.Name }, transaction);
+        // The same author from another metadata provider has another id. Two with the same name at one provider are two people.
+        existing ??= foreignId is null ? null : connection.Query<(int Id, string? ForeignId)>(
+                "SELECT \"Id\", \"ForeignId\" FROM \"Authors\" WHERE LOWER(\"Name\") = LOWER(@Name) ORDER BY \"Id\"", new { author.Name }, transaction)
+            .Where(a => a.ForeignId?.Split(':')[0] != foreignId.Split(':')[0]).Select(a => (int?)a.Id).FirstOrDefault();
         return existing ?? connection.ExecuteScalar<int>(
             "INSERT INTO \"Authors\" (\"Name\", \"ForeignId\", \"Added\") VALUES (@Name, @foreignId, @now) RETURNING \"Id\"",
             new { author.Name, foreignId, now = DateTime.UtcNow }, transaction);

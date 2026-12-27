@@ -79,6 +79,73 @@ public class TorrentClientTests
         Assert.That(items[3].Message, Is.EqualTo("No space"));
     }
 
+    private static HttpResponseMessage Rows(params string[][] rows) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent("<?xml version=\"1.0\"?><methodResponse><params><param><value><array><data>"
+            + string.Concat(rows.Select(r => "<value><array><data>" + string.Concat(r.Select(v => $"<value><string>{v}</string></value>")) + "</data></array></value>"))
+            + "</data></array></value></param></params></methodResponse>"),
+    };
+
+    [Test]
+    public async Task RTorrentAddsWithLabelAndSeedGoal()
+    {
+        var added = false;
+        var handler = new FakeHandler(r =>
+        {
+            added |= r.Body.Contains("load.start");
+            return added ? Rows([Hash.ToUpperInvariant(), "pagearr"]) : Rows();
+        });
+        Assert.That(await new RTorrent(new Factory(handler)).AddAsync(new RTorrentSettings(), Release(), null, default), Is.EqualTo(Hash));
+        var add = handler.Requests.Single(r => r.Body.Contains("load.start"));
+        Assert.That(add.Path, Is.EqualTo("/RPC2"));
+        Assert.That(add.Body, Does.Contain("d.custom1.set=\"pagearr\"").And.Contain("d.custom.set=pagearr_ratio,1.5"));
+        Assert.ThrowsAsync<DuplicateDownloadException>(() => new RTorrent(new Factory(new FakeHandler(_ => Rows([Hash, "radarr"])))).AddAsync(new RTorrentSettings(), Release(), null, default));
+    }
+
+    [Test]
+    public async Task RTorrentOnlyShowsItsOwnAndKnowsWhenSeedingIsDone()
+    {
+        string[] Row(string hash, string label, string left, string ratio, string active, string complete, string goal) =>
+            [hash, "n", "/d/n", label, "10", left, "5", ratio, active, complete, "0", "0", goal, ""];
+        var handler = new FakeHandler(_ => Rows(
+            Row("AA", "pagearr", "5", "0", "1", "0", ""), Row("BB", "pagearr", "0", "1000", "1", "1", "1.5"), Row("CC", "pagearr", "0", "1600", "1", "1", "1.5"),
+            Row("DD", "pagearr", "5", "0", "0", "0", ""), Row("EE", "tv", "5", "0", "1", "0", "")));
+        var items = await new RTorrent(new Factory(handler)).GetItemsAsync(new RTorrentSettings(), default);
+        Assert.That(items.Select(i => (i.DownloadId, i.Status, i.CanBeRemoved)), Is.EqualTo(new[]
+        {
+            ("aa", DownloadItemStatus.Downloading, false), ("bb", DownloadItemStatus.Completed, false), ("cc", DownloadItemStatus.Completed, true), ("dd", DownloadItemStatus.Paused, false),
+        }));
+        Assert.That(items[0].Eta, Is.EqualTo(TimeSpan.FromSeconds(1)));
+    }
+
+    [Test]
+    public async Task Aria2UsesItsOwnFolder()
+    {
+        var handler = new FakeHandler(r => Json(
+            r.Body.Contains("getGlobalOption") ? """{"result":{"dir":"/downloads"}}"""
+            : r.Body.Contains("tellActive") ? """
+              {"result":[
+               {"gid":"1","status":"active","totalLength":"10","completedLength":"10","downloadSpeed":"0","infoHash":"AA","dir":"/downloads/pagearr","bittorrent":{"info":{"name":"book"}},"files":[{"path":"/downloads/pagearr/book"}]},
+               {"gid":"2","status":"active","totalLength":"0","completedLength":"0","downloadSpeed":"0","infoHash":"BB","dir":"/downloads/pagearr","bittorrent":{},"files":[{"path":"[METADATA]x"}]},
+               {"gid":"3","status":"active","totalLength":"10","completedLength":"1","downloadSpeed":"3","infoHash":"CC","dir":"/downloads/films","bittorrent":{"info":{"name":"film"}},"files":[]}]}
+              """
+            : """{"result":[]}"""));
+        var client = new Aria2(new Factory(handler));
+        var settings = new Aria2Settings { Secret = "s" };
+        Assert.That(await client.AddAsync(settings, Release(), null, default), Is.EqualTo(Hash));
+        var add = handler.Requests.Single(r => r.Body.Contains("addUri"));
+        Assert.That(add.Path, Is.EqualTo("/jsonrpc"));
+        Assert.That(add.Body, Does.Contain("token:s").And.Contain("\"dir\":\"/downloads/pagearr\"").And.Contain("\"seed-ratio\":\"1.5\""));
+
+        var items = await client.GetItemsAsync(settings, default);
+        Assert.That(items.Select(i => (i.DownloadId, i.Status, i.OutputPath)), Is.EqualTo(new[]
+        {
+            ("aa", DownloadItemStatus.Completed, "/downloads/pagearr/book"), ("bb", DownloadItemStatus.Queued, (string?)null),
+        }));
+        await client.RemoveAsync(settings, "cc", true, default);
+        Assert.That(handler.Requests.Any(r => r.Body.Contains("emove")), Is.False, "not one of Pagearr's");
+    }
+
     [Test]
     public void TransmissionWrongPassword()
     {

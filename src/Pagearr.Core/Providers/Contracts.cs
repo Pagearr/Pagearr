@@ -290,6 +290,9 @@ public enum WorkSource
 
 public interface IMetadataProvider : IProvider
 {
+    /// <summary>Start of the author ids whose books this provider can list; null when it cannot list them.</summary>
+    string? AuthorPrefix => null;
+
     Task<IReadOnlyList<BookMetadata>> SearchAsync(IProviderSettings settings, string term, MediaType mediaType, CancellationToken cancellationToken);
 
     /// <summary>Full details for an id this provider returned; null when unknown.</summary>

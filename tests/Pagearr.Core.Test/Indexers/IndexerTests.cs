@@ -48,6 +48,18 @@ public class IndexerTests
     private static readonly SearchCriteria Book = new("Frank Herbert Dune", null, null, MediaType.Book);
 
     [Test]
+    public async Task Torrent_rss_takes_the_enclosure_and_only_answers_rss()
+    {
+        var fake = new Fake(_ => Respond("""<rss version="2.0"><channel><item><title>Dune (epub)</title><link>https://t.example/page/1</link><enclosure url="https://t.example/1.torrent" length="99" type="application/x-bittorrent"/></item></channel></rss>"""));
+        var feed = new TorrentRss(fake);
+        var settings = new TorrentRssSettings { FeedUrl = "http://t/rss", SeedRatio = 2 };
+        var release = (await feed.SearchAsync(settings, new(string.Empty, null, null, MediaType.Book), default)).Single();
+        Assert.That((release.DownloadUrl, release.Size, release.SeedRatio, release.Protocol), Is.EqualTo(("https://t.example/1.torrent", 99L, 2d, DownloadProtocol.Torrent)));
+        Assert.That(await feed.SearchAsync(settings, new(string.Empty, null, null, MediaType.Audiobook), default), Is.Empty);
+        Assert.That(await feed.SearchAsync(settings, Book, default), Is.Empty);
+    }
+
+    [Test]
     public async Task Torznab_parses_seeders_magnet_size_and_categories()
     {
         var fake = new Fake(_ => Respond(TorznabFeed));

@@ -41,8 +41,8 @@ export function ImportListsPage() {
       {follows.data?.every((f) => f.kind !== 'list') && (
         <EmptyState icon={<ScrollText size={28} />} title="No import lists yet">
           <p>
-            Books on an Apple Books chart or a public Open Library reading list are added to the
-            library on their own.
+            Books on an Apple Books chart or a public list on Open Library or Hardcover are added to
+            the library on their own.
           </p>
         </EmptyState>
       )}

@@ -292,15 +292,24 @@ public sealed partial class ReleaseService(
             return $"No enabled {release.Protocol.ToString().ToLowerInvariant()} download client.";
         }
 
+        byte[]? file = null;
         try
         {
-            byte[]? file = null;
             if (!release.DownloadUrl.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
             {
-                (file, var url) = await FetchAsync(release.DownloadUrl, cancellationToken);
+                (file, var url) = await FetchAsync(release, cancellationToken);
                 release = release with { DownloadUrl = url };
             }
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            // The site's fault, so the download client is not paused for it.
+            logger.LogWarning("Could not fetch {Release} from {Indexer}: {Error}", release.Title, release.Indexer, e.Message);
+            return $"{release.Indexer}: {e.Message}";
+        }
 
+        try
+        {
             var downloadId = await client.Provider.AddAsync(client.Settings, release with { MediaType = book.MediaType }, file, cancellationToken);
             providers.RecordSuccess(client.Definition);
             using (var connection = db.Open())
@@ -516,13 +525,21 @@ public sealed partial class ReleaseService(
     }
 
     /// <summary>Fetches the .torrent/.nzb, or returns a null file and the magnet link the indexer redirected to.</summary>
-    private async Task<(byte[]? File, string Url)> FetchAsync(string url, CancellationToken cancellationToken)
+    private async Task<(byte[]? File, string Url)> FetchAsync(ReleaseInfo release, CancellationToken cancellationToken)
     {
+        var url = release.DownloadUrl;
+        var indexer = providers.Get(ProviderKind.Indexer, release.IndexerId);
         // Indexer links can redirect (Prowlarr proxies) and may end in a magnet link, which the client gets as-is.
         var client = http.CreateClient(ProviderHttp.ClientName);
         for (var hop = 0; hop < 5; hop++)
         {
-            using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (indexer is { Provider: IIndexer site, Settings: IProviderSettings settings } && site.DownloadCookie(settings, request.RequestUri!) is { } cookie)
+            {
+                request.Headers.TryAddWithoutValidation("Cookie", cookie);
+            }
+
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
             {
                 // OriginalString: Uri.ToString() would unescape the magnet's tracker and name parameters.
@@ -537,6 +554,11 @@ public sealed partial class ReleaseService(
             }
 
             response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentType?.MediaType == "text/html")
+            {
+                throw new InvalidOperationException("The indexer answered with a web page instead of the file. Check the login in its settings.");
+            }
+
             var bytes = await Http.ExternalHttp.ReadLimitedAsync(response, 20 * 1024 * 1024, cancellationToken);
             return bytes.Length > 0 ? (bytes, url) : throw new InvalidOperationException("The indexer returned an empty file.");
         }

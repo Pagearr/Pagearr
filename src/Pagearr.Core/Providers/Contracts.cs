@@ -101,6 +101,9 @@ public static class BookCategories
 public interface IIndexer : IProvider
 {
     Task<IReadOnlyList<ReleaseInfo>> SearchAsync(IProviderSettings settings, SearchCriteria criteria, CancellationToken cancellationToken);
+
+    /// <summary>Cookie the site needs to hand out this torrent file. Read when grabbing, so it is never stored with or shown in a release.</summary>
+    string? DownloadCookie(IProviderSettings settings, Uri url) => null;
 }
 
 // ----- Download clients -----

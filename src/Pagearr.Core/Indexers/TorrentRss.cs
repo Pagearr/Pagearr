@@ -22,13 +22,19 @@ public sealed class TorrentRssSettings : IProviderSettings
 }
 
 /// <summary>Any RSS feed of torrents. It only has the newest releases, so searches find nothing here.</summary>
-public sealed class TorrentRss(IHttpClientFactory http) : Provider<TorrentRssSettings>, IIndexer
+public class TorrentRss(IHttpClientFactory http) : Provider<TorrentRssSettings>, IIndexer
 {
     public override ProviderKind Kind => ProviderKind.Indexer;
 
     public override string DisplayName => "Torrent RSS Feed";
 
     public override string? ProtocolName => "torrent";
+
+    public string? DownloadCookie(IProviderSettings settings, Uri url)
+    {
+        var s = (TorrentRssSettings)settings;
+        return s.Cookie.Length > 0 && IndexerFeed.SameHost(s.FeedUrl, url) ? s.Cookie : null;
+    }
 
     public async Task<IReadOnlyList<ReleaseInfo>> SearchAsync(IProviderSettings settings, SearchCriteria criteria, CancellationToken cancellationToken)
     {
@@ -43,6 +49,26 @@ public sealed class TorrentRss(IHttpClientFactory http) : Provider<TorrentRssSet
 
     private async Task<IReadOnlyList<ReleaseInfo>> ReadAsync(TorrentRssSettings s, CancellationToken cancellationToken) =>
         [.. (await IndexerFeed.GetAsync(http, s.FeedUrl, s.Cookie, cancellationToken)).Descendants("item")
-            .Select(i => IndexerFeed.Parse(i, DownloadProtocol.Torrent, preferEnclosure: true)).OfType<ReleaseInfo>()
+            .Select(i => IndexerFeed.Parse(i, DownloadProtocol.Torrent, plainRss: true)).OfType<ReleaseInfo>()
             .Select(r => r with { SeedRatio = s.SeedRatio, SeedTimeMinutes = s.SeedTime })];
+}
+
+/// <summary>These sites only offer a personal RSS feed, no search.</summary>
+public sealed class IPTorrents(IHttpClientFactory http) : TorrentRss(http)
+{
+    public override string DisplayName => "IP Torrents";
+
+    public override string? InfoLink => "https://iptorrents.com";
+
+    protected override async Task<string?> TestAsync(TorrentRssSettings settings, CancellationToken cancellationToken) =>
+        settings.FeedUrl.Contains(";download", StringComparison.OrdinalIgnoreCase)
+            ? await base.TestAsync(settings, cancellationToken)
+            : "Choose direct download links when you make the feed. The address must contain ;download";
+}
+
+public sealed class TorrentLeech(IHttpClientFactory http) : TorrentRss(http)
+{
+    public override string DisplayName => "TorrentLeech";
+
+    public override string? InfoLink => "https://www.torrentleech.org";
 }

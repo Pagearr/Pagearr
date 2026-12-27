@@ -26,7 +26,8 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 - New releases are grabbed as they appear (RSS sync), with a scheduled search as backup
 - Quality profiles with upgrades, custom formats with scores, delay profiles, release profiles, tags and auto tagging
 - Manual search that shows why a release was rejected, and a blocklist
-- Indexers: Prowlarr, Torznab, Newznab and torrent RSS feeds
+- Indexers: Prowlarr, or add them directly: Newznab and Torznab (with ready-made settings), MyAnonamouse, FileList, Nyaa,
+  IP Torrents, TorrentLeech and any torrent RSS feed
 - Download clients: qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet and blackhole folders
 - Hardlinks when possible, multi-file audiobooks, remote path mappings and watched folders
 

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Pagearr.Common;
+using Pagearr.Core.Books;
 using Pagearr.Core.Indexers;
 using Pagearr.Core.Providers;
 
@@ -57,6 +58,67 @@ public class IndexerTests
         Assert.That((release.DownloadUrl, release.Size, release.SeedRatio, release.Protocol), Is.EqualTo(("https://t.example/1.torrent", 99L, 2d, DownloadProtocol.Torrent)));
         Assert.That(await feed.SearchAsync(settings, new(string.Empty, null, null, MediaType.Audiobook), default), Is.Empty);
         Assert.That(await feed.SearchAsync(settings, Book, default), Is.Empty);
+    }
+
+    [Test]
+    public async Task MyAnonamouse_builds_a_release_name_and_keeps_the_cookie_on_its_own_site()
+    {
+        var fake = new Fake(_ => Respond("""{"data":[{"id":7,"title":1984,"author_info":"{\"3\":\"George Orwell\"}","lang_code":"ENG","filetype":"epub","size":"1.5 MiB","added":"2026-01-02 03:04:05","seeders":4,"leechers":1}]}"""));
+        var site = new MyAnonamouse(fake);
+        var settings = new MyAnonamouseSettings { MamId = "secret", SeedRatio = 1 };
+        var r = (await site.SearchAsync(settings, new("George Orwell: 1984", null, null, MediaType.Book), default)).Single();
+
+        Assert.That((r.Title, r.Size, r.Seeders, r.Peers, r.SeedRatio), Is.EqualTo(("1984 by George Orwell [ENG / EPUB]", 1572864L, (int?)4, (int?)5, (double?)1)));
+        Assert.That(ReleaseTitle.Matches(r.Title, "1984", "George Orwell"), Is.True);
+        Assert.That(r.PublishDate, Is.EqualTo(new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc)));
+        Assert.That(fake.Requests[0].Headers.GetValues("Cookie"), Is.EqualTo(new[] { "mam_id=secret" }));
+        Assert.That(fake.Requests[0].RequestUri!.AbsoluteUri, Does.Contain("George%20Orwell%201984").And.Contain("=14&").And.Not.Contain("=13&"));
+        Assert.That(site.DownloadCookie(settings, new Uri(r.DownloadUrl)), Is.EqualTo("mam_id=secret"));
+        Assert.That(site.DownloadCookie(settings, new Uri("https://evil.example/1.torrent")), Is.Null);
+        Assert.That(site.DownloadCookie(settings, new Uri("http://www.myanonamouse.net/1.torrent")), Is.Null, "not without encryption");
+    }
+
+    [Test]
+    public async Task MyAnonamouse_tells_no_results_from_a_rejected_session()
+    {
+        var settings = new MyAnonamouseSettings { MamId = "x" };
+        Assert.That(await Test(new MyAnonamouse(new Fake(_ => Respond("""{"error":"Nothing returned, out of 0"}"""))), settings), Is.Null);
+        Assert.That(await Test(new MyAnonamouse(new Fake(_ => new HttpResponseMessage(HttpStatusCode.Forbidden))), settings), Does.Contain("session ID"));
+        Assert.That(await Test(new MyAnonamouse(new Fake(_ => Respond("<html>"))), settings), Does.Contain("Check the URL"));
+    }
+
+    [Test]
+    public async Task FileList_signs_in_and_is_not_asked_without_categories()
+    {
+        var fake = new Fake(_ => Respond("""[{"id":"5","name":"Frank.Herbert.Dune.EPUB-GRP","size":1000,"seeders":2,"leechers":1,"upload_date":"2026-01-02 03:04:05"}]"""));
+        var settings = new FileListSettings { Username = "u", Passkey = "p" };
+        var r = (await new FileList(fake).SearchAsync(settings, Book, default)).Single();
+        Assert.That((r.DownloadUrl, r.InfoUrl, r.Peers), Is.EqualTo(("https://filelist.io/download.php?id=5&passkey=p", "https://filelist.io/details.php?id=5", (int?)3)));
+        Assert.That(fake.Requests[0].Headers.Authorization!.Parameter, Is.EqualTo(Convert.ToBase64String("u:p"u8.ToArray())));
+        Assert.That(await new FileList(fake).SearchAsync(settings, Book with { MediaType = MediaType.Audiobook }, default), Is.Empty);
+        Assert.That(fake.Requests, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Nyaa_reads_its_own_tags_and_only_marked_audiobooks()
+    {
+        static string Item(string title) => $"<item><title>{title}</title><link>https://nyaa.si/download/{title.Length}.torrent</link><guid>https://nyaa.si/view/1</guid><n:seeders>20</n:seeders><n:leechers>8</n:leechers><n:size>1.5 GiB</n:size></item>";
+        var fake = new Fake(_ => Respond($"""<rss xmlns:n="https://nyaa.si/xmlns/nyaa"><channel>{Item("Overlord v01")}{Item("Overlord v01 [Audiobook]")}</channel></rss>"""));
+        var books = await new Nyaa(fake).SearchAsync(new NyaaSettings(), Book, default);
+        Assert.That(books, Has.Count.EqualTo(2));
+        Assert.That((books[0].Size, books[0].Seeders, books[0].Peers, books[0].InfoUrl), Is.EqualTo((1610612736L, (int?)20, (int?)28, "https://nyaa.si/view/1")));
+        var audio = await new Nyaa(fake).SearchAsync(new NyaaSettings { AudiobookCategories = "3_0" }, Book with { MediaType = MediaType.Audiobook }, default);
+        Assert.That(audio.Select(r => r.Title), Is.EqualTo(new[] { "Overlord v01 [Audiobook]" }));
+    }
+
+    [Test]
+    public async Task Rss_sites_read_size_and_seeders_from_the_description()
+    {
+        var fake = new Fake(_ => Respond("""<rss><channel><item><title>Dune epub</title><link>https://t.example/1.torrent</link><description>1.5 MB; Category: Books - Seeders: 9 - Leechers: 2</description></item></channel></rss>"""));
+        var r = (await new TorrentLeech(fake).SearchAsync(new TorrentRssSettings { FeedUrl = "https://t.example/rss" }, Book with { Query = "" }, default)).Single();
+        Assert.That((r.Size, r.Seeders, r.Peers), Is.EqualTo((1572864L, (int?)9, (int?)11)));
+        Assert.That(await Test(new IPTorrents(fake), new TorrentRssSettings { FeedUrl = "https://i/t.rss?u=1" }), Does.Contain(";download"));
+        Assert.That(await Test(new IPTorrents(fake), new TorrentRssSettings { FeedUrl = "https://i/t.rss?u=1;download" }), Is.Null);
     }
 
     [Test]

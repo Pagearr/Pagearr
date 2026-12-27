@@ -47,6 +47,17 @@ public abstract class NewznabBase<TSettings>(IHttpClientFactory http) : Provider
 
     public override string? ProtocolName => Protocol == DownloadProtocol.Usenet ? "usenet" : "torrent";
 
+    protected static ProviderPreset Preset(string name, string url, string? apiPath = null)
+    {
+        var fields = new Dictionary<string, object?> { ["baseUrl"] = url };
+        if (apiPath is not null)
+        {
+            fields["apiPath"] = apiPath;
+        }
+
+        return new(name, fields);
+    }
+
     public async Task<IReadOnlyList<ReleaseInfo>> SearchAsync(IProviderSettings settings, SearchCriteria criteria, CancellationToken cancellationToken)
     {
         var s = (TSettings)settings;
@@ -97,27 +108,27 @@ public sealed class Newznab(IHttpClientFactory http) : NewznabBase<NewznabSettin
 
     public override IEnumerable<ProviderPreset> Presets =>
     [
+        Preset("abNZB", "https://abnzb.com"),
+        Preset("altHUB", "https://api.althub.co.za"),
         Preset("DOGnzb", "https://api.dognzb.cr"),
         Preset("DrunkenSlug", "https://drunkenslug.com"),
+        Preset("GingaDADDY", "https://www.gingadaddy.com"),
+        Preset("Miatrix", "https://www.miatrix.com"),
+        Preset("Newz69", "https://newz69.keagaming.com"),
+        Preset("NinjaCentral", "https://ninjacentral.co.za"),
         Preset("Nzb.life", "https://api.nzb.life"),
         Preset("NZBCat", "https://nzb.cat"),
         Preset("NZBFinder.ws", "https://nzbfinder.ws"),
         Preset("NZBgeek", "https://api.nzbgeek.info"),
+        Preset("NZBHydra2", "http://localhost:5076"),
+        Preset("NZBNDX", "https://www.nzbndx.com"),
+        Preset("NzbNoob", "https://www.nzbnoob.com"),
         Preset("nzbplanet.net", "https://api.nzbplanet.net"),
+        Preset("NZBStars", "https://nzbstars.com"),
         Preset("SimplyNZBs", "https://simplynzbs.com"),
         Preset("Tabula Rasa", "https://www.tabula-rasa.pw", "/api/v1/api"),
     ];
 
-    private static ProviderPreset Preset(string name, string url, string? apiPath = null)
-    {
-        var fields = new Dictionary<string, object?> { ["baseUrl"] = url };
-        if (apiPath is not null)
-        {
-            fields["apiPath"] = apiPath;
-        }
-
-        return new(name, fields);
-    }
 }
 
 public sealed class Torznab(IHttpClientFactory http) : NewznabBase<TorznabSettings>(http)
@@ -125,4 +136,9 @@ public sealed class Torznab(IHttpClientFactory http) : NewznabBase<TorznabSettin
     public override string DisplayName => "Torznab";
 
     protected override DownloadProtocol Protocol => DownloadProtocol.Torrent;
+
+    public override IEnumerable<ProviderPreset> Presets =>
+    [
+        Preset("Jackett", "http://localhost:9117", "/api/v2.0/indexers/all/results/torznab/api"),
+    ];
 }

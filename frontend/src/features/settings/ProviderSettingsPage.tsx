@@ -48,7 +48,7 @@ const addTitles: Record<ProviderKind, string> = {
 
 const intros: Record<ProviderKind, string> = {
   indexer: t(
-    'Pagearr searches these for book and audiobook releases. Add Prowlarr once to use all of its indexers.',
+    'Pagearr searches these for book and audiobook releases. Add the ones you use directly, or add Prowlarr once to use all of its indexers.',
   ),
   downloadclient: t(
     "Grabbed releases are sent to the first enabled client for the protocol (torrent or usenet). Pagearr only tracks downloads in the client's category.",
@@ -202,7 +202,9 @@ function PickerModal({
     queryKey: ['provider', kind, 'schema'],
     queryFn: () => api<ProviderResource[]>(`/${kind}/schema`),
   })
-  const all = schema.data ?? []
+  const all = [...(schema.data ?? [])].sort((a, b) =>
+    a.implementationName.localeCompare(b.implementationName),
+  )
   const groups: [string, ProviderResource[]][] =
     kind === 'indexer' || kind === 'downloadclient'
       ? [

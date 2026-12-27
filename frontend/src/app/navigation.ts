@@ -12,6 +12,7 @@ import {
   TriangleAlert,
   Users,
 } from 'lucide-react'
+import { t } from '../i18n'
 
 /** Live count shown beside a menu item. */
 export type NavStatus = 'queue' | 'health'
@@ -27,86 +28,86 @@ export type NavItem = {
 /** Grouped like Sonarr v5's sidebar. */
 export const navigation: { label?: string; items: NavItem[] }[] = [
   {
-    label: 'Media',
+    label: t('Media'),
     items: [
       {
-        label: 'Books',
+        label: t('Books'),
         to: '/books',
         icon: BookOpen,
         children: [
-          { label: 'Add New', to: '/books/add' },
-          { label: 'Library Import', to: '/books/import' },
+          { label: t('Add New'), to: '/books/add' },
+          { label: t('Library Import'), to: '/books/import' },
         ],
       },
       {
-        label: 'Audiobooks',
+        label: t('Audiobooks'),
         to: '/audiobooks',
         icon: Headphones,
         children: [
-          { label: 'Add New', to: '/audiobooks/add' },
-          { label: 'Library Import', to: '/audiobooks/import' },
+          { label: t('Add New'), to: '/audiobooks/add' },
+          { label: t('Library Import'), to: '/audiobooks/import' },
         ],
       },
       {
-        label: 'Podcasts',
+        label: t('Podcasts'),
         to: '/podcasts',
         icon: Podcast,
-        children: [{ label: 'Add New', to: '/podcasts/add' }],
+        children: [{ label: t('Add New'), to: '/podcasts/add' }],
       },
-      { label: 'Authors', to: '/authors', icon: Users },
-      { label: 'Calendar', to: '/calendar', icon: CalendarDays },
+      { label: t('Authors'), to: '/authors', icon: Users },
+      { label: t('Calendar'), to: '/calendar', icon: CalendarDays },
       {
-        label: 'Wanted',
+        label: t('Wanted'),
         to: '/wanted/missing',
         icon: TriangleAlert,
         children: [
-          { label: 'Missing', to: '/wanted/missing' },
-          { label: 'Cutoff Unmet', to: '/wanted/cutoffunmet' },
+          { label: t('Missing'), to: '/wanted/missing' },
+          { label: t('Cutoff Unmet'), to: '/wanted/cutoffunmet' },
         ],
       },
     ],
   },
   {
-    label: 'Activity',
+    label: t('Activity'),
     items: [
-      { label: 'Queue', to: '/activity/queue', icon: Download, status: 'queue' },
-      { label: 'History', to: '/activity/history', icon: History },
-      { label: 'Blocklist', to: '/activity/blocklist', icon: Ban },
+      { label: t('Queue'), to: '/activity/queue', icon: Download, status: 'queue' },
+      { label: t('History'), to: '/activity/history', icon: History },
+      { label: t('Blocklist'), to: '/activity/blocklist', icon: Ban },
     ],
   },
   {
     items: [
       {
-        label: 'Settings',
+        label: t('Settings'),
         to: '/settings',
         icon: Cog,
         children: [
-          { label: 'Media Management', to: '/settings/mediamanagement' },
-          { label: 'Profiles', to: '/settings/profiles' },
-          { label: 'Custom Formats', to: '/settings/customformats' },
-          { label: 'Metadata', to: '/settings/metadata' },
-          { label: 'Indexers', to: '/settings/indexers' },
-          { label: 'Download Clients', to: '/settings/downloadclients' },
-          { label: 'Import Lists', to: '/settings/importlists' },
-          { label: 'Connect', to: '/settings/connect' },
-          { label: 'Tags', to: '/settings/tags' },
-          { label: 'General', to: '/settings/general' },
-          { label: 'UI', to: '/settings/ui' },
+          { label: t('Media Management'), to: '/settings/mediamanagement' },
+          { label: t('Profiles'), to: '/settings/profiles' },
+          { label: t('Custom Formats'), to: '/settings/customformats' },
+          { label: t('Metadata'), to: '/settings/metadata' },
+          { label: t('Indexers'), to: '/settings/indexers' },
+          { label: t('Download Clients'), to: '/settings/downloadclients' },
+          { label: t('Import Lists'), to: '/settings/importlists' },
+          { label: t('Connect'), to: '/settings/connect' },
+          { label: t('Tags'), to: '/settings/tags' },
+          { label: t('General'), to: '/settings/general' },
+          { label: t('UI'), to: '/settings/ui' },
         ],
       },
       {
-        label: 'System',
+        label: t('System'),
         to: '/system/status',
         icon: Monitor,
         status: 'health',
         children: [
-          { label: 'Status', to: '/system/status', status: 'health' },
-          { label: 'Statistics', to: '/system/statistics' },
-          { label: 'Tasks', to: '/system/tasks' },
-          { label: 'Backup', to: '/system/backup' },
-          { label: 'Updates', to: '/system/updates' },
-          { label: 'Events', to: '/system/events' },
-          { label: 'Logs', to: '/system/logs' },
+          { label: t('Status'), to: '/system/status', status: 'health' },
+          { label: t('Statistics'), to: '/system/statistics' },
+          { label: t('Tasks'), to: '/system/tasks' },
+          { label: t('Backup'), to: '/system/backup' },
+          { label: t('Updates'), to: '/system/updates' },
+          { label: t('Events'), to: '/system/events' },
+          { label: t('Logs'), to: '/system/logs' },
         ],
       },
     ],

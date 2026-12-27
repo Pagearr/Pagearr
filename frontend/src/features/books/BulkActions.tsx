@@ -10,13 +10,16 @@ import { Modal } from '../../components/Modal'
 import { TagInput } from '../../components/TagInput'
 import { tagsKey } from '../../components/useTags'
 import type { BookMediaType } from './bookTypes'
-import { mediaLabels } from './bookUtils'
+
 import { booksKey, useBookProfiles } from './useBooks'
+import { t, tn } from '../../i18n'
 
 type Props = { mediaType: BookMediaType; ids: number[]; onDone: () => void }
 
 const count = (n: number, mediaType: BookMediaType) =>
-  `${n} ${mediaLabels[mediaType][n === 1 ? 'singular' : 'plural'].toLowerCase()}`
+  mediaType === 'book'
+    ? tn('{count} book', '{count} books', n)
+    : tn('{count} audiobook', '{count} audiobooks', n)
 
 /** Edit, rename, search and delete for the books selected in the library (Sonarr's series editor). */
 export function BulkActions({ mediaType, ids, onDone }: Props) {
@@ -34,28 +37,31 @@ export function BulkActions({ mediaType, ids, onDone }: Props) {
   return (
     <>
       <Button icon={<Pencil size={14} />} disabled={none} onClick={() => setDialog('edit')}>
-        Edit
+        {t('Edit')}
       </Button>
       <Button
         icon={<FolderPen size={14} />}
         disabled={none || run.isPending}
         onClick={async () => {
           const ok = await confirmAction({
-            title: 'Rename Files',
-            message: `Rename the files of ${count(ids.length, mediaType)} to the naming format under Settings > Media Management?`,
-            confirmLabel: 'Rename',
+            title: t('Rename Files'),
+            message: t(
+              'Rename the files of {items} to the naming format under Settings > Media Management?',
+              { items: count(ids.length, mediaType) },
+            ),
+            confirmLabel: t('Rename'),
           })
           if (ok) run.mutate('RenameFiles')
         }}
       >
-        Rename Files
+        {t('Rename Files')}
       </Button>
       <Button
         icon={<Search size={14} />}
         disabled={none || run.isPending}
         onClick={() => run.mutate('BookSearch')}
       >
-        Search
+        {t('Search')}
       </Button>
       <Button
         variant="danger"
@@ -63,7 +69,7 @@ export function BulkActions({ mediaType, ids, onDone }: Props) {
         disabled={none}
         onClick={() => setDialog('delete')}
       >
-        Delete
+        {t('Delete')}
       </Button>
       {run.error && <Alert kind="danger">{run.error.message}</Alert>}
       {dialog === 'edit' && (
@@ -111,31 +117,31 @@ function EditModal({ mediaType, ids, onDone, onClose }: Props & { onClose: () =>
 
   return (
     <Modal
-      title={`Edit ${count(ids.length, mediaType)}`}
+      title={t('Edit {name}', { name: count(ids.length, mediaType) })}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
-            Save
+            {t('Save')}
           </Button>
         </>
       }
     >
       {save.error && <Alert kind="danger">{save.error.message}</Alert>}
-      <FormGroup label="Monitored">
+      <FormGroup label={t('Monitored')}>
         {(id) => (
           <SelectInput id={id} value={monitored} onChange={(e) => setMonitored(e.target.value)}>
-            <option value="">No Change</option>
-            <option value="yes">Monitored</option>
-            <option value="no">Unmonitored</option>
+            <option value="">{t('No Change')}</option>
+            <option value="yes">{t('Monitored')}</option>
+            <option value="no">{t('Unmonitored')}</option>
           </SelectInput>
         )}
       </FormGroup>
-      <FormGroup label="Quality Profile">
+      <FormGroup label={t('Quality Profile')}>
         {(id) => (
           <SelectInput id={id} value={profile} onChange={(e) => setProfile(e.target.value)}>
-            <option value="">No Change</option>
+            <option value="">{t('No Change')}</option>
             {profiles.data?.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -144,13 +150,13 @@ function EditModal({ mediaType, ids, onDone, onClose }: Props & { onClose: () =>
           </SelectInput>
         )}
       </FormGroup>
-      <TagInput value={tags} onChange={setTags} help="Used as chosen below." />
-      <FormGroup label="Apply Tags">
+      <TagInput value={tags} onChange={setTags} help={t('Used as chosen below.')} />
+      <FormGroup label={t('Apply Tags')}>
         {(id) => (
           <SelectInput id={id} value={applyTags} onChange={(e) => setApplyTags(e.target.value)}>
-            <option value="add">Add</option>
-            <option value="remove">Remove</option>
-            <option value="replace">Replace</option>
+            <option value="add">{t('Add')}</option>
+            <option value="remove">{t('Remove')}</option>
+            <option value="replace">{t('Replace')}</option>
           </SelectInput>
         )}
       </FormGroup>
@@ -169,13 +175,13 @@ function DeleteModal({ mediaType, ids, onDone, onClose }: Props & { onClose: () 
 
   return (
     <Modal
-      title={`Delete ${count(ids.length, mediaType)}`}
+      title={t('Delete {name}', { name: count(ids.length, mediaType) })}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
-            Delete
+            {t('Delete')}
           </Button>
         </>
       }
@@ -183,11 +189,13 @@ function DeleteModal({ mediaType, ids, onDone, onClose }: Props & { onClose: () 
       {remove.error && <Alert kind="danger">{remove.error.message}</Alert>}
       <p>
         {deleteFiles
-          ? 'They are removed from Pagearr and their files are deleted from disk, or moved to the recycle bin if you use one.'
-          : 'They are removed from Pagearr. The files stay on disk.'}
+          ? t(
+              'They are removed from Pagearr and their files are deleted from disk, or moved to the recycle bin if you use one.',
+            )
+          : t('They are removed from Pagearr. The files stay on disk.')}
       </p>
       <CheckInput
-        label="Delete the files too"
+        label={t('Delete the files too')}
         checked={deleteFiles}
         onChange={(e) => setDeleteFiles(e.target.checked)}
       />

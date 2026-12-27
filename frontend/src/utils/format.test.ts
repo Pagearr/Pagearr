@@ -41,10 +41,10 @@ describe('ui date preferences', () => {
 
   it('formats dates with the chosen short date and time format', () => {
     const value = new Date(2026, 11, 3, 17, 5).toISOString()
-    saveUiPrefs({ shortDate: 'DD/MM/YYYY', timeFormat: '24' })
+    saveUiPrefs({ language: '', shortDate: 'DD/MM/YYYY', timeFormat: '24' })
     expect(formatDate(value)).toBe('03/12/2026')
     expect(formatDateTime(value)).toBe('03/12/2026, 17:05')
-    saveUiPrefs({ shortDate: 'YYYY-MM-DD', timeFormat: '12' })
+    saveUiPrefs({ language: '', shortDate: 'YYYY-MM-DD', timeFormat: '12' })
     expect(formatDate(value)).toBe('2026-12-03')
     expect(formatDateTime(value)).toMatch(/^2026-12-03, 0?5:05\s?PM$/i)
   })

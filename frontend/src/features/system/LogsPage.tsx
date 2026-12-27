@@ -13,6 +13,7 @@ import { formatBytes } from '../../utils/format'
 import { atLeast, levelOrder, parseLog, type LogEntry } from './logParser'
 import activity from '../activity/Activity.module.css'
 import styles from './System.module.css'
+import { t, tn } from '../../i18n'
 
 const levelKind = (level: string) =>
   atLeast(level, 'Error')
@@ -46,7 +47,7 @@ export function LogsPage({ events = false }: { events?: boolean }) {
       const response = await fetch(apiUrl(`/log/file/${encodeURIComponent(name!)}`), {
         credentials: 'same-origin',
       })
-      if (!response.ok) throw new Error(`Could not load ${name}`)
+      if (!response.ok) throw new Error(t('Could not load {name}', { name: name ?? '' }))
       return response.text()
     },
   })
@@ -66,11 +67,11 @@ export function LogsPage({ events = false }: { events?: boolean }) {
 
   return (
     <Page
-      title={events ? 'Events' : 'Logs'}
+      title={events ? t('Events') : t('Logs')}
       toolbar={
         <ToolbarButton
           icon={<RefreshCw size={20} />}
-          label="Refresh"
+          label={t('Refresh')}
           onClick={() => {
             void files.refetch()
             void content.refetch()
@@ -83,7 +84,7 @@ export function LogsPage({ events = false }: { events?: boolean }) {
       )}
       <div className={activity.filters}>
         <SelectInput
-          aria-label="Log file"
+          aria-label={t('Log file')}
           value={name ?? ''}
           onChange={(e) => setSelected(e.target.value)}
         >
@@ -94,7 +95,7 @@ export function LogsPage({ events = false }: { events?: boolean }) {
           ))}
         </SelectInput>
         <SelectInput
-          aria-label="Minimum level"
+          aria-label={t('Minimum level')}
           value={level}
           onChange={(e) => setLevel(e.target.value)}
         >
@@ -102,16 +103,16 @@ export function LogsPage({ events = false }: { events?: boolean }) {
             .filter((l) => !events || atLeast(l, 'Warn'))
             .map((l) => (
               <option key={l} value={l}>
-                {l} and above
+                {t('{level} and above', { level: l })}
               </option>
             ))}
         </SelectInput>
         <SelectInput
-          aria-label="Component"
+          aria-label={t('Component')}
           value={component}
           onChange={(e) => setComponent(e.target.value)}
         >
-          <option value="">All components</option>
+          <option value="">{t('All components')}</option>
           {components.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -120,30 +121,33 @@ export function LogsPage({ events = false }: { events?: boolean }) {
         </SelectInput>
         <TextInput
           type="search"
-          aria-label="Search log"
-          placeholder="Search messages"
+          aria-label={t('Search log')}
+          placeholder={t('Search messages')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         {name && (
           <a href={apiUrl(`/log/file/${encodeURIComponent(name)}`)} download={name}>
-            Download
+            {t('Download')}
           </a>
         )}
       </div>
       <p className={styles.intro}>
-        {filtered.length > shown ? `Newest ${shown} of ${filtered.length}` : `${filtered.length}`}{' '}
-        entries. A new file starts every day; old files are removed by housekeeping. API keys and
-        passwords are removed before logging.
+        {filtered.length > shown
+          ? t('Newest {shown} of {count} entries.', { shown, count: filtered.length })
+          : tn('{count} entry.', '{count} entries.', filtered.length)}{' '}
+        {t(
+          'A new file starts every day; old files are removed by housekeeping. API keys and passwords are removed before logging.',
+        )}
       </p>
       {content.data !== undefined && filtered.length === 0 && (
         <EmptyState
           icon={<ScrollText size={28} />}
-          title={events ? 'No warnings or errors' : 'No matching log entries'}
+          title={events ? t('No warnings or errors') : t('No matching log entries')}
         />
       )}
       {filtered.length > 0 && (
-        <Table columns={['Level', 'Time', 'Component', 'Message', '']}>
+        <Table columns={[t('Level'), t('Time'), t('Component'), t('Message'), '']}>
           {filtered.slice(0, shown).map((e, i) => (
             <Fragment key={i}>
               <tr
@@ -158,10 +162,10 @@ export function LogsPage({ events = false }: { events?: boolean }) {
                 <Cell>{e.component}</Cell>
                 <Cell>
                   {e.message}
-                  {e.details && <span className={activity.muted}> (details)</span>}
+                  {e.details && <span className={activity.muted}> {t('(details)')}</span>}
                 </Cell>
                 <Cell className={activity.actions} onClick={(ev) => ev.stopPropagation()}>
-                  <IconButton title="Copy" onClick={() => copy(e)}>
+                  <IconButton title={t('Copy')} onClick={() => copy(e)}>
                     <Copy size={14} />
                   </IconButton>
                 </Cell>

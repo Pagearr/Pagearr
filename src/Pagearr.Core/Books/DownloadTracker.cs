@@ -166,7 +166,7 @@ public sealed class DownloadTracker(
         if (books.Get(download.BookId) is { } book)
         {
             history.Add(HistoryEventType.DownloadRemoved, book.MediaType, $"{book.AuthorName} - {book.Title}", book.Id,
-                message: $"{download.Title} was removed from the queue{(blocklist ? " and blocklisted" : string.Empty)}.");
+                message: blocklist ? $"{download.Title} was removed from the queue and blocklisted." : $"{download.Title} was removed from the queue.");
         }
 
         return true;

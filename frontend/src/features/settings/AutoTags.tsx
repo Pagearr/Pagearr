@@ -12,6 +12,7 @@ import { tagsKey } from '../../components/useTags'
 import type { BookMediaType } from '../books/bookTypes'
 import { booksKey, useBookProfiles } from '../books/useBooks'
 import styles from './Providers.module.css'
+import { t } from '../../i18n'
 
 type AutoTag = {
   id: number
@@ -50,7 +51,7 @@ export function AutoTags() {
   const rules = useQuery({ queryKey: key, queryFn: () => api<AutoTag[]>('/autotagging') })
 
   return (
-    <Section plain legend="Auto Tagging">
+    <Section plain legend={t('Auto Tagging')}>
       {rules.error && <Alert kind="danger">{rules.error.message}</Alert>}
       <div className={styles.grid}>
         {rules.data?.map((r) => (
@@ -68,7 +69,7 @@ export function AutoTags() {
         <button
           type="button"
           className={`${styles.card} ${styles.add}`}
-          aria-label="Add auto tagging rule"
+          aria-label={t('Add auto tagging rule')}
           onClick={() => setEditing(blank)}
         >
           <Plus size={32} />
@@ -130,7 +131,7 @@ function AutoTagModal({ initial, onClose }: { initial: AutoTag; onClose: () => v
 
   return (
     <Modal
-      title={isNew ? 'Add Auto Tagging Rule' : 'Edit Auto Tagging Rule'}
+      title={isNew ? t('Add Auto Tagging Rule') : t('Edit Auto Tagging Rule')}
       onClose={onClose}
       footer={
         <>
@@ -141,19 +142,19 @@ function AutoTagModal({ initial, onClose }: { initial: AutoTag; onClose: () => v
                 busy={remove.isPending}
                 onClick={() => (confirming ? remove.mutate() : setConfirming(true))}
               >
-                {confirming ? 'Confirm delete' : 'Delete'}
+                {confirming ? t('Confirm delete') : t('Delete')}
               </Button>
             )}
           </div>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
-            Save
+            {t('Save')}
           </Button>
         </>
       }
     >
       {error && <Alert kind="danger">{fieldErrors.conditions?.[0] ?? error.message}</Alert>}
-      <FormGroup label="Name" error={fieldErrors.name?.[0]}>
+      <FormGroup label={t('Name')} error={fieldErrors.name?.[0]}>
         {(id) => (
           <TextInput id={id} value={rule.name} onChange={(e) => set({ name: e.target.value })} />
         )}
@@ -161,19 +162,19 @@ function AutoTagModal({ initial, onClose }: { initial: AutoTag; onClose: () => v
       <TagInput
         value={rule.tags}
         onChange={(tags) => set({ tags })}
-        help="Given to every book that matches all the conditions below."
+        help={t('Given to every book that matches all the conditions below.')}
         error={fieldErrors.tags?.[0]}
       />
       <FormGroup label="">
         {() => (
           <CheckInput
-            label="Remove the tags from books that do not match"
+            label={t('Remove the tags from books that do not match')}
             checked={rule.removeTags}
             onChange={(e) => set({ removeTags: e.target.checked })}
           />
         )}
       </FormGroup>
-      <FormGroup label="Media Type">
+      <FormGroup label={t('Media Type')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -185,20 +186,20 @@ function AutoTagModal({ initial, onClose }: { initial: AutoTag; onClose: () => v
               })
             }
           >
-            <option value="">Any</option>
-            <option value="book">Books</option>
-            <option value="audiobook">Audiobooks</option>
+            <option value="">{t('Any')}</option>
+            <option value="book">{t('Books')}</option>
+            <option value="audiobook">{t('Audiobooks')}</option>
           </SelectInput>
         )}
       </FormGroup>
-      <FormGroup label="Quality Profile">
+      <FormGroup label={t('Quality Profile')}>
         {(id) => (
           <SelectInput
             id={id}
             value={rule.qualityProfileId ?? ''}
             onChange={(e) => set({ qualityProfileId: Number(e.target.value) || null })}
           >
-            <option value="">Any</option>
+            <option value="">{t('Any')}</option>
             {profiles.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -207,12 +208,12 @@ function AutoTagModal({ initial, onClose }: { initial: AutoTag; onClose: () => v
           </SelectInput>
         )}
       </FormGroup>
-      {text('author', 'Author', 'Full name.')}
-      {text('series', 'Series', 'Full name.')}
-      {text('title', 'Title', 'Text the title contains.')}
-      {text('language', 'Language', 'Three-letter code, such as eng or nor.')}
-      {year('yearFrom', 'First Year')}
-      {year('yearTo', 'Last Year')}
+      {text('author', t('Author'), t('Full name.'))}
+      {text('series', t('Series'), t('Full name.'))}
+      {text('title', t('Title'), t('Text the title contains.'))}
+      {text('language', t('Language'), t('Three-letter code, such as eng or nor.'))}
+      {year('yearFrom', t('First Year'))}
+      {year('yearTo', t('Last Year'))}
     </Modal>
   )
 }

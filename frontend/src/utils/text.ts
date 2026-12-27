@@ -1,3 +1,5 @@
+import { language } from '../i18n'
+
 /** Descriptions from metadata sources contain Markdown and link lists; show readable plain text. */
 export function plainText(value: string | null | undefined): string {
   if (!value) return ''
@@ -18,7 +20,7 @@ export function plainText(value: string | null | undefined): string {
 export function languageName(code: string | null | undefined): string | null {
   if (!code) return null
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code
+    return new Intl.DisplayNames([language], { type: 'language' }).of(code) ?? code
   } catch {
     return code
   }

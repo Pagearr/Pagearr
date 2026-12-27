@@ -27,17 +27,18 @@ import { SelectInput, TextInput } from '../../components/Form'
 import { Page, Section, ToolbarButton } from '../../components/Page'
 import { Cell, IconButton, Label, ProgressBar, Table } from '../../components/Table'
 import { BookQueueActions, QueueStatus } from '../books/BookQueueTable'
-import { mediaLabels } from '../books/bookUtils'
+import { mediaLabels, mediaNames } from '../books/bookUtils'
 import { useBookQueue } from '../books/useBooks'
 import { formatBytes, formatDateTime, formatSpeed, formatTimeLeft } from '../../utils/format'
 import { ManualImportModal } from './ManualImportModal'
 import styles from './Activity.module.css'
+import { t, ts } from '../../i18n'
 
 const mediaIcons = { book: BookOpen, audiobook: Headphones, podcast: Podcast }
 
 function MediaIcon({ type }: { type: keyof typeof mediaIcons }) {
   const Icon = mediaIcons[type]
-  return <Icon size={16} aria-label={type} />
+  return <Icon size={16} aria-label={mediaNames[type]} />
 }
 
 type DelayedRelease = {
@@ -70,11 +71,11 @@ export function QueuePage() {
 
   return (
     <Page
-      title="Queue"
+      title={t('Queue')}
       toolbar={
         <ToolbarButton
           icon={<RefreshCw size={20} />}
-          label="Refresh"
+          label={t('Refresh')}
           onClick={() => {
             void books.refetch()
             void podcasts.refetch()
@@ -87,9 +88,9 @@ export function QueuePage() {
         <Alert kind="danger">{(books.error ?? podcasts.error)!.message}</Alert>
       )}
       {!!delayed.data?.length && (
-        <Section plain legend="Waiting for the Delay Profile">
+        <Section plain legend={t('Waiting for the Delay Profile')}>
           {cancelDelayed.error && <Alert kind="danger">{cancelDelayed.error.message}</Alert>}
-          <Table columns={['Release', 'Indexer', 'Protocol', 'Found', '']}>
+          <Table columns={[t('Release'), t('Indexer'), t('Protocol'), t('Found'), '']}>
             {delayed.data.map((d) => (
               <tr key={d.id}>
                 <Cell>{d.title}</Cell>
@@ -97,7 +98,7 @@ export function QueuePage() {
                 <Cell>{d.protocol}</Cell>
                 <Cell>{formatDateTime(d.added)}</Cell>
                 <Cell>
-                  <IconButton title="Remove" onClick={() => cancelDelayed.mutate(d.id)}>
+                  <IconButton title={t('Remove')} onClick={() => cancelDelayed.mutate(d.id)}>
                     <X size={16} />
                   </IconButton>
                 </Cell>
@@ -107,22 +108,24 @@ export function QueuePage() {
         </Section>
       )}
       {empty && (
-        <EmptyState icon={<ListOrdered size={28} />} title="Queue is empty">
-          <p>Grabbed books, audiobooks and podcast episodes show here while they download.</p>
+        <EmptyState icon={<ListOrdered size={28} />} title={t('Queue is empty')}>
+          <p>
+            {t('Grabbed books, audiobooks and podcast episodes show here while they download.')}
+          </p>
         </EmptyState>
       )}
       {!empty && (books.data || podcasts.data) && (
         <Table
           columns={[
             '',
-            'Title',
-            'Author',
-            'Client',
-            'Status',
-            'Size',
-            'Speed',
-            'Time Left',
-            'Progress',
+            t('Title'),
+            t('Author'),
+            t('Client'),
+            t('Status'),
+            t('Size'),
+            t('Speed'),
+            t('Time Left'),
+            t('Progress'),
             '',
           ]}
         >
@@ -169,17 +172,17 @@ export function QueuePage() {
               <Cell>
                 <Link to={`/podcasts/${q.podcastId}`}>{q.podcastTitle}</Link>
               </Cell>
-              <Cell>Direct</Cell>
+              <Cell>{t('Direct')}</Cell>
               <Cell>
                 {q.status === 'downloading' ? (
-                  <Label kind="primary">Downloading</Label>
+                  <Label kind="primary">{t('Downloading')}</Label>
                 ) : q.error ? (
                   <>
-                    <Label kind="warning">Retrying</Label>
-                    <div className={styles.errorText}>{q.error}</div>
+                    <Label kind="warning">{t('Retrying')}</Label>
+                    <div className={styles.errorText}>{ts(q.error)}</div>
                   </>
                 ) : (
-                  <Label>Queued</Label>
+                  <Label>{t('Queued')}</Label>
                 )}
               </Cell>
               <Cell className={styles.nowrap}>{formatBytes(q.size)}</Cell>
@@ -218,25 +221,25 @@ function PendingImports({ query }: { query: ReturnType<typeof usePendingImports>
 
   return (
     <>
-      <h2 className={styles.sectionTitle}>Waiting for Manual Import</h2>
+      <h2 className={styles.sectionTitle}>{t('Waiting for Manual Import')}</h2>
       <p className={styles.muted}>
-        Found in watched folders, but Pagearr could not decide which book they belong to.
+        {t('Found in watched folders, but Pagearr could not decide which book they belong to.')}
       </p>
-      <Table columns={['', 'Name', 'Reason', 'Found', '']}>
+      <Table columns={['', t('Name'), t('Reason'), t('Found'), '']}>
         {query.data.map((item) => (
           <tr key={item.id}>
             <Cell className={styles.media}>
               <MediaIcon type={item.mediaType} />
             </Cell>
             <Cell title={item.path}>{item.name}</Cell>
-            <Cell>{item.message}</Cell>
+            <Cell>{item.message && ts(item.message)}</Cell>
             <Cell className={styles.nowrap}>{formatDateTime(item.date)}</Cell>
             <Cell className={styles.actions}>
-              <IconButton title="Manual import" onClick={() => setImporting(item)}>
+              <IconButton title={t('Manual import')} onClick={() => setImporting(item)}>
                 <FolderInput size={16} />
               </IconButton>
               <IconButton
-                title="Ignore"
+                title={t('Ignore')}
                 disabled={ignore.isPending}
                 onClick={() => ignore.mutate(item.id)}
               >
@@ -248,7 +251,7 @@ function PendingImports({ query }: { query: ReturnType<typeof usePendingImports>
       </Table>
       {importing && (
         <ManualImportModal
-          title={`Manual import - ${importing.name}`}
+          title={t('Manual import - {name}', { name: importing.name })}
           filesUrl={`/watchfolder/pending/${importing.id}/files`}
           importUrl={`/watchfolder/pending/${importing.id}/import`}
           mediaType={importing.mediaType}
@@ -264,29 +267,29 @@ function PendingImports({ query }: { query: ReturnType<typeof usePendingImports>
 type Kind = 'default' | 'primary' | 'success' | 'warning' | 'danger'
 
 const historyEvents: Record<HistoryEventType, [string, Kind]> = {
-  added: ['Added', 'default'],
-  downloadStarted: ['Grabbed', 'primary'],
-  imported: ['Imported', 'success'],
-  manuallyImported: ['Manually imported', 'success'],
-  downloadFailed: ['Download failed', 'danger'],
-  importFailed: ['Import failed', 'danger'],
-  importUnmatched: ['Unmatched', 'warning'],
-  downloadRemoved: ['Removed', 'warning'],
-  fileDeleted: ['File deleted', 'warning'],
-  fileRenamed: ['File renamed', 'default'],
-  refreshFailed: ['Refresh failed', 'warning'],
+  added: [t('Added'), 'default'],
+  downloadStarted: [t('Grabbed'), 'primary'],
+  imported: [t('Imported'), 'success'],
+  manuallyImported: [t('Manually imported'), 'success'],
+  downloadFailed: [t('Download failed'), 'danger'],
+  importFailed: [t('Import failed'), 'danger'],
+  importUnmatched: [t('Unmatched'), 'warning'],
+  downloadRemoved: [t('Removed'), 'warning'],
+  fileDeleted: [t('File deleted'), 'warning'],
+  fileRenamed: [t('File renamed'), 'default'],
+  refreshFailed: [t('Refresh failed'), 'warning'],
 }
 
 const eventFilters: [string, string][] = [
-  ['', 'All events'],
-  ['downloadStarted', 'Grabbed'],
-  ['imported,manuallyImported', 'Imported'],
-  ['manuallyImported', 'Manual imports'],
-  ['downloadFailed,importFailed', 'Failed'],
-  ['importUnmatched', 'Unmatched'],
-  ['downloadRemoved,fileDeleted', 'Removed and deleted'],
-  ['fileRenamed', 'Renamed'],
-  ['added', 'Added'],
+  ['', t('All events')],
+  ['downloadStarted', t('Grabbed')],
+  ['imported,manuallyImported', t('Imported')],
+  ['manuallyImported', t('Manual imports')],
+  ['downloadFailed,importFailed', t('Failed')],
+  ['importUnmatched', t('Unmatched')],
+  ['downloadRemoved,fileDeleted', t('Removed and deleted')],
+  ['fileRenamed', t('Renamed')],
+  ['added', t('Added')],
 ]
 
 function historyLink(h: HistoryItem): string | null {
@@ -322,18 +325,18 @@ export function HistoryPage() {
 
   return (
     <Page
-      title="History"
+      title={t('History')}
       toolbar={
         <ToolbarButton
           icon={<RefreshCw size={20} />}
-          label="Refresh"
+          label={t('Refresh')}
           onClick={() => void history.refetch()}
         />
       }
     >
       <div className={styles.filters}>
         <SelectInput
-          aria-label="Event"
+          aria-label={t('Event')}
           value={eventType}
           onChange={(e) => filter(setEventType)(e.target.value)}
         >
@@ -344,34 +347,39 @@ export function HistoryPage() {
           ))}
         </SelectInput>
         <SelectInput
-          aria-label="Media type"
+          aria-label={t('Media type')}
           value={mediaType}
           onChange={(e) => filter(setMediaType)(e.target.value)}
         >
-          <option value="">All media</option>
-          <option value="book">Books</option>
-          <option value="audiobook">Audiobooks</option>
-          <option value="podcast">Podcasts</option>
+          <option value="">{t('All media')}</option>
+          <option value="book">{t('Books')}</option>
+          <option value="audiobook">{t('Audiobooks')}</option>
+          <option value="podcast">{t('Podcasts')}</option>
         </SelectInput>
         <TextInput
           type="search"
-          aria-label="Search history"
-          placeholder="Search title or details"
+          aria-label={t('Search history')}
+          placeholder={t('Search title or details')}
           value={search}
           onChange={(e) => filter(setSearch)(e.target.value)}
         />
       </div>
       {history.error && <Alert kind="danger">{history.error.message}</Alert>}
       {history.data?.totalRecords === 0 && (
-        <EmptyState icon={<HistoryIcon size={28} />} title="No history">
-          <p>Grabs, imports, failures and removals are recorded here.</p>
+        <EmptyState icon={<HistoryIcon size={28} />} title={t('No history')}>
+          <p>{t('Grabs, imports, failures and removals are recorded here.')}</p>
         </EmptyState>
       )}
       {!!history.data?.records.length && (
         <>
-          <Table columns={['', 'Event', 'Title', 'Details', 'Date']}>
+          <Table columns={['', t('Event'), t('Title'), t('Details'), t('Date')]}>
             {history.data.records.map((h) => {
               const link = historyLink(h)
+              // Often "release title: reason".
+              const message = ts(h.message ?? '').replace(
+                /: ([^]+)$/,
+                (_, reason: string) => `: ${ts(reason)}`,
+              )
               const [label, kind] = historyEvents[h.eventType] ?? [h.eventType, 'default']
               return (
                 <Fragment key={h.id}>
@@ -396,18 +404,16 @@ export function HistoryPage() {
                       )}
                     </Cell>
                     <Cell className={styles.muted}>
-                      {h.message && h.message.length > 120
-                        ? `${h.message.slice(0, 120)}…`
-                        : h.message}
+                      {message.length > 120 ? `${message.slice(0, 120)}…` : message}
                     </Cell>
                     <Cell className={styles.nowrap}>{formatDateTime(h.date)}</Cell>
                   </tr>
                   {open === h.id && (
                     <tr className={styles.details}>
                       <td colSpan={5}>
-                        {label} · {h.mediaType} · {formatDateTime(h.date)}
+                        {label} · {mediaNames[h.mediaType]} · {formatDateTime(h.date)}
                         {'\n'}
-                        {h.message ?? 'No details.'}
+                        {message || t('No details.')}
                       </td>
                     </tr>
                   )}
@@ -417,13 +423,17 @@ export function HistoryPage() {
           </Table>
           <div className={styles.pager}>
             <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              Previous
+              {t('Previous')}
             </Button>
             <span>
-              Page {page} of {pages} · {history.data.totalRecords} events
+              {t('Page {page} of {pages} · {count} events', {
+                page,
+                pages,
+                count: history.data.totalRecords,
+              })}
             </span>
             <Button disabled={page >= pages} onClick={() => setPage(page + 1)}>
-              Next
+              {t('Next')}
             </Button>
           </div>
         </>

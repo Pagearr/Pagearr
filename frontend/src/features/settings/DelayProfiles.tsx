@@ -10,6 +10,7 @@ import { Section } from '../../components/Page'
 import { TagInput } from '../../components/TagInput'
 import { tagsKey } from '../../components/useTags'
 import styles from './Providers.module.css'
+import { t } from '../../i18n'
 
 type DelayProfile = {
   id: number
@@ -34,12 +35,12 @@ const blank: DelayProfile = {
 }
 
 const wait = (enabled: boolean, minutes: number) =>
-  !enabled ? 'off' : minutes ? `${minutes} min` : 'no delay'
+  !enabled ? 'off' : minutes ? t('{count} min', { count: minutes }) : t('no delay')
 
 const protocols = {
-  both: 'Prefer one, allow both',
-  usenet: 'Only Usenet',
-  torrent: 'Only Torrent',
+  both: t('Prefer one, allow both'),
+  usenet: t('Only Usenet'),
+  torrent: t('Only Torrent'),
 }
 
 export function DelayProfiles() {
@@ -50,12 +51,12 @@ export function DelayProfiles() {
   })
 
   return (
-    <Section plain legend="Delay Profiles">
+    <Section plain legend={t('Delay Profiles')}>
       {profiles.error && <Alert kind="danger">{profiles.error.message}</Alert>}
       <div className={styles.grid}>
         {profiles.data?.map((p) => (
           <button key={p.id} type="button" className={styles.card} onClick={() => setEditing(p)}>
-            <span className={styles.name}>{p.tags || 'Default'}</span>
+            <span className={styles.name}>{p.tags || t('Default')}</span>
             <span className={styles.tags}>
               <span className={styles.tag}>Usenet: {wait(p.enableUsenet, p.usenetDelay)}</span>
               <span className={styles.tag}>Torrent: {wait(p.enableTorrent, p.torrentDelay)}</span>
@@ -65,7 +66,7 @@ export function DelayProfiles() {
         <button
           type="button"
           className={`${styles.card} ${styles.add}`}
-          aria-label="Add delay profile"
+          aria-label={t('Add delay profile')}
           onClick={() => setEditing(blank)}
         >
           <Plus size={32} />
@@ -110,7 +111,7 @@ function DelayProfileModal({ initial, onClose }: { initial: DelayProfile; onClos
 
   return (
     <Modal
-      title={isNew ? 'Add Delay Profile' : 'Edit Delay Profile'}
+      title={isNew ? t('Add Delay Profile') : t('Edit Delay Profile')}
       onClose={onClose}
       footer={
         <>
@@ -121,19 +122,19 @@ function DelayProfileModal({ initial, onClose }: { initial: DelayProfile; onClos
                 busy={remove.isPending}
                 onClick={() => (confirming ? remove.mutate() : setConfirming(true))}
               >
-                {confirming ? 'Confirm delete' : 'Delete'}
+                {confirming ? t('Confirm delete') : t('Delete')}
               </Button>
             )}
           </div>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
-            Save
+            {t('Save')}
           </Button>
         </>
       }
     >
       {error && <Alert kind="danger">{error.message}</Alert>}
-      <FormGroup label="Protocol" error={fieldError('preferredProtocol')}>
+      <FormGroup label={t('Protocol')} error={fieldError('preferredProtocol')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -155,8 +156,8 @@ function DelayProfileModal({ initial, onClose }: { initial: DelayProfile; onClos
       </FormGroup>
       {allowed === 'both' && (
         <FormGroup
-          label="Preferred Protocol"
-          help="Chosen when releases are otherwise equally good."
+          label={t('Preferred Protocol')}
+          help={t('Chosen when releases are otherwise equally good.')}
         >
           {(id) => (
             <SelectInput
@@ -174,8 +175,8 @@ function DelayProfileModal({ initial, onClose }: { initial: DelayProfile; onClos
       )}
       {profile.enableUsenet && (
         <FormGroup
-          label="Usenet Delay"
-          help="Minutes to wait after a release is published before grabbing it."
+          label={t('Usenet Delay')}
+          help={t('Minutes to wait after a release is published before grabbing it.')}
           error={fieldError('usenetDelay')}
         >
           {(id) => (
@@ -191,8 +192,8 @@ function DelayProfileModal({ initial, onClose }: { initial: DelayProfile; onClos
       )}
       {profile.enableTorrent && (
         <FormGroup
-          label="Torrent Delay"
-          help="Minutes to wait after a release is published before grabbing it."
+          label={t('Torrent Delay')}
+          help={t('Minutes to wait after a release is published before grabbing it.')}
         >
           {(id) => (
             <TextInput
@@ -208,7 +209,7 @@ function DelayProfileModal({ initial, onClose }: { initial: DelayProfile; onClos
       <FormGroup label="">
         {() => (
           <CheckInput
-            label="Do not wait when the release has the best format in the profile"
+            label={t('Do not wait when the release has the best format in the profile')}
             checked={profile.bypassIfHighestQuality}
             onChange={(e) => set({ bypassIfHighestQuality: e.target.checked })}
           />
@@ -217,7 +218,9 @@ function DelayProfileModal({ initial, onClose }: { initial: DelayProfile; onClos
       <TagInput
         value={profile.tags}
         onChange={(tags) => set({ tags })}
-        help="Applies to books with a matching tag. Without tags it applies to all other books."
+        help={t(
+          'Applies to books with a matching tag. Without tags it applies to all other books.',
+        )}
         error={fieldError('tags')}
       />
     </Modal>

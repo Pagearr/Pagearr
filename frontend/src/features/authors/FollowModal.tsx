@@ -11,6 +11,7 @@ import { mediaLabels } from '../books/bookUtils'
 import { booksKey, useBookProfiles, useBookRootFolders } from '../books/useBooks'
 import { chartUrl, countryCode } from './charts'
 import { followsKey, type Follow } from './useFollows'
+import { t } from '../../i18n'
 
 export function FollowModal({
   kind,
@@ -66,11 +67,11 @@ export function FollowModal({
 
   return (
     <Modal
-      title={isList ? 'Add Import List' : `Follow ${name}`}
+      title={isList ? t('Add Import List') : t('Follow {name}', { name })}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             busy={follow.isPending}
@@ -83,7 +84,7 @@ export function FollowModal({
             }
             onClick={() => follow.mutate()}
           >
-            {isList ? 'Add' : 'Follow'}
+            {isList ? t('Add') : t('Follow')}
           </Button>
         </>
       }
@@ -91,25 +92,26 @@ export function FollowModal({
       {follow.error && <Alert kind="danger">{follow.error.message}</Alert>}
       {folders.data?.length === 0 && (
         <Alert kind="warning">
-          Add a root folder for {mediaLabels[mediaType].plural.toLowerCase()} under Settings → Media
-          Management first.
+          {t('Add a root folder for {items} under Settings → Media Management first.', {
+            items: mediaLabels[mediaType].plural.toLowerCase(),
+          })}
         </Alert>
       )}
       {isList && (
         <>
-          <FormGroup label="Name">
+          <FormGroup label={t('Name')}>
             {(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} />}
           </FormGroup>
-          <FormGroup label="Source">
+          <FormGroup label={t('Source')}>
             {(id) => (
               <SelectInput
                 id={id}
                 value={source}
                 onChange={(e) => setSource(e.target.value as typeof source)}
               >
-                <option value="apple">Apple Books chart</option>
-                <option value="openlibrary">Open Library reading list</option>
-                <option value="hardcover">Hardcover list</option>
+                <option value="apple">{t('Apple Books chart')}</option>
+                <option value="openlibrary">{t('Open Library reading list')}</option>
+                <option value="hardcover">{t('Hardcover list')}</option>
               </SelectInput>
             )}
           </FormGroup>
@@ -117,7 +119,10 @@ export function FollowModal({
       )}
       {isChart && (
         <>
-          <FormGroup label="Country" help="Two-letter code of the store, such as us, gb or no.">
+          <FormGroup
+            label={t('Country')}
+            help={t('Two-letter code of the store, such as us, gb or no.')}
+          >
             {(id) => (
               <TextInput
                 id={id}
@@ -128,16 +133,16 @@ export function FollowModal({
             )}
           </FormGroup>
           {mediaType === 'book' && (
-            <FormGroup label="Chart">
+            <FormGroup label={t('Chart')}>
               {(id) => (
                 <SelectInput id={id} value={chart} onChange={(e) => setChart(e.target.value)}>
-                  <option value="top-paid">Top Paid</option>
-                  <option value="top-free">Top Free</option>
+                  <option value="top-paid">{t('Top Paid')}</option>
+                  <option value="top-free">{t('Top Free')}</option>
                 </SelectInput>
               )}
             </FormGroup>
           )}
-          <FormGroup label="Books on the Chart">
+          <FormGroup label={t('Books on the Chart')}>
             {(id) => (
               <SelectInput id={id} value={size} onChange={(e) => setSize(e.target.value)}>
                 <option>10</option>
@@ -151,11 +156,15 @@ export function FollowModal({
       {isList && !isChart && (
         <>
           <FormGroup
-            label="Address"
+            label={t('Address')}
             help={
               source === 'hardcover'
-                ? 'A public list, such as https://hardcover.app/@name/lists/favorites. Needs Hardcover under Settings > Metadata.'
-                : 'A public Open Library reading log or list, such as https://openlibrary.org/people/name/books/want-to-read'
+                ? t(
+                    'A public list, such as https://hardcover.app/@name/lists/favorites. Needs Hardcover under Settings > Metadata.',
+                  )
+                : t(
+                    'A public Open Library reading log or list, such as https://openlibrary.org/people/name/books/want-to-read',
+                  )
             }
           >
             {(id) => (
@@ -169,7 +178,7 @@ export function FollowModal({
           </FormGroup>
         </>
       )}
-      <FormGroup label="Media Type">
+      <FormGroup label={t('Media Type')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -180,21 +189,21 @@ export function FollowModal({
               setProfile('')
             }}
           >
-            <option value="book">Books</option>
-            <option value="audiobook">Audiobooks</option>
+            <option value="book">{t('Books')}</option>
+            <option value="audiobook">{t('Audiobooks')}</option>
           </SelectInput>
         )}
       </FormGroup>
       <FormGroup
-        label="Monitor"
+        label={t('Monitor')}
         help={
           isList
             ? newOnly
-              ? 'Books put on the list from now on are added and searched for.'
-              : 'Every book on the list is added and searched for right away.'
+              ? t('Books put on the list from now on are added and searched for.')
+              : t('Every book on the list is added and searched for right away.')
             : newOnly
-              ? 'Books that are published from now on are added and searched for.'
-              : 'Every known book is added and searched for right away.'
+              ? t('Books that are published from now on are added and searched for.')
+              : t('Every known book is added and searched for right away.')
         }
       >
         {(id) => (
@@ -203,12 +212,12 @@ export function FollowModal({
             value={newOnly ? 'new' : 'all'}
             onChange={(e) => setNewOnly(e.target.value === 'new')}
           >
-            <option value="new">New Books</option>
-            <option value="all">All Books</option>
+            <option value="new">{t('New Books')}</option>
+            <option value="all">{t('All Books')}</option>
           </SelectInput>
         )}
       </FormGroup>
-      <FormGroup label="Root Folder">
+      <FormGroup label={t('Root Folder')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -223,7 +232,7 @@ export function FollowModal({
           </SelectInput>
         )}
       </FormGroup>
-      <FormGroup label="Quality Profile">
+      <FormGroup label={t('Quality Profile')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -238,7 +247,7 @@ export function FollowModal({
           </SelectInput>
         )}
       </FormGroup>
-      <TagInput value={tags} onChange={setTags} help="Given to the books that are added." />
+      <TagInput value={tags} onChange={setTags} help={t('Given to the books that are added.')} />
     </Modal>
   )
 }

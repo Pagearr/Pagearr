@@ -11,6 +11,7 @@ import type { BookMediaType } from '../books/bookTypes'
 import { booksKey, useBooks } from '../books/useBooks'
 import { formatBytes } from '../../utils/format'
 import { defaultSelection } from './importSelection'
+import { t, tn } from '../../i18n'
 
 /**
  * Sonarr-style manual import: pick the book and the files when automatic import could not decide.
@@ -69,14 +70,16 @@ export function ManualImportModal({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             busy={save.isPending}
             disabled={!target || chosen.size === 0}
             onClick={() => save.mutate()}
           >
-            Import {chosen.size > 0 ? `${chosen.size} file${chosen.size === 1 ? '' : 's'}` : ''}
+            {chosen.size > 0
+              ? tn('Import {count} file', 'Import {count} files', chosen.size)
+              : t('Import')}
           </Button>
         </>
       }
@@ -85,12 +88,14 @@ export function ManualImportModal({
         <Alert kind="danger">
           {(files.error ?? save.error) instanceof ApiError
             ? (files.error ?? save.error)!.message
-            : 'Something went wrong.'}
+            : t('Something went wrong.')}
         </Alert>
       )}
       <FormGroup
-        label={mediaType === 'audiobook' ? 'Audiobook' : 'Book'}
-        help="The files are renamed and placed in this book's folder. Files already there are replaced."
+        label={mediaType === 'audiobook' ? t('Audiobook') : t('Book')}
+        help={t(
+          "The files are renamed and placed in this book's folder. Files already there are replaced.",
+        )}
       >
         {(id) => (
           <SelectInput
@@ -98,7 +103,7 @@ export function ManualImportModal({
             value={target ?? ''}
             onChange={(e) => setTarget(e.target.value ? Number(e.target.value) : null)}
           >
-            <option value="">Choose…</option>
+            <option value="">{t('Choose…')}</option>
             {books.data?.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.authorName} - {b.title}
@@ -109,17 +114,17 @@ export function ManualImportModal({
       </FormGroup>
       {files.data?.length === 0 && (
         <Alert kind="warning">
-          No {mediaType === 'audiobook' ? 'audio' : 'ebook'} files found.
+          {mediaType === 'audiobook' ? t('No audio files found.') : t('No ebook files found.')}
         </Alert>
       )}
       {!!files.data?.length && (
-        <Table columns={['', 'File', 'Format', 'Size']}>
+        <Table columns={['', t('File'), t('Format'), t('Size')]}>
           {files.data.map((f) => (
             <tr key={f.path}>
               <Cell>
                 <input
                   type="checkbox"
-                  aria-label={`Import ${f.relativePath}`}
+                  aria-label={t('Import {name}', { name: f.relativePath })}
                   checked={chosen.has(f.path)}
                   onChange={() => toggle(f.path)}
                 />
@@ -132,7 +137,7 @@ export function ManualImportModal({
         </Table>
       )}
       {mediaType === 'book' && chosen.size > 1 && (
-        <p>Only the largest of the chosen files is kept for an ebook.</p>
+        <p>{t('Only the largest of the chosen files is kept for an ebook.')}</p>
       )}
     </Modal>
   )

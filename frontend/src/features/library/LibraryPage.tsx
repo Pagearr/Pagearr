@@ -26,6 +26,7 @@ import {
 } from './libraryItems'
 import { CustomFilterModal } from './CustomFilterModal'
 import styles from './Library.module.css'
+import { t } from '../../i18n'
 
 type View = 'posters' | 'overview' | 'table'
 type Prefs = {
@@ -63,19 +64,19 @@ function usePrefs(name: string) {
 }
 
 const views: { value: View; label: string }[] = [
-  { value: 'posters', label: 'Posters' },
-  { value: 'overview', label: 'Overview' },
-  { value: 'table', label: 'Table' },
+  { value: 'posters', label: t('Posters') },
+  { value: 'overview', label: t('Overview') },
+  { value: 'table', label: t('Table') },
 ]
 
 const customPrefix = 'custom:'
 const editFilters = 'edit'
 const filters: { value: FilterKey; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'monitored', label: 'Monitored Only' },
-  { value: 'unmonitored', label: 'Unmonitored Only' },
-  { value: 'downloaded', label: 'Downloaded' },
-  { value: 'missing', label: 'Missing' },
+  { value: 'all', label: t('All') },
+  { value: 'monitored', label: t('Monitored Only') },
+  { value: 'unmonitored', label: t('Unmonitored Only') },
+  { value: 'downloaded', label: t('Downloaded') },
+  { value: 'missing', label: t('Missing') },
 ]
 
 type Actions = {
@@ -125,12 +126,12 @@ export function LibraryPage(props: Props) {
     update({ sort: key, descending: key === sort ? !descending : false })
 
   const sorts: { value: SortKey; label: string }[] = [
-    { value: 'title', label: 'Title' },
-    { value: 'author', label: 'Author' },
-    ...(hasYear ? [{ value: 'year' as const, label: 'Year' }] : []),
-    { value: 'state', label: 'Status' },
-    { value: 'size', label: 'Size on Disk' },
-    { value: 'added', label: 'Added' },
+    { value: 'title', label: t('Title') },
+    { value: 'author', label: t('Author') },
+    ...(hasYear ? [{ value: 'year' as const, label: t('Year') }] : []),
+    { value: 'state', label: t('Status') },
+    { value: 'size', label: t('Size on Disk') },
+    { value: 'added', label: t('Added') },
   ]
 
   // First item for each letter: the target of the jump bar.
@@ -161,20 +162,20 @@ export function LibraryPage(props: Props) {
             {props.bulk && (
               <ToolbarButton
                 icon={<ListChecks size={16} />}
-                label={selection ? 'Stop Selecting' : 'Select'}
+                label={selection ? t('Stop Selecting') : t('Select')}
                 onClick={() => setSelection(selection ? null : new Set())}
               />
             )}
             <ToolbarMenu
               icon={<LayoutGrid size={16} />}
-              label="View"
+              label={t('View')}
               options={views}
               value={view}
               onSelect={(v) => update({ view: v })}
             />
             <ToolbarMenu
               icon={<ArrowDownWideNarrow size={16} />}
-              label="Sort"
+              label={t('Sort')}
               options={sorts}
               value={sort}
               descending={descending}
@@ -182,11 +183,11 @@ export function LibraryPage(props: Props) {
             />
             <ToolbarMenu
               icon={<Funnel size={16} />}
-              label="Filter"
+              label={t('Filter')}
               options={[
                 ...filters,
                 ...custom.map((f) => ({ value: customPrefix + f.name, label: f.name })),
-                { value: editFilters, label: 'Custom Filters…' },
+                { value: editFilters, label: t('Custom Filters…') },
               ]}
               value={chosen ? prefs.filter : (filter as string)}
               indicator={filter !== 'all'}
@@ -209,8 +210,10 @@ export function LibraryPage(props: Props) {
       {error && <Alert kind="danger">{error.message}</Alert>}
       {items?.length === 0 && empty}
       {!!items?.length && shown?.length === 0 && (
-        <EmptyState icon={<Funnel size={28} />} title="Nothing matches the filter">
-          <p>All {title.toLowerCase()} are hidden by the current filter.</p>
+        <EmptyState icon={<Funnel size={28} />} title={t('Nothing matches the filter')}>
+          <p>
+            {t('All {items} are hidden by the current filter.', { items: title.toLowerCase() })}
+          </p>
         </EmptyState>
       )}
       {!!shown?.length && (
@@ -274,7 +277,7 @@ export function LibraryPage(props: Props) {
         </div>
       )}
       {letters.size > 1 && (
-        <nav className={styles.jumpBar} aria-label="Jump to letter">
+        <nav className={styles.jumpBar} aria-label={t('Jump to letter')}>
           {[...letters].map(([letter, id]) => (
             <button
               key={letter}
@@ -289,9 +292,9 @@ export function LibraryPage(props: Props) {
         </nav>
       )}
       {selection && props.bulk && (
-        <div className={styles.bulkBar} role="region" aria-label="Bulk actions">
+        <div className={styles.bulkBar} role="region" aria-label={t('Bulk actions')}>
           <CheckInput
-            label={`${selected.length} selected`}
+            label={t('{name} selected', { name: selected.length })}
             checked={allSelected}
             onChange={() => setSelection(new Set(allSelected ? [] : shown?.map((i) => i.id)))}
           />
@@ -299,7 +302,7 @@ export function LibraryPage(props: Props) {
         </div>
       )}
       {!!items?.length && (
-        <LibraryFooter title={title} items={items} doneLabel={props.doneLabel ?? 'Downloaded'} />
+        <LibraryFooter title={title} items={items} doneLabel={props.doneLabel ?? t('Downloaded')} />
       )}
     </Page>
   )
@@ -333,7 +336,7 @@ function SelectBox({
     <input
       type="checkbox"
       className={styles.selectBox}
-      aria-label={`Select ${item.title}`}
+      aria-label={t('Select {name}', { name: item.title })}
       checked={!!selected}
       onChange={() => onSelect(item.id)}
     />
@@ -454,7 +457,9 @@ function MonitorButton({
 }) {
   return (
     <IconButton
-      title={item.monitored ? 'Monitored, click to unmonitor' : 'Unmonitored, click to monitor'}
+      title={
+        item.monitored ? t('Monitored, click to unmonitor') : t('Unmonitored, click to monitor')
+      }
       onClick={() => onToggle(item)}
     >
       <Bookmark size={16} fill={item.monitored ? 'currentColor' : 'none'} />
@@ -470,7 +475,7 @@ function SearchButton({
   onSearch: (item: LibraryItem) => void
 }) {
   return (
-    <IconButton title="Search" onClick={() => onSearch(item)}>
+    <IconButton title={t('Search')} onClick={() => onSearch(item)}>
       <Search size={16} />
     </IconButton>
   )
@@ -487,9 +492,9 @@ function StateBar({ item }: { item: LibraryItem }) {
 }
 
 const legend: [LibraryState, string][] = [
-  ['missing', 'Missing (Monitored)'],
-  ['unmonitored', 'Unmonitored'],
-  ['downloading', 'Downloading'],
+  ['missing', t('Missing (Monitored)')],
+  ['unmonitored', t('Unmonitored')],
+  ['downloading', t('Downloading')],
 ]
 
 function LibraryFooter({
@@ -516,15 +521,15 @@ function LibraryFooter({
       <DescriptionList
         items={[
           [title, items.length],
-          ['Monitored', monitored],
-          ['Unmonitored', items.length - monitored],
+          [t('Monitored'), monitored],
+          [t('Unmonitored'), items.length - monitored],
         ]}
       />
       <DescriptionList
         items={[
-          ['Downloaded', sum((i) => i.have)],
-          ['Missing', items.filter((i) => i.state === 'missing').length],
-          ['Total File Size', formatBytes(sum((i) => i.size))],
+          [t('Downloaded'), sum((i) => i.have)],
+          [t('Missing'), items.filter((i) => i.state === 'missing').length],
+          [t('Total File Size'), formatBytes(sum((i) => i.size))],
         ]}
       />
     </footer>

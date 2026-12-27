@@ -12,6 +12,7 @@ import { Page } from '../../components/Page'
 import { Cover } from './Cover'
 import { podcastsKey, useRootFolders } from './usePodcasts'
 import styles from './Podcasts.module.css'
+import { t, tn } from '../../i18n'
 
 /** `?term=` comes from the header search; a new term starts a fresh page. */
 export function AddPodcastPage() {
@@ -37,11 +38,11 @@ function AddPodcast({ initialTerm }: { initialTerm: string }) {
   }
 
   return (
-    <Page title="Add New Podcast">
+    <Page title={t('Add New Podcast')}>
       <form className={styles.searchRow} onSubmit={submit}>
         <TextInput
-          aria-label="Podcast name or RSS feed URL"
-          placeholder="Podcast name, or paste an RSS feed URL"
+          aria-label={t('Podcast name or RSS feed URL')}
+          placeholder={t('Podcast name, or paste an RSS feed URL')}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           autoFocus
@@ -52,12 +53,16 @@ function AddPodcast({ initialTerm }: { initialTerm: string }) {
           icon={<Search size={16} />}
           busy={results.isFetching}
         >
-          Search
+          {t('Search')}
         </Button>
       </form>
 
       {results.error && <Alert kind="warning">{results.error.message}</Alert>}
-      {results.data?.length === 0 && <Alert kind="info">No podcasts found for “{term}”.</Alert>}
+      {results.data?.length === 0 && (
+        <Alert kind="info">
+          {t('No {items} found for “{term}”.', { items: t('Podcasts').toLowerCase(), term })}
+        </Alert>
+      )}
 
       <div className={styles.results}>
         {results.data?.map((r) => (
@@ -71,7 +76,11 @@ function AddPodcast({ initialTerm }: { initialTerm: string }) {
             <div>
               <h3>{r.title}</h3>
               <div className={styles.muted}>
-                {[r.author, r.genre, r.episodeCount ? `${r.episodeCount} episodes` : null]
+                {[
+                  r.author,
+                  r.genre,
+                  r.episodeCount ? tn('{count} episode', '{count} episodes', r.episodeCount) : null,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </div>
@@ -122,30 +131,32 @@ function AddPodcastModal({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             busy={add.isPending}
             disabled={!folderId}
             onClick={() => add.mutate()}
           >
-            Add {result.title.length > 30 ? 'podcast' : result.title}
+            {result.title.length > 30 ? t('Add podcast') : t('Add {name}', { name: result.title })}
           </Button>
         </>
       }
     >
       {add.error && (
         <Alert kind="danger">
-          {add.error instanceof ApiError ? add.error.message : 'Could not add the podcast.'}
+          {add.error instanceof ApiError ? add.error.message : t('Could not add the podcast.')}
         </Alert>
       )}
       {folders.data && podcastFolders.length === 0 && (
         <Alert kind="warning">
-          No root folder for podcasts yet.{' '}
-          <Link to="/settings/mediamanagement">Add one under Settings → Media Management</Link>.
+          {t('No root folder for {items} yet.', { items: t('Podcasts').toLowerCase() })}{' '}
+          <Link to="/settings/mediamanagement">
+            {t('Add one under Settings → Media Management')}
+          </Link>
         </Alert>
       )}
-      <FormGroup label="Root Folder" help="The podcast gets its own folder inside it.">
+      <FormGroup label={t('Root Folder')} help={t('The podcast gets its own folder inside it.')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -160,23 +171,23 @@ function AddPodcastModal({
           </SelectInput>
         )}
       </FormGroup>
-      <FormGroup label="Monitor" help="Monitored episodes are downloaded automatically.">
+      <FormGroup label={t('Monitor')} help={t('Monitored episodes are downloaded automatically.')}>
         {(id) => (
           <SelectInput
             id={id}
             value={monitor}
             onChange={(e) => setMonitor(e.target.value as MonitorOption)}
           >
-            <option value="latest">Latest episode and new episodes</option>
-            <option value="future">New episodes only</option>
-            <option value="all">All episodes</option>
-            <option value="none">None (download by hand)</option>
+            <option value="latest">{t('Latest episode and new episodes')}</option>
+            <option value="future">{t('New episodes only')}</option>
+            <option value="all">{t('All episodes')}</option>
+            <option value="none">{t('None (download by hand)')}</option>
           </SelectInput>
         )}
       </FormGroup>
       <FormGroup
-        label="Keep Episodes"
-        help="Delete the oldest downloaded episodes beyond this number. 0 keeps everything."
+        label={t('Keep Episodes')}
+        help={t('Delete the oldest downloaded episodes beyond this number. 0 keeps everything.')}
       >
         {(id) => (
           <TextInput

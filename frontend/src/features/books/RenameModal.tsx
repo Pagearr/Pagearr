@@ -8,6 +8,7 @@ import { Modal } from '../../components/Modal'
 import type { Book } from './bookTypes'
 import { booksKey } from './useBooks'
 import styles from './Books.module.css'
+import { t } from '../../i18n'
 
 type RenamePreview = { bookFileId: number; existingPath: string; newPath: string }
 
@@ -32,19 +33,19 @@ export function RenameModal({ book, onClose }: { book: Book; onClose: () => void
 
   return (
     <Modal
-      title={`Preview Rename - ${book.title}`}
+      title={t('Preview Rename - {name}', { name: book.title })}
       wide
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             disabled={!preview.data?.length}
             busy={rename.running}
             onClick={() => rename.run(book.id)}
           >
-            Rename
+            {t('Rename')}
           </Button>
         </>
       }
@@ -54,8 +55,9 @@ export function RenameModal({ book, onClose }: { book: Book; onClose: () => void
       )}
       {preview.data?.length === 0 && (
         <Alert kind="info">
-          Nothing to rename: the files already follow the naming format, or renaming is off under
-          Settings &gt; Media Management.
+          {t(
+            'Nothing to rename: the files already follow the naming format, or renaming is off under Settings > Media Management.',
+          )}
         </Alert>
       )}
       {preview.data?.map((p) => (

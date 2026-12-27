@@ -8,6 +8,7 @@ import { bookCoverUrl, booksKey } from '../features/books/useBooks'
 import { coverUrl, usePodcasts } from '../features/podcasts/usePodcasts'
 import { searchLibrary, type SearchItem } from './searchLibrary'
 import styles from './HeaderSearch.module.css'
+import { t } from '../i18n'
 
 /** Sonarr's header search: jump to anything in the library, or add it when it is not there. */
 export function HeaderSearch() {
@@ -40,20 +41,26 @@ export function HeaderSearch() {
   const items: SearchItem[] = [
     ...(books.data ?? []).map((b) => ({
       title: b.title,
-      detail: [b.mediaType === 'book' ? 'Book' : 'Audiobook', b.authorName].join(' · '),
+      detail: [b.mediaType === 'book' ? t('Book') : t('Audiobook'), b.authorName].join(' · '),
       cover: bookCoverUrl(b.mediaType, b.id, b.added),
       to: `/${b.mediaType}s/${b.id}`,
     })),
     ...(podcasts.data ?? []).map((p) => ({
       title: p.title,
-      detail: ['Podcast', p.author].filter(Boolean).join(' · '),
+      detail: [t('Podcast'), p.author].filter(Boolean).join(' · '),
       cover: coverUrl(p.id, p.added),
       to: `/podcasts/${p.id}`,
     })),
   ]
   const found = searchLibrary(items, term)
-  const addNew = (['books', 'audiobooks', 'podcasts'] as const).map((type) => ({
-    label: `Add “${term}” to ${type}`,
+  const addNew = (
+    [
+      ['books', t('Books')],
+      ['audiobooks', t('Audiobooks')],
+      ['podcasts', t('Podcasts')],
+    ] as const
+  ).map(([type, name]) => ({
+    label: t('Add “{term}” to {items}', { term, items: name.toLowerCase() }),
     to: `/${type}/add?term=${encodeURIComponent(term)}`,
   }))
   const targets = [...found.map((f) => f.to), ...addNew.map((a) => a.to)]
@@ -78,8 +85,8 @@ export function HeaderSearch() {
         type="search"
         role="combobox"
         className={styles.input}
-        placeholder="Search"
-        aria-label="Search library"
+        placeholder={t('Search')}
+        aria-label={t('Search library')}
         aria-expanded={open && !!term}
         aria-controls="header-search-results"
         aria-activedescendant={open && term ? `header-search-${selected}` : undefined}
@@ -110,7 +117,7 @@ export function HeaderSearch() {
       />
       {open && term && (
         <div className={styles.dropdown} id="header-search-results" role="listbox">
-          {found.length > 0 && <div className={styles.heading}>Existing</div>}
+          {found.length > 0 && <div className={styles.heading}>{t('Existing')}</div>}
           {found.map((f, i) => (
             <button
               key={f.to}
@@ -130,7 +137,7 @@ export function HeaderSearch() {
               </span>
             </button>
           ))}
-          <div className={styles.heading}>Add new</div>
+          <div className={styles.heading}>{t('Add new')}</div>
           {addNew.map((a, i) => (
             <button
               key={a.to}

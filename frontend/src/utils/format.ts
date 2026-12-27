@@ -1,4 +1,12 @@
 import { loadUiPrefs } from './uiPrefs'
+import { language, t, tn } from '../i18n'
+
+const decimal = (value: number, digits: number) =>
+  value.toLocaleString(language, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: false,
+  })
 
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes == null) return '-'
@@ -9,7 +17,7 @@ export function formatBytes(bytes: number | null | undefined): string {
     value /= 1024
     unit++
   }
-  return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`
+  return `${decimal(value, unit === 0 ? 0 : 1)} ${units[unit]}`
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -49,14 +57,14 @@ export function formatDuration(seconds: number | null | undefined): string {
   if (!seconds) return '-'
   const h = Math.floor(seconds / 3600)
   const m = Math.floor((seconds % 3600) / 60)
-  return h > 0 ? `${h}h ${m}m` : `${m}m`
+  return h > 0 ? t('{h}h {m}m', { h, m }) : t('{m}m', { m })
 }
 
 export function formatInterval(minutes: number): string {
-  if (minutes === 0) return 'Disabled'
-  if (minutes % 1440 === 0) return `${minutes / 1440} day${minutes === 1440 ? '' : 's'}`
-  if (minutes % 60 === 0) return `${minutes / 60} hour${minutes === 60 ? '' : 's'}`
-  return `${minutes} minutes`
+  if (minutes === 0) return t('Disabled')
+  if (minutes % 1440 === 0) return tn('{count} day', '{count} days', minutes / 1440)
+  if (minutes % 60 === 0) return tn('{count} hour', '{count} hours', minutes / 60)
+  return tn('{count} minute', '{count} minutes', minutes)
 }
 
 /** Download speed, e.g. "1.2 MB/s". */

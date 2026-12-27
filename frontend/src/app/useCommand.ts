@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, post } from '../api/client'
 import type { Command } from '../api/types'
+import { t } from '../i18n'
 
 const done = (c: Command) => c.status !== 'queued' && c.status !== 'started'
 
@@ -22,7 +23,8 @@ export function useCommand(name: string, refresh: unknown[][] = []) {
           await new Promise((resolve) => setTimeout(resolve, 1000))
           command = await api<Command>(`/command/${command.id}`)
         }
-        if (command.status === 'failed') throw new Error(command.message ?? `${name} failed`)
+        if (command.status === 'failed')
+          throw new Error(command.message ?? t('{name} failed', { name }))
         return command
       } finally {
         setRunning(false)

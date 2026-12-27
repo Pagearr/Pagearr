@@ -10,6 +10,7 @@ import { FormGroup, TextInput } from '../../components/Form'
 import { Page, Section } from '../../components/Page'
 import { Cell, IconButton, Table } from '../../components/Table'
 import { formatDateTime } from '../../utils/format'
+import { t, ts } from '../../i18n'
 
 type BlocklistItem = {
   id: number
@@ -35,15 +36,17 @@ export function BlocklistPage() {
   })
 
   return (
-    <Page title="Blocklist">
+    <Page title={t('Blocklist')}>
       {list.error && <Alert kind="danger">{list.error.message}</Alert>}
       {list.data?.length === 0 && (
-        <EmptyState icon={<ShieldBan size={28} />} title="Blocklist is empty">
-          <p>Releases that failed to download are listed here so they are not grabbed again.</p>
+        <EmptyState icon={<ShieldBan size={28} />} title={t('Blocklist is empty')}>
+          <p>
+            {t('Releases that failed to download are listed here so they are not grabbed again.')}
+          </p>
         </EmptyState>
       )}
       {!!list.data?.length && (
-        <Table columns={['Book', 'Release', 'Indexer', 'Reason', 'Date', '']}>
+        <Table columns={[t('Book'), t('Release'), t('Indexer'), t('Reason'), t('Date'), '']}>
           {list.data.map((item) => (
             <tr key={item.id}>
               <Cell>
@@ -51,10 +54,13 @@ export function BlocklistPage() {
               </Cell>
               <Cell>{item.title}</Cell>
               <Cell>{item.indexer}</Cell>
-              <Cell>{item.reason}</Cell>
+              <Cell>{item.reason && ts(item.reason)}</Cell>
               <Cell>{formatDateTime(item.date)}</Cell>
               <Cell>
-                <IconButton title="Remove from blocklist" onClick={() => remove.mutate(item.id)}>
+                <IconButton
+                  title={t('Remove from blocklist')}
+                  onClick={() => remove.mutate(item.id)}
+                >
                   <Trash2 size={16} />
                 </IconButton>
               </Cell>
@@ -88,20 +94,21 @@ export function RemotePathMappings() {
   })
 
   return (
-    <Section legend="Remote Path Mappings">
+    <Section legend={t('Remote Path Mappings')}>
       <p>
-        Only needed when the download client sees its download folder at a different path than
-        Pagearr, for example when they run in different containers with different volumes.
+        {t(
+          'Only needed when the download client sees its download folder at a different path than Pagearr, for example when they run in different containers with different volumes.',
+        )}
       </p>
       {!!list.data?.length && (
-        <Table columns={['Host', 'Remote path', 'Local path', '']}>
+        <Table columns={[t('Host'), t('Remote path'), t('Local path'), '']}>
           {list.data.map((m) => (
             <tr key={m.id}>
               <Cell>{m.host}</Cell>
               <Cell>{m.remotePath}</Cell>
               <Cell>{m.localPath}</Cell>
               <Cell>
-                <IconButton title="Delete mapping" onClick={() => remove.mutate(m.id)}>
+                <IconButton title={t('Delete mapping')} onClick={() => remove.mutate(m.id)}>
                   <Trash2 size={16} />
                 </IconButton>
               </Cell>
@@ -116,7 +123,10 @@ export function RemotePathMappings() {
           add.mutate()
         }}
       >
-        <FormGroup label="Host" help="The download client's host, as entered in its settings.">
+        <FormGroup
+          label={t('Host')}
+          help={t("The download client's host, as entered in its settings.")}
+        >
           {(id) => (
             <TextInput
               id={id}
@@ -126,7 +136,7 @@ export function RemotePathMappings() {
             />
           )}
         </FormGroup>
-        <FormGroup label="Remote path" help="The path the download client reports.">
+        <FormGroup label={t('Remote path')} help={t('The path the download client reports.')}>
           {(id) => (
             <TextInput
               id={id}
@@ -136,7 +146,7 @@ export function RemotePathMappings() {
             />
           )}
         </FormGroup>
-        <FormGroup label="Local path" help="The same folder as Pagearr sees it.">
+        <FormGroup label={t('Local path')} help={t('The same folder as Pagearr sees it.')}>
           {(id) => (
             <TextInput
               id={id}
@@ -147,7 +157,7 @@ export function RemotePathMappings() {
           )}
         </FormGroup>
         <Button type="submit" variant="primary" disabled={add.isPending}>
-          Add mapping
+          {t('Add mapping')}
         </Button>
       </form>
     </Section>

@@ -35,6 +35,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 - Notifications: Discord, Telegram, email, ntfy, Pushover, Gotify, Slack, Apprise, Pushbullet, Prowl, Pushcut,
   Simplepush, Join, Signal and webhook
 - Audiobookshelf, Kavita, Jellyfin, Emby and Plex can be told to scan their library after an import
+- English and Norwegian interface, and [one file](CONTRIBUTING.md#translations) to add another language
 - Live updates in the browser, saved library filters, HTTPS, and a URL base for use behind a reverse proxy
 - Sign-in with forms, Basic, OIDC single sign-on (Authentik, Keycloak, Authelia …) or a reverse proxy
 - Health checks, scheduled tasks, logs, and database backups before every upgrade that changes the database
@@ -53,7 +54,8 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
   have a different title, cover or language than you expect.
 - The calendar only shows books whose exact release day is known. For many books Open Library only has the year.
 - rTorrent and aria2 cannot delete files, so finished downloads stay on disk when Pagearr removes them there.
-- Not there yet: the interface in other languages.
+- The interface follows the language of your browser. Choose another under Settings → UI. Logs and messages sent to
+  other services are in English.
 
 ## Installation
 
@@ -117,7 +119,7 @@ scripts is under **Settings → General** and is sent in the `X-Api-Key` header.
 Pagearr is a small project and would like help from other developers. Good places to start:
 
 - Try it with your own indexers, download clients and library, and [report what breaks](https://github.com/Pagearr/Pagearr/issues)
-- Translations of the interface
+- [Translations](CONTRIBUTING.md#translations): one JSON file per language, no code
 - More metadata sources and import lists
 - Support for Pagearr in other programs, with the [API guide](docs/api.md)
 - Review of existing code, especially download client handling and import

@@ -19,37 +19,44 @@ import type {
   TestResult,
 } from './providerTypes'
 import styles from './Providers.module.css'
+import { formatDateTime } from '../../utils/format'
 import { useShowAdvanced } from './useShowAdvanced'
+import { t, ts } from '../../i18n'
 
 const titles: Record<ProviderKind, string> = {
-  indexer: 'Indexers',
-  downloadclient: 'Download Clients',
-  notification: 'Connect',
-  metadata: 'Metadata',
+  indexer: t('Indexers'),
+  downloadclient: t('Download Clients'),
+  notification: t('Connect'),
+  metadata: t('Metadata'),
 }
 
 const pickerIntros: Partial<Record<ProviderKind, string>> = {
-  indexer:
+  indexer: t(
     'Pagearr supports any indexer that uses the Newznab standard, as well as other indexers listed below. For more information on the individual indexers, click on the More Info buttons.',
-  downloadclient:
+  ),
+  downloadclient: t(
     'Pagearr supports many popular torrent and usenet download clients. For more information on the individual download clients, click on the More Info buttons.',
+  ),
 }
 
 const addTitles: Record<ProviderKind, string> = {
-  indexer: 'Add Indexer',
-  downloadclient: 'Add Download Client',
-  notification: 'Add Connection',
-  metadata: 'Add Metadata',
+  indexer: t('Add Indexer'),
+  downloadclient: t('Add Download Client'),
+  notification: t('Add Connection'),
+  metadata: t('Add Metadata'),
 }
 
 const intros: Record<ProviderKind, string> = {
-  indexer:
+  indexer: t(
     'Pagearr searches these for book and audiobook releases. Add Prowlarr once to use all of its indexers.',
-  downloadclient:
+  ),
+  downloadclient: t(
     "Grabbed releases are sent to the first enabled client for the protocol (torrent or usenet). Pagearr only tracks downloads in the client's category.",
-  notification: 'Send a message when something happens.',
-  metadata:
+  ),
+  notification: t('Send a message when something happens.'),
+  metadata: t(
     'Book and audiobook details come from the first provider that answers. Open Library needs no account.',
+  ),
 }
 
 export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
@@ -81,14 +88,14 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
           {kind !== 'notification' && (
             <ToolbarButton
               icon={<ListChecks size={20} />}
-              label={testAll.isPending ? 'Testing...' : 'Test All'}
+              label={testAll.isPending ? t('Testing...') : t('Test All')}
               disabled={testAll.isPending || !list.data?.length}
               onClick={() => testAll.mutate()}
             />
           )}
           <ToolbarButton
             icon={<Settings2 size={20} />}
-            label={advanced ? 'Hide Advanced' : 'Show Advanced'}
+            label={advanced ? t('Hide Advanced') : t('Show Advanced')}
             onClick={() => setAdvanced(!advanced)}
           />
         </>
@@ -98,13 +105,13 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
       {!!testAll.data?.length && failed.length === 0 && (
         <Alert kind="success">
           {testAll.data.length === 1
-            ? 'The test succeeded.'
-            : `All ${testAll.data.length} tests succeeded.`}
+            ? t('The test succeeded.')
+            : t('All {count} tests succeeded.', { count: testAll.data.length })}
         </Alert>
       )}
       {failed.map((r) => (
         <Alert key={r.id} kind="danger">
-          {r.name}: {r.message ?? 'Test failed'}
+          {r.name}: {r.message ? ts(r.message) : t('Test failed')}
         </Alert>
       ))}
       <p>{intros[kind]}</p>
@@ -113,28 +120,28 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
         {list.data?.map((p) => (
           <button key={p.id} type="button" className={styles.card} onClick={() => setEditing(p)}>
             <span className={styles.name}>{p.name}</span>
-            <span className={styles.muted}>{p.implementationName}</span>
+            <span className={styles.muted}>{ts(p.implementationName)}</span>
             <span className={styles.labels}>
               {kind === 'indexer' ? (
                 <>
                   {p.enableRss && <Label on>RSS</Label>}
-                  {p.enableAutomaticSearch && <Label on>Automatic Search</Label>}
-                  {p.enableInteractiveSearch && <Label on>Interactive Search</Label>}
+                  {p.enableAutomaticSearch && <Label on>{t('Automatic Search')}</Label>}
+                  {p.enableInteractiveSearch && <Label on>{t('Interactive Search')}</Label>}
                   {!p.enableRss && !p.enableAutomaticSearch && !p.enableInteractiveSearch && (
-                    <Label>Disabled</Label>
+                    <Label>{t('Disabled')}</Label>
                   )}
                 </>
               ) : (
-                <Label on={p.enabled}>{p.enabled ? 'Enabled' : 'Disabled'}</Label>
+                <Label on={p.enabled}>{p.enabled ? t('Enabled') : t('Disabled')}</Label>
               )}
               {kind !== 'notification' && p.priority !== 25 && (
-                <Label>Priority: {p.priority}</Label>
+                <Label>{t('Priority: {priority}', { priority: p.priority })}</Label>
               )}
             </span>
-            {p.lastError && <span className={styles.warn}>{p.lastError}</span>}
+            {p.lastError && <span className={styles.warn}>{ts(p.lastError)}</span>}
             {p.disabledUntil && (
               <span className={styles.warn}>
-                Paused until {new Date(p.disabledUntil).toLocaleString()}
+                {t('Paused until {time}', { time: formatDateTime(p.disabledUntil) })}
               </span>
             )}
           </button>
@@ -142,7 +149,7 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
         <button
           type="button"
           className={`${styles.card} ${styles.add}`}
-          aria-label="Add"
+          aria-label={t('Add')}
           onClick={() => setPicking(true)}
         >
           <Plus size={32} />
@@ -159,9 +166,9 @@ export function ProviderSettingsPage({ kind }: { kind: ProviderKind }) {
         <PickerModal
           kind={kind}
           onClose={() => setPicking(false)}
-          onPick={(t) => {
+          onPick={(picked) => {
             setPicking(false)
-            setEditing(t)
+            setEditing(picked)
           }}
         />
       )}
@@ -189,7 +196,7 @@ function PickerModal({
 }: {
   kind: ProviderKind
   onClose: () => void
-  onPick: (t: ProviderResource) => void
+  onPick: (picked: ProviderResource) => void
 }) {
   const schema = useQuery({
     queryKey: ['provider', kind, 'schema'],
@@ -199,17 +206,17 @@ function PickerModal({
   const groups: [string, ProviderResource[]][] =
     kind === 'indexer' || kind === 'downloadclient'
       ? [
-          ['Usenet', all.filter((t) => t.protocol === 'usenet')],
-          ['Torrents', all.filter((t) => t.protocol === 'torrent')],
-          ['Other', all.filter((t) => t.protocol === null)],
+          ['Usenet', all.filter((p) => p.protocol === 'usenet')],
+          ['Torrents', all.filter((p) => p.protocol === 'torrent')],
+          [t('Other'), all.filter((p) => p.protocol === null)],
         ]
-      : [['Other', all]]
+      : [[t('Other'), all]]
   return (
     <Modal
       title={addTitles[kind]}
       onClose={onClose}
       wide
-      footer={<Button onClick={onClose}>Close</Button>}
+      footer={<Button onClick={onClose}>{t('Close')}</Button>}
     >
       {schema.error && <Alert kind="danger">{schema.error.message}</Alert>}
       {pickerIntros[kind] && <Alert>{pickerIntros[kind]}</Alert>}
@@ -218,8 +225,8 @@ function PickerModal({
           <div key={heading}>
             {groups.length > 1 && <h3 className={styles.heading}>{heading}</h3>}
             <div className={styles.pickGrid}>
-              {items.map((t) => (
-                <PickCard key={t.implementation} t={t} onPick={onPick} />
+              {items.map((p) => (
+                <PickCard key={p.implementation} type={p} onPick={onPick} />
               ))}
             </div>
           </div>
@@ -229,32 +236,38 @@ function PickerModal({
   )
 }
 
-function PickCard({ t, onPick }: { t: ProviderResource; onPick: (t: ProviderResource) => void }) {
+function PickCard({
+  type,
+  onPick,
+}: {
+  type: ProviderResource
+  onPick: (picked: ProviderResource) => void
+}) {
   const [open, setOpen] = useState(false)
-  const custom = () => onPick({ ...t, name: t.implementationName })
-  const hasPresets = !!t.presets && t.presets.length > 0
+  const custom = () => onPick({ ...type, name: type.implementationName })
+  const hasPresets = !!type.presets && type.presets.length > 0
   return (
     <div className={styles.pickCard}>
       <button type="button" className={styles.pickName} onClick={custom}>
-        {t.implementationName}
+        {ts(type.implementationName)}
       </button>
       <div className={styles.pickActions}>
         {hasPresets && (
           <>
             <button type="button" className={styles.pickAction} onClick={custom}>
-              Custom
+              {t('Custom')}
             </button>
             <div className={styles.presets}>
               <button type="button" className={styles.pickAction} onClick={() => setOpen(!open)}>
-                Presets <ChevronDown size={12} />
+                {t('Presets')} <ChevronDown size={12} />
               </button>
               {open && (
                 <div className={styles.presetMenu}>
-                  {t.presets!.map((p) => (
+                  {type.presets!.map((p) => (
                     <button
                       key={p.name}
                       type="button"
-                      onClick={() => onPick({ ...t, name: p.name, fields: p.fields })}
+                      onClick={() => onPick({ ...type, name: p.name, fields: p.fields })}
                     >
                       {p.name}
                     </button>
@@ -264,9 +277,9 @@ function PickCard({ t, onPick }: { t: ProviderResource; onPick: (t: ProviderReso
             </div>
           </>
         )}
-        {t.infoLink && (
-          <a className={styles.pickAction} href={t.infoLink} target="_blank" rel="noreferrer">
-            More Info
+        {type.infoLink && (
+          <a className={styles.pickAction} href={type.infoLink} target="_blank" rel="noreferrer">
+            {t('More Info')}
           </a>
         )}
       </div>
@@ -368,10 +381,15 @@ function EditModal({
     const v = values[f.name]
     if (f.type === 'checkbox')
       return (
-        <FormGroup key={f.name} label="" help={f.helpText} error={fieldError(f.name)}>
+        <FormGroup
+          key={f.name}
+          label=""
+          help={f.helpText && ts(f.helpText)}
+          error={fieldError(f.name)}
+        >
           {() => (
             <CheckInput
-              label={f.label}
+              label={ts(f.label)}
               checked={v === true}
               onChange={(e) => set(e.target.checked)}
             />
@@ -379,7 +397,12 @@ function EditModal({
         </FormGroup>
       )
     return (
-      <FormGroup key={f.name} label={f.label} help={f.helpText} error={fieldError(f.name)}>
+      <FormGroup
+        key={f.name}
+        label={ts(f.label)}
+        help={f.helpText && ts(f.helpText)}
+        error={fieldError(f.name)}
+      >
         {(id) =>
           f.type === 'select' ? (
             <SelectInput
@@ -389,7 +412,7 @@ function EditModal({
             >
               {f.selectOptions?.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {o.label}
+                  {ts(o.label)}
                 </option>
               ))}
             </SelectInput>
@@ -418,7 +441,9 @@ function EditModal({
 
   return (
     <Modal
-      title={`${isNew ? 'Add' : 'Edit'} ${provider.implementationName}`}
+      title={t(isNew ? t('Add {name}') : t('Edit {name}'), {
+        name: ts(provider.implementationName),
+      })}
       onClose={onClose}
       footer={
         <>
@@ -427,22 +452,22 @@ function EditModal({
               (confirming ? (
                 <>
                   <Button variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
-                    Confirm delete
+                    {t('Confirm delete')}
                   </Button>
-                  <Button onClick={() => setConfirming(false)}>Keep</Button>
+                  <Button onClick={() => setConfirming(false)}>{t('Keep')}</Button>
                 </>
               ) : (
                 <Button variant="danger" onClick={() => setConfirming(true)}>
-                  Delete
+                  {t('Delete')}
                 </Button>
               ))}
             <Button busy={test.isPending} onClick={() => test.mutate()}>
-              Test
+              {t('Test')}
             </Button>
           </div>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
-            Save
+            {t('Save')}
           </Button>
         </>
       }
@@ -450,52 +475,60 @@ function EditModal({
       {error && <Alert kind="danger">{error.message}</Alert>}
       {result && (
         <Alert kind={result.isValid ? 'success' : 'danger'}>
-          {result.isValid ? 'Test succeeded' : (result.message ?? 'Test failed')}
+          {result.isValid
+            ? t('Test succeeded')
+            : result.message
+              ? ts(result.message)
+              : t('Test failed')}
         </Alert>
       )}
-      <FormGroup label="Name" error={fieldError('name')}>
+      <FormGroup label={t('Name')} error={fieldError('name')}>
         {(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} />}
       </FormGroup>
       {kind === 'indexer' ? (
         <>
           {check(
-            'Enable RSS',
+            t('Enable RSS'),
             rss,
             setRss,
-            'Will be used when Pagearr periodically looks for releases via RSS Sync',
+            t('Will be used when Pagearr periodically looks for releases via RSS Sync'),
           )}
           {check(
-            'Enable Automatic Search',
+            t('Enable Automatic Search'),
             autoSearch,
             setAutoSearch,
-            'Will be used when automatic searches are performed via the UI or by Pagearr',
+            t('Will be used when automatic searches are performed via the UI or by Pagearr'),
           )}
           {check(
-            'Enable Interactive Search',
+            t('Enable Interactive Search'),
             interactive,
             setInteractive,
-            'Will be used when interactive search is used',
+            t('Will be used when interactive search is used'),
           )}
         </>
       ) : (
-        check('Enable', enabled, setEnabled)
+        check(t('Enable'), enabled, setEnabled)
       )}
       {visible.filter((f) => !isTrigger(f)).map(renderField)}
       {visible.some(isTrigger) && (
         <>
-          <h3 className={styles.heading}>Notification triggers</h3>
+          <h3 className={styles.heading}>{t('Notification triggers')}</h3>
           {visible.filter(isTrigger).map(renderField)}
         </>
       )}
       {advanced && kind !== 'notification' && (
         <FormGroup
-          label={kind === 'downloadclient' ? 'Client Priority' : 'Indexer Priority'}
+          label={kind === 'downloadclient' ? t('Client Priority') : t('Indexer Priority')}
           help={
             kind === 'downloadclient'
-              ? 'Prioritize multiple Download Clients. Round-Robin is used for clients with the same priority.'
+              ? t(
+                  'Prioritize multiple Download Clients. Round-Robin is used for clients with the same priority.',
+                )
               : kind === 'indexer'
-                ? 'Indexer Priority from 1 (Highest) to 50 (Lowest). Default: 25. Used when grabbing releases as a tiebreaker for otherwise equal releases, Pagearr will still use all enabled indexers for RSS Sync and Searching'
-                : '1 is used first'
+                ? t(
+                    'Indexer Priority from 1 (Highest) to 50 (Lowest). Default: 25. Used when grabbing releases as a tiebreaker for otherwise equal releases, Pagearr will still use all enabled indexers for RSS Sync and Searching',
+                  )
+                : t('1 is used first')
           }
           error={fieldError('priority')}
         >
@@ -513,8 +546,8 @@ function EditModal({
       )}
       {advanced && kind === 'indexer' && (
         <FormGroup
-          label="Download Client"
-          help="Specify which download client is used for grabs from this indexer"
+          label={t('Download Client')}
+          help={t('Specify which download client is used for grabs from this indexer')}
         >
           {(id) => (
             <SelectInput
@@ -522,7 +555,7 @@ function EditModal({
               value={clientId}
               onChange={(e) => setClientId(Number(e.target.value))}
             >
-              <option value={0}>Any</option>
+              <option value={0}>{t('Any')}</option>
               {clients.data?.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -535,16 +568,16 @@ function EditModal({
       {kind === 'downloadclient' && (
         <>
           {check(
-            'Remove Completed',
+            t('Remove Completed'),
             removeCompleted,
             setRemoveCompleted,
-            'Remove imported downloads from download client history',
+            t('Remove imported downloads from download client history'),
           )}
           {check(
-            'Remove Failed',
+            t('Remove Failed'),
             removeFailed,
             setRemoveFailed,
-            'Remove failed downloads from download client history',
+            t('Remove failed downloads from download client history'),
           )}
         </>
       )}
@@ -552,7 +585,7 @@ function EditModal({
         <TagInput
           value={tags}
           onChange={setTags}
-          help="Only used for books with a matching tag. Leave blank to use it for all books."
+          help={t('Only used for books with a matching tag. Leave blank to use it for all books.')}
         />
       )}
     </Modal>

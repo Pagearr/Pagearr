@@ -6,6 +6,7 @@ import { Alert } from '../../components/Alert'
 import { Page, Section, ToolbarButton } from '../../components/Page'
 import { Cell, Label, Table } from '../../components/Table'
 import { formatDate } from '../../utils/format'
+import { t, ts, tx } from '../../i18n'
 
 type UpdateStatus = {
   currentVersion: string
@@ -27,7 +28,7 @@ export function UpdatesPage() {
 
   return (
     <Page
-      title="Updates"
+      title={t('Updates')}
       toolbar={
         <ToolbarButton
           icon={<RefreshCw size={20} />}
@@ -37,32 +38,39 @@ export function UpdatesPage() {
       }
     >
       {status.error && <Alert kind="danger">{status.error.message}</Alert>}
-      {s?.error && <Alert kind="warning">{s.error}</Alert>}
+      {s?.error && <Alert kind="warning">{ts(s.error)}</Alert>}
       {s && !s.error && (
         <Alert kind={s.updateAvailable ? 'info' : 'success'}>
           {s.updateAvailable
-            ? `Version ${s.latestVersion} is available. You run ${s.currentVersion}.`
-            : `You run the latest version (${s.currentVersion}).`}
+            ? t('Version {latest} is available. You run {current}.', {
+                latest: s.latestVersion ?? '',
+                current: s.currentVersion,
+              })
+            : t('You run the latest version ({current}).', { current: s.currentVersion })}
         </Alert>
       )}
-      <Section legend="How to update">
+      <Section legend={t('How to update')}>
         <p>
-          Pagearr does not update itself. Pull the new image and recreate the container, for example{' '}
-          <code>docker compose pull &amp;&amp; docker compose up -d</code>. On Unraid, use{' '}
-          <em>Check for Updates</em> on the Docker tab. Settings and the database in{' '}
-          <code>/config</code> are kept and migrated on start.
+          {tx(
+            'Pagearr does not update itself. Pull the new image and recreate the container, for example {command}. On Unraid, use {button} on the Docker tab. Settings and the database in {folder} are kept and migrated on start.',
+            {
+              command: <code>{'docker compose pull && docker compose up -d'}</code>,
+              button: <em>Check for Updates</em>,
+              folder: <code>/config</code>,
+            },
+          )}
         </p>
       </Section>
       {!!s?.releases.length && (
-        <Section legend="Published versions">
-          <Table columns={['Version', 'Published', '']}>
+        <Section legend={t('Published versions')}>
+          <Table columns={[t('Version'), t('Published'), '']}>
             {s.releases.map((r) => (
               <tr key={r.version}>
                 <Cell>{r.version}</Cell>
                 <Cell>{formatDate(r.published)}</Cell>
                 <Cell>
-                  {r.version === s.currentVersion && <Label kind="success">Installed</Label>}{' '}
-                  {r.preRelease && <Label kind="warning">Beta</Label>}
+                  {r.version === s.currentVersion && <Label kind="success">{t('Installed')}</Label>}{' '}
+                  {r.preRelease && <Label kind="warning">{t('Beta')}</Label>}
                 </Cell>
               </tr>
             ))}

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiError, del, post, put } from '../../api/client'
+import { languageName } from '../../utils/text'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, SelectInput, TextInput } from '../../components/Form'
@@ -12,13 +13,17 @@ import type { CustomFormat, FormatCondition, FormatConditionType } from './forma
 import type { Language } from './providerTypes'
 import styles from './Providers.module.css'
 import { useCustomFormats } from './useCustomFormats'
+import { t } from '../../i18n'
 
 const types: Record<FormatConditionType, { label: string; placeholder: string }> = {
-  releaseTitle: { label: 'Release Title', placeholder: 'Regular expression, e.g. \\bretail\\b' },
-  language: { label: 'Language', placeholder: '' },
-  indexer: { label: 'Indexer', placeholder: 'Indexer name' },
-  size: { label: 'Size (MB)', placeholder: 'Minimum-maximum, e.g. 50-500' },
-  protocol: { label: 'Protocol', placeholder: '' },
+  releaseTitle: {
+    label: t('Release Title'),
+    placeholder: t('Regular expression, e.g. \\bretail\\b'),
+  },
+  language: { label: t('Language'), placeholder: '' },
+  indexer: { label: t('Indexer'), placeholder: t('Indexer name') },
+  size: { label: t('Size (MB)'), placeholder: t('Minimum-maximum, e.g. 50-500') },
+  protocol: { label: t('Protocol'), placeholder: '' },
 }
 
 const newCondition: FormatCondition = {
@@ -33,12 +38,13 @@ export function CustomFormatsPage() {
   const [editing, setEditing] = useState<CustomFormat | null>(null)
 
   return (
-    <Page title="Custom Formats">
+    <Page title={t('Custom Formats')}>
       {formats.error && <Alert kind="danger">{formats.error.message}</Alert>}
       <Section plain>
         <p className={styles.intro}>
-          A custom format recognizes releases by title, language, indexer or size. Give it a score
-          in a quality profile to prefer or avoid those releases.
+          {t(
+            'A custom format recognizes releases by title, language, indexer or size. Give it a score in a quality profile to prefer or avoid those releases.',
+          )}
         </p>
         <div className={styles.grid}>
           {formats.data?.map((f) => (
@@ -59,7 +65,7 @@ export function CustomFormatsPage() {
           <button
             type="button"
             className={`${styles.card} ${styles.add}`}
-            aria-label="Add custom format"
+            aria-label={t('Add custom format')}
             onClick={() => setEditing({ id: 0, name: '', conditions: [newCondition] })}
           >
             <Plus size={32} />
@@ -108,7 +114,7 @@ function CustomFormatModal({ format, onClose }: { format: CustomFormat; onClose:
 
   return (
     <Modal
-      title={isNew ? 'Add Custom Format' : 'Edit Custom Format'}
+      title={isNew ? t('Add Custom Format') : t('Edit Custom Format')}
       onClose={onClose}
       footer={
         <>
@@ -119,29 +125,29 @@ function CustomFormatModal({ format, onClose }: { format: CustomFormat; onClose:
                 busy={remove.isPending}
                 onClick={() => (confirming ? remove.mutate() : setConfirming(true))}
               >
-                {confirming ? 'Confirm delete' : 'Delete'}
+                {confirming ? t('Confirm delete') : t('Delete')}
               </Button>
             )}
           </div>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
-            Save
+            {t('Save')}
           </Button>
         </>
       }
     >
       {error && <Alert kind="danger">{error.message}</Alert>}
-      <FormGroup label="Name" error={fieldError('name')}>
+      <FormGroup label={t('Name')} error={fieldError('name')}>
         {(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} />}
       </FormGroup>
-      <h3 className={styles.heading}>Conditions</h3>
+      <h3 className={styles.heading}>{t('Conditions')}</h3>
       <p className={styles.intro}>
-        One condition of each type must match. Required conditions must always match.
+        {t('One condition of each type must match. Required conditions must always match.')}
       </p>
       {conditions.map((c) => (
         <div key={c.key} className={styles.condition}>
           <SelectInput
-            aria-label="Condition type"
+            aria-label={t('Condition type')}
             value={c.type}
             onChange={(e) => {
               const type = e.target.value as FormatConditionType
@@ -149,15 +155,15 @@ function CustomFormatModal({ format, onClose }: { format: CustomFormat; onClose:
               change(c.key, { type, value })
             }}
           >
-            {Object.entries(types).map(([value, t]) => (
+            {Object.entries(types).map(([value, type]) => (
               <option key={value} value={value}>
-                {t.label}
+                {type.label}
               </option>
             ))}
           </SelectInput>
           {c.type === 'language' || c.type === 'protocol' ? (
             <SelectInput
-              aria-label="Value"
+              aria-label={t('Value')}
               value={c.value}
               onChange={(e) => change(c.key, { value: e.target.value })}
             >
@@ -166,7 +172,9 @@ function CustomFormatModal({ format, onClose }: { format: CustomFormat; onClose:
                     { code: 'usenet', value: 'Usenet' },
                     { code: 'torrent', value: 'Torrent' },
                   ]
-                : (languages.data ?? []).filter((l) => l.code !== 'any')
+                : (languages.data ?? [])
+                    .filter((l) => l.code !== 'any')
+                    .map((l) => ({ code: l.code, value: languageName(l.code) ?? l.value }))
               ).map((o) => (
                 <option key={o.code} value={o.code}>
                   {o.value}
@@ -175,24 +183,24 @@ function CustomFormatModal({ format, onClose }: { format: CustomFormat; onClose:
             </SelectInput>
           ) : (
             <TextInput
-              aria-label="Value"
+              aria-label={t('Value')}
               placeholder={types[c.type].placeholder}
               value={c.value}
               onChange={(e) => change(c.key, { value: e.target.value })}
             />
           )}
           <CheckInput
-            label="Negate"
+            label={t('Negate')}
             checked={c.negate}
             onChange={(e) => change(c.key, { negate: e.target.checked })}
           />
           <CheckInput
-            label="Required"
+            label={t('Required')}
             checked={c.required}
             onChange={(e) => change(c.key, { required: e.target.checked })}
           />
           <IconButton
-            title="Remove condition"
+            title={t('Remove condition')}
             onClick={() => setConditions((all) => all.filter((x) => x.key !== c.key))}
           >
             <X size={16} />
@@ -205,7 +213,7 @@ function CustomFormatModal({ format, onClose }: { format: CustomFormat; onClose:
           setConditions((all) => [...all, { ...newCondition, key: crypto.randomUUID() }])
         }
       >
-        Add Condition
+        {t('Add Condition')}
       </Button>
     </Modal>
   )

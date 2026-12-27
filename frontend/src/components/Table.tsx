@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { ReactNode, TdHTMLAttributes } from 'react'
 import styles from './Table.module.css'
+import { t } from '../i18n'
 
 /** Arr-style table: header row, hoverable body rows. */
 export function Table({ columns, children }: { columns: ReactNode[]; children: ReactNode }) {
@@ -41,7 +42,7 @@ export function SortHeader({
       onClick={onClick}
     >
       {label}
-      {active && <Icon size={12} aria-label={descending ? 'descending' : 'ascending'} />}
+      {active && <Icon size={12} aria-label={descending ? t('descending') : t('ascending')} />}
     </button>
   )
 }

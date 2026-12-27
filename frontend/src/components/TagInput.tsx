@@ -1,6 +1,7 @@
 import { FormGroup, TextInput } from './Form'
 import styles from './TagInput.module.css'
 import { useTags } from './useTags'
+import { t } from '../i18n'
 
 /** Comma-separated tags; existing ones can be added with a click. */
 export function TagInput({
@@ -20,12 +21,12 @@ export function TagInput({
 
   return (
     <FormGroup
-      label="Tags"
+      label={t('Tags')}
       error={error}
       help={
         <>
           {help}
-          {unused.length > 0 && ' Existing: '}
+          {unused.length > 0 && ` ${t('Existing:')} `}
           {unused.map((t) => (
             <button
               key={t.label}
@@ -45,7 +46,7 @@ export function TagInput({
         <TextInput
           id={id}
           value={value}
-          placeholder="kids, norwegian"
+          placeholder={t('kids, norwegian')}
           onChange={(e) => onChange(e.target.value)}
         />
       )}

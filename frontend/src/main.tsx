@@ -3,7 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { ApiError, urlBase } from './api/client'
-import { App } from './app/App'
+import { loadLanguage } from './i18n'
 import { authKey } from './features/auth/useAuth'
 import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
@@ -30,6 +30,10 @@ const queryClient: QueryClient = new QueryClient({
 
 // Applied before first paint so there is no flash of the wrong theme.
 document.documentElement.dataset.theme = localStorage.getItem('pagearr.theme') ?? 'dark'
+
+// The app is loaded after the language, so every module gets translated texts.
+await loadLanguage()
+const { App } = await import('./app/App')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

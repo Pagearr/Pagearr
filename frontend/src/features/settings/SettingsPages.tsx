@@ -13,16 +13,17 @@ import { AuthSettingsSection } from './AuthSettings'
 import styles from './Settings.module.css'
 import { copyText } from '../../utils/clipboard'
 import { settingsSections } from './settingsSections'
+import { t } from '../../i18n'
 
 export function SettingsIndexPage() {
   return (
-    <Page title="Settings">
+    <Page title={t('Settings')}>
       <div className={styles.index}>
         {settingsSections.map((s) => (
           <Link key={s.to} to={s.to} className={styles.indexItem}>
             <span className={styles.indexTitle}>
               {s.title}
-              {!s.ready && <span className={styles.badge}>Coming later</span>}
+              {!s.ready && <span className={styles.badge}>{t('Coming later')}</span>}
             </span>
             <span className={styles.indexText}>{s.text}</span>
           </Link>
@@ -53,22 +54,29 @@ export function GeneralSettingsPage() {
 
   const confirmReset = async () => {
     const ok = await confirmAction({
-      title: 'Reset API Key',
-      message:
+      title: t('Reset API Key'),
+      message: t(
         'Generate a new API key? Apps and scripts using the old key will stop working until you update them.',
-      confirmLabel: 'Reset',
+      ),
+      confirmLabel: t('Reset'),
       danger: true,
     })
     if (ok) reset.mutate()
   }
 
   return (
-    <Page title="General">
-      <Section legend="Security">
-        {host.error && <Alert kind="danger">Could not load settings: {host.error.message}</Alert>}
+    <Page title={t('General')}>
+      <Section legend={t('Security')}>
+        {host.error && (
+          <Alert kind="danger">
+            {t('Could not load settings: {error}', { error: host.error.message })}
+          </Alert>
+        )}
         <FormGroup
-          label="API Key"
-          help="Used by indexer managers, dashboards and scripts. Arr-compatible programs use this server with /arr at the end of the address."
+          label={t('API Key')}
+          help={t(
+            'Used by indexer managers, dashboards and scripts. Arr-compatible programs use this server with /arr at the end of the address.',
+          )}
           error={reset.error?.message}
         >
           {(id) => (
@@ -78,24 +86,24 @@ export function GeneralSettingsPage() {
                 readOnly
                 className="mono"
                 value={host.data?.apiKey ?? ''}
-                placeholder="Loading…"
+                placeholder={t('Loading…')}
               />
               <Button
                 icon={<Copy size={16} />}
                 onClick={copy}
                 disabled={!host.data}
-                title="Copy API key"
+                title={t('Copy API key')}
               >
-                {copied ? 'Copied' : 'Copy'}
+                {copied ? t('Copied') : t('Copy')}
               </Button>
               <Button
                 variant="danger"
                 icon={<RefreshCw size={16} />}
                 onClick={confirmReset}
                 busy={reset.isPending}
-                title="Generate a new API key"
+                title={t('Generate a new API key')}
               >
-                Reset
+                {t('Reset')}
               </Button>
             </div>
           )}

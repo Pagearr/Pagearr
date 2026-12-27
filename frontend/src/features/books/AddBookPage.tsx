@@ -13,6 +13,7 @@ import type { Book, BookMediaType, BookMetadata } from './bookTypes'
 import { mediaLabels } from './bookUtils'
 import { booksKey, useBookProfiles, useBookRootFolders, useBooks } from './useBooks'
 import styles from './Books.module.css'
+import { t } from '../../i18n'
 
 /** `?term=` comes from the header search; a new term starts a fresh page. */
 export function AddBookPage({ mediaType }: { mediaType: BookMediaType }) {
@@ -21,7 +22,7 @@ export function AddBookPage({ mediaType }: { mediaType: BookMediaType }) {
 }
 
 function AddBook({ mediaType, initialTerm }: { mediaType: BookMediaType; initialTerm: string }) {
-  const { plural, singular } = mediaLabels[mediaType]
+  const { plural } = mediaLabels[mediaType]
   const [input, setInput] = useState(initialTerm)
   const [term, setTerm] = useState(initialTerm)
   const [selected, setSelected] = useState<BookMetadata | null>(null)
@@ -43,11 +44,11 @@ function AddBook({ mediaType, initialTerm }: { mediaType: BookMediaType; initial
   }
 
   return (
-    <Page title={`Add New ${singular[0].toUpperCase()}${singular.slice(1)}`}>
+    <Page title={mediaType === 'book' ? t('Add New Book') : t('Add New Audiobook')}>
       <form className={styles.searchRow} onSubmit={submit}>
         <TextInput
-          aria-label="Title, author or ISBN"
-          placeholder="Title, author or ISBN"
+          aria-label={t('Title, author or ISBN')}
+          placeholder={t('Title, author or ISBN')}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           autoFocus
@@ -58,14 +59,14 @@ function AddBook({ mediaType, initialTerm }: { mediaType: BookMediaType; initial
           icon={<Search size={16} />}
           busy={results.isFetching}
         >
-          Search
+          {t('Search')}
         </Button>
       </form>
 
       {results.error && <Alert kind="warning">{results.error.message}</Alert>}
       {results.data?.length === 0 && (
         <Alert kind="info">
-          No {plural.toLowerCase()} found for “{term}”.
+          {t('No {items} found for “{term}”.', { items: plural.toLowerCase(), term })}
         </Alert>
       )}
 
@@ -83,7 +84,7 @@ function AddBook({ mediaType, initialTerm }: { mediaType: BookMediaType; initial
               <BookCover src={r.coverUrl} title={r.title} size={70} mediaType={mediaType} remote />
               <div>
                 <h3>
-                  {r.title} {added && <span className={styles.ok}>Already in library</span>}
+                  {r.title} {added && <span className={styles.ok}>{t('Already in library')}</span>}
                 </h3>
                 <div className={styles.muted}>
                   {[
@@ -151,30 +152,34 @@ function AddBookModal({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             busy={add.isPending}
             disabled={!folderId || !qualityProfileId}
             onClick={() => add.mutate()}
           >
-            Add
+            {t('Add')}
           </Button>
         </>
       }
     >
       {add.error && (
         <Alert kind="danger">
-          {add.error instanceof ApiError ? add.error.message : 'Could not add the book.'}
+          {add.error instanceof ApiError ? add.error.message : t('Could not add the book.')}
         </Alert>
       )}
       {folders.data?.length === 0 && (
         <Alert kind="warning">
-          No root folder for {mediaLabels[mediaType].plural.toLowerCase()} yet.{' '}
-          <Link to="/settings/mediamanagement">Add one under Settings → Media Management</Link>.
+          {t('No root folder for {items} yet.', {
+            items: mediaLabels[mediaType].plural.toLowerCase(),
+          })}{' '}
+          <Link to="/settings/mediamanagement">
+            {t('Add one under Settings → Media Management')}
+          </Link>
         </Alert>
       )}
-      <FormGroup label="Root Folder">
+      <FormGroup label={t('Root Folder')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -189,7 +194,7 @@ function AddBookModal({
           </SelectInput>
         )}
       </FormGroup>
-      <FormGroup label="Quality Profile">
+      <FormGroup label={t('Quality Profile')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -204,21 +209,21 @@ function AddBookModal({
           </SelectInput>
         )}
       </FormGroup>
-      <FormGroup label="Monitored">
+      <FormGroup label={t('Monitored')}>
         {(id) => (
           <CheckInput
             id={id}
-            label="Download automatically"
+            label={t('Download automatically')}
             checked={monitored}
             onChange={(e) => setMonitored(e.target.checked)}
           />
         )}
       </FormGroup>
-      <FormGroup label="Search">
+      <FormGroup label={t('Search')}>
         {(id) => (
           <CheckInput
             id={id}
-            label="Start search for missing book"
+            label={t('Start search for missing book')}
             checked={searchNow}
             onChange={(e) => setSearchNow(e.target.checked)}
           />

@@ -15,6 +15,7 @@ import { booksKey } from '../books/useBooks'
 import { formatDateTime } from '../../utils/format'
 import styles from '../activity/Activity.module.css'
 import { isCutoffUnmet, type Profile } from './cutoff'
+import { t, tn } from '../../i18n'
 
 function useWantedData() {
   const books = useQuery({ queryKey: [...booksKey, 'all'], queryFn: () => api<Book[]>('/book') })
@@ -56,7 +57,7 @@ function WantedTable({
       toolbar={
         <ToolbarButton
           icon={<Search size={20} />}
-          label={searchAll.running ? 'Searching…' : 'Search All'}
+          label={searchAll.running ? t('Searching…') : t('Search All')}
           disabled={searchAll.running || !books?.length}
           onClick={() => searchAll.run()}
         />
@@ -71,14 +72,26 @@ function WantedTable({
           <div className={styles.filters}>
             <TextInput
               type="search"
-              aria-label="Filter"
-              placeholder="Filter by title or author"
+              aria-label={t('Filter')}
+              placeholder={t('Filter by title or author')}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
-            <span className={styles.muted}>{books.length} books</span>
+            <span className={styles.muted}>
+              {tn('{count} book', '{count} books', books.length)}
+            </span>
           </div>
-          <Table columns={['Title', 'Author', 'Type', 'Profile', 'Format', 'Last Search', '']}>
+          <Table
+            columns={[
+              t('Title'),
+              t('Author'),
+              t('Type'),
+              t('Profile'),
+              t('Format'),
+              t('Last Search'),
+              '',
+            ]}
+          >
             {shown?.map((b) => (
               <tr key={b.id}>
                 <Cell>
@@ -93,16 +106,16 @@ function WantedTable({
                   {b.format ? (
                     <Label>{b.format.toUpperCase()}</Label>
                   ) : (
-                    <Label kind="danger">Missing</Label>
+                    <Label kind="danger">{t('Missing')}</Label>
                   )}
                 </Cell>
                 <Cell className={styles.nowrap}>{formatDateTime(b.lastSearch)}</Cell>
                 <Cell className={styles.actions}>
                   {queued.has(b.id) ? (
-                    <span className={styles.muted}>Search queued</span>
+                    <span className={styles.muted}>{t('Search queued')}</span>
                   ) : (
                     <IconButton
-                      title="Automatic search"
+                      title={t('Automatic search')}
                       disabled={search.isPending}
                       onClick={() => search.mutate(b.id)}
                     >
@@ -124,8 +137,8 @@ export function MissingPage() {
   return (
     <WantedTable
       error={books.error}
-      title="Missing"
-      empty="No missing books"
+      title={t('Missing')}
+      empty={t('No missing books')}
       profiles={profiles}
       books={books.data?.filter((b) => b.monitored && b.fileCount === 0)}
     />
@@ -137,8 +150,8 @@ export function CutoffUnmetPage() {
   return (
     <WantedTable
       error={books.error}
-      title="Cutoff Unmet"
-      empty="Every book meets its profile cutoff"
+      title={t('Cutoff Unmet')}
+      empty={t('Every book meets its profile cutoff')}
       profiles={profiles}
       books={books.data?.filter((b) => isCutoffUnmet(b, profiles.get(b.qualityProfileId)))}
     />

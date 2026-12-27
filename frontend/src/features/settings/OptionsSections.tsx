@@ -7,6 +7,7 @@ import { CheckInput, FormGroup, TextInput } from '../../components/Form'
 import { Section } from '../../components/Page'
 import type { DownloadClientOptions, IndexerOptions } from './providerTypes'
 import styles from './Providers.module.css'
+import { t } from '../../i18n'
 
 /** Loads /config/{name}, then renders the form once data is there. */
 function useConfig<T>(name: string) {
@@ -30,9 +31,9 @@ function SaveBar({
     <div className={styles.saveBar}>
       {save.error && <Alert kind="danger">{save.error.message}</Alert>}
       <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
-        Save
+        {t('Save')}
       </Button>
-      {save.isSuccess && ' Saved'}
+      {save.isSuccess && ` ${t('Saved')}`}
     </div>
   )
 }
@@ -67,26 +68,30 @@ function IndexerOptionsForm({ initial }: { initial: IndexerOptions }) {
     </FormGroup>
   )
   return (
-    <Section legend="Options">
+    <Section legend={t('Options')}>
       {num(
         'minimumAgeMinutes',
-        'Minimum Age (minutes)',
-        'Usenet only: Minimum age in minutes of NZBs before they are grabbed. Use this to give new releases time to propagate to your usenet provider.',
+        t('Minimum Age (minutes)'),
+        t(
+          'Usenet only: Minimum age in minutes of NZBs before they are grabbed. Use this to give new releases time to propagate to your usenet provider.',
+        ),
       )}
       {num(
         'retentionDays',
-        'Retention (days)',
-        'Usenet only: Set to zero to set for unlimited retention',
+        t('Retention (days)'),
+        t('Usenet only: Set to zero to set for unlimited retention'),
       )}
       {num(
         'maximumSizeMb',
-        'Maximum Size (MB)',
-        'Maximum size for a release to be grabbed in MB. Set to zero to set to unlimited.',
+        t('Maximum Size (MB)'),
+        t('Maximum size for a release to be grabbed in MB. Set to zero to set to unlimited.'),
       )}
       {num(
         'rssSyncIntervalMinutes',
         'RSS Sync Interval (minutes)',
-        'How often Pagearr reads new releases from your indexers, 10 to 120 minutes. Set to zero to disable (this will stop all automatic release grabbing from RSS).',
+        t(
+          'How often Pagearr reads new releases from your indexers, 10 to 120 minutes. Set to zero to disable (this will stop all automatic release grabbing from RSS).',
+        ),
       )}
       <SaveBar save={save} />
     </Section>
@@ -104,14 +109,14 @@ function DownloadClientOptionsForm({ initial }: { initial: DownloadClientOptions
   const save = useSaveConfig('downloadclient', draft)
   return (
     <>
-      <Section legend="Completed Download Handling">
+      <Section legend={t('Completed Download Handling')}>
         <FormGroup
-          label="Enable"
-          help="Automatically import completed downloads from download client"
+          label={t('Enable')}
+          help={t('Automatically import completed downloads from download client')}
         >
           {() => (
             <CheckInput
-              label="Enable"
+              label={t('Enable')}
               checked={draft.enableCompletedDownloadHandling}
               onChange={(e) =>
                 setDraft({ ...draft, enableCompletedDownloadHandling: e.target.checked })
@@ -120,14 +125,14 @@ function DownloadClientOptionsForm({ initial }: { initial: DownloadClientOptions
           )}
         </FormGroup>
       </Section>
-      <Section legend="Failed Download Handling">
+      <Section legend={t('Failed Download Handling')}>
         <FormGroup
-          label="Redownload"
-          help="Automatically search for and attempt to download a different release"
+          label={t('Redownload')}
+          help={t('Automatically search for and attempt to download a different release')}
         >
           {() => (
             <CheckInput
-              label="Redownload"
+              label={t('Redownload')}
               checked={draft.autoRedownloadFailed}
               onChange={(e) => setDraft({ ...draft, autoRedownloadFailed: e.target.checked })}
             />

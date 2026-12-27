@@ -39,6 +39,21 @@ a container smoke test and a Trivy image scan.
 - TypeScript: Prettier and oxlint; `strict` mode.
 - Database changes are new numbered FluentMigrator migrations. Never edit a released migration.
 
+## Translations
+
+Each language is one file in `frontend/src/i18n`, named after its code (`nb.json`). To add one, copy `nb.json` to for
+example `de.json` and translate the texts on the right. It shows up under Settings → UI by itself; no code is needed.
+
+- The English text is the key. Keep it exactly as it is.
+- Keep names in braces, such as `{name}`, but move them where your language needs them.
+- Texts with a number can have one form per plural category: `{ "one": "…", "few": "…", "other": "…" }`.
+- `ui` is the interface, `server` is text that comes from the backend.
+- Run `npm test` in `frontend`. It lists missing, outdated and broken texts.
+
+In code, write `t('Text')`, `tn('{count} book', '{count} books', n)` for numbers, `tx('Open {page}', { page: <Link … /> })`
+for elements inside a sentence, and `ts(text)` for text from the backend. New texts must be added to every language file.
+If you do not know the language, say so in the pull request and we will help.
+
 ## AI-assisted contributions
 
 Pagearr itself is made with help from Claude Code and reviewed by humans. AI tools are welcome, but you are responsible for every line you submit: read it, test it

@@ -1,5 +1,6 @@
 import type { Podcast } from '../../api/types'
 import type { Book } from '../books/bookTypes'
+import { t } from '../../i18n'
 
 export type Totals = {
   label: string
@@ -43,15 +44,15 @@ export function summarize(books: Book[], podcasts: Podcast[]) {
   return {
     totals: [
       bookTotals(
-        'Books',
+        t('Books'),
         books.filter((b) => b.mediaType === 'book'),
       ),
       bookTotals(
-        'Audiobooks',
+        t('Audiobooks'),
         books.filter((b) => b.mediaType === 'audiobook'),
       ),
       {
-        label: 'Podcast Episodes',
+        label: t('Podcast Episodes'),
         items: sum(podcasts, (p) => p.episodeCount),
         monitored: sum(podcasts, (p) => p.episodeFileCount + p.monitoredMissingCount),
         downloaded: sum(podcasts, (p) => p.episodeFileCount),
@@ -60,7 +61,7 @@ export function summarize(books: Book[], podcasts: Podcast[]) {
         size: sum(podcasts, (p) => p.sizeOnDisk),
       },
     ] satisfies Totals[],
-    formats: groups(books, (b) => (b.format ?? 'Unknown').toUpperCase()),
+    formats: groups(books, (b) => (b.format ?? t('Unknown')).toUpperCase()),
     authors: groups(books, (b) => b.authorName).slice(0, 10),
   }
 }

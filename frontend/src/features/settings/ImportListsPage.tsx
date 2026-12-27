@@ -8,6 +8,7 @@ import { FollowingSection } from '../authors/AuthorsPages'
 import { FollowModal } from '../authors/FollowModal'
 import { followsKey, useFollows } from '../authors/useFollows'
 import { booksKey } from '../books/useBooks'
+import { t } from '../../i18n'
 
 export function ImportListsPage() {
   const refresh = useCommand('RefreshAuthors', [followsKey, booksKey])
@@ -16,17 +17,17 @@ export function ImportListsPage() {
 
   return (
     <Page
-      title="Import Lists"
+      title={t('Import Lists')}
       toolbar={
         <>
           <ToolbarButton
             icon={<Plus size={20} />}
-            label="Add List"
+            label={t('Add List')}
             onClick={() => setAdding(true)}
           />
           <ToolbarButton
             icon={<RefreshCw size={20} />}
-            label={refresh.running ? 'Refreshing…' : 'Refresh Lists'}
+            label={refresh.running ? t('Refreshing…') : t('Refresh Lists')}
             disabled={refresh.running}
             onClick={() => refresh.run()}
           />
@@ -39,10 +40,11 @@ export function ImportListsPage() {
       {refresh.error && <Alert kind="danger">{refresh.error.message}</Alert>}
       <FollowingSection lists />
       {follows.data?.every((f) => f.kind !== 'list') && (
-        <EmptyState icon={<ScrollText size={28} />} title="No import lists yet">
+        <EmptyState icon={<ScrollText size={28} />} title={t('No import lists yet')}>
           <p>
-            Books on an Apple Books chart or a public list on Open Library or Hardcover are added to
-            the library on their own.
+            {t(
+              'Books on an Apple Books chart or a public list on Open Library or Hardcover are added to the library on their own.',
+            )}
           </p>
         </EmptyState>
       )}

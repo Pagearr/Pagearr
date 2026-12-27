@@ -15,6 +15,7 @@ import { navigation, type NavStatus } from './navigation'
 import { useLiveUpdates } from './useLiveUpdates'
 import { useTheme } from './useTheme'
 import styles from './AppShell.module.css'
+import { t } from '../i18n'
 
 export function AppShell() {
   const { theme, toggle } = useTheme()
@@ -33,14 +34,14 @@ export function AppShell() {
   return (
     <div className={styles.shell}>
       <a href={`${urlBase}${pathname}#main`} className={styles.skip}>
-        Skip to content
+        {t('Skip to content')}
       </a>
       <header className={styles.header}>
         <button
           type="button"
           className={styles.menuButton}
           onClick={() => setMenuOpen((o) => !o)}
-          aria-label="Toggle menu"
+          aria-label={t('Toggle menu')}
           aria-expanded={menuOpen}
         >
           <Menu size={18} />
@@ -56,8 +57,8 @@ export function AppShell() {
             href="https://buymeacoffee.com/revdal"
             target="_blank"
             rel="noreferrer"
-            title="Donate"
-            aria-label="Donate"
+            title={t('Donate')}
+            aria-label={t('Donate')}
           >
             <Heart size={17} />
           </a>
@@ -65,7 +66,7 @@ export function AppShell() {
             type="button"
             className={styles.iconButton}
             onClick={toggle}
-            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            title={theme === 'dark' ? t('Switch to light theme') : t('Switch to dark theme')}
           >
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
@@ -79,7 +80,7 @@ export function AppShell() {
 
       <nav
         className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ''}`}
-        aria-label="Main"
+        aria-label={t('Main')}
         onClick={() => setMenuOpen(false)}
       >
         {navigation.map((group) => (
@@ -191,7 +192,7 @@ function UserMenu({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={username ?? 'Menu'}
+        title={username ?? t('Menu')}
       >
         <User size={18} />
       </button>
@@ -205,14 +206,14 @@ function UserMenu({
             onClick={async () => {
               setOpen(false)
               const ok = await confirmAction({
-                title: 'Restart',
-                message: 'Are you sure you want to restart Pagearr?',
-                confirmLabel: 'Restart',
+                title: t('Restart'),
+                message: t('Are you sure you want to restart Pagearr?'),
+                confirmLabel: t('Restart'),
               })
               if (ok) restart.mutate()
             }}
           >
-            <RotateCw size={14} /> Restart
+            <RotateCw size={14} /> {t('Restart')}
           </button>
           {canLogout && (
             <button
@@ -223,7 +224,7 @@ function UserMenu({
                 onLogout()
               }}
             >
-              <LogOut size={14} /> Logout
+              <LogOut size={14} /> {t('Logout')}
             </button>
           )}
         </div>

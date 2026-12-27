@@ -25,6 +25,7 @@ These are providers. Create one class with a settings class; it is found by itse
 interface is made from the `[Field]` attributes. `src/Pagearr.Core/Notifications/Discord.cs` is a short example.
 
 - Implement `IIndexer`, `IDownloadClient`, `INotification` or `IMetadataProvider` (see `Providers/Contracts.cs`).
+- Add the labels and help texts to the language files, see [Translations](../CONTRIBUTING.md#translations).
 - Mark secrets with the password field type, so they never leave the server.
 - A download client must never touch downloads outside Pagearr's own categories.
 - Test against a fake HTTP handler, like the existing provider tests.

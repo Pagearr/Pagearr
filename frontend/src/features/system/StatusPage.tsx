@@ -7,7 +7,9 @@ import { DescriptionList } from '../../components/Form'
 import { Page, Section } from '../../components/Page'
 import { Cell, Label, ProgressBar, Table } from '../../components/Table'
 import { formatBytes, formatDateTime } from '../../utils/format'
+import { mediaNames } from '../books/bookUtils'
 import { formatUptime } from './uptime'
+import { t, ts } from '../../i18n'
 
 export function StatusPage() {
   const status = useQuery({
@@ -31,32 +33,36 @@ export function StatusPage() {
   })
 
   return (
-    <Page title="Status">
-      <Section plain legend="Health">
+    <Page title={t('Status')}>
+      <Section plain legend={t('Health')}>
         {health.data?.length === 0 && (
-          <Alert kind="success">No issues with your configuration.</Alert>
+          <Alert kind="success">{t('No issues with your configuration.')}</Alert>
         )}
         {health.data?.map((h, i) => (
           <Alert
             key={i}
             kind={h.type === 'error' ? 'danger' : h.type === 'warning' ? 'warning' : 'info'}
           >
-            {h.message}
-            {h.hint && <div>{h.hint}</div>}
+            {ts(h.message)}
+            {h.hint && <div>{ts(h.hint)}</div>}
           </Alert>
         ))}
       </Section>
-      <Section legend="Disk Space">
+      <Section legend={t('Disk Space')}>
         {!!roots.data?.length && (
-          <Table columns={['Location', 'Type', 'Free Space', 'Total Space', '']}>
+          <Table columns={[t('Location'), t('Type'), t('Free Space'), t('Total Space'), '']}>
             {roots.data.map((r) => (
               <tr key={r.id}>
                 <Cell>
                   <code>{r.path}</code>
                 </Cell>
-                <Cell>Root folder ({r.mediaType})</Cell>
+                <Cell>{t('Root folder ({type})', { type: mediaNames[r.mediaType] })}</Cell>
                 <Cell>
-                  {r.accessible ? formatBytes(r.freeSpace) : <Label kind="danger">Missing</Label>}
+                  {r.accessible ? (
+                    formatBytes(r.freeSpace)
+                  ) : (
+                    <Label kind="danger">{t('Missing')}</Label>
+                  )}
                 </Cell>
                 <Cell>{formatBytes(r.totalSpace)}</Cell>
                 <Cell>
@@ -71,20 +77,20 @@ export function StatusPage() {
                 <Cell>
                   <code>{w.path}</code>
                 </Cell>
-                <Cell>Watched folder ({w.mediaType})</Cell>
-                <Cell>{w.accessible ? '-' : <Label kind="danger">Missing</Label>}</Cell>
+                <Cell>{t('Watched folder ({type})', { type: mediaNames[w.mediaType] })}</Cell>
+                <Cell>{w.accessible ? '-' : <Label kind="danger">{t('Missing')}</Label>}</Cell>
                 <Cell>-</Cell>
                 <Cell />
               </tr>
             ))}
           </Table>
         )}
-        {roots.data?.length === 0 && <Alert kind="info">No root folders yet.</Alert>}
+        {roots.data?.length === 0 && <Alert kind="info">{t('No root folders yet.')}</Alert>}
       </Section>
-      <Section legend="Download Clients">
-        {clients.data?.length === 0 && <Alert kind="info">No download clients yet.</Alert>}
+      <Section legend={t('Download Clients')}>
+        {clients.data?.length === 0 && <Alert kind="info">{t('No download clients yet.')}</Alert>}
         {!!clients.data?.length && (
-          <Table columns={['Name', 'Type', 'Status', 'Last Error']}>
+          <Table columns={[t('Name'), t('Type'), t('Status'), t('Last Error')]}>
             {clients.data.map((c) => {
               const down = !!c.disabledUntil && new Date(c.disabledUntil) > now
               return (
@@ -93,57 +99,64 @@ export function StatusPage() {
                   <Cell>{c.implementationName}</Cell>
                   <Cell>
                     {!c.enabled ? (
-                      <Label>Disabled</Label>
+                      <Label>{t('Disabled')}</Label>
                     ) : down ? (
                       <Label kind="danger">
-                        Unavailable until {formatDateTime(c.disabledUntil)}
+                        {t('Unavailable until {time}', { time: formatDateTime(c.disabledUntil) })}
                       </Label>
                     ) : (
                       <Label kind="success">OK</Label>
                     )}
                   </Cell>
-                  <Cell>{down ? c.lastError : '-'}</Cell>
+                  <Cell>{down && c.lastError ? ts(c.lastError) : '-'}</Cell>
                 </tr>
               )
             })}
           </Table>
         )}
       </Section>
-      <Section legend="About">
-        {status.error && <Alert kind="danger">Could not load status: {status.error.message}</Alert>}
+      <Section legend={t('About')}>
+        {status.error && (
+          <Alert kind="danger">
+            {t('Could not load status: {error}', { error: status.error.message })}
+          </Alert>
+        )}
         {s && (
           <DescriptionList
             items={[
-              ['Version', s.version],
+              [t('Version'), s.version],
               ['.NET', s.runtimeVersion],
-              ['Operating system', `${s.osDescription} (${s.architecture})`],
-              ['Docker', s.isDocker ? 'Yes' : 'No'],
-              ['Config folder', <code key="c">{s.configFolder}</code>],
+              [t('Operating system'), `${s.osDescription} (${s.architecture})`],
+              ['Docker', s.isDocker ? t('Yes') : t('No')],
+              [t('Config folder'), <code key="c">{s.configFolder}</code>],
               [
-                'Database',
-                `${s.databaseType} ${s.databaseVersion} (migration ${s.migrationVersion})`,
+                t('Database'),
+                `${s.databaseType} ${s.databaseVersion} (${t('migration {number}', { number: s.migrationVersion })})`,
               ],
               [
-                'Started',
-                `${new Date(s.startTime).toLocaleString()} (up ${formatUptime(new Date(s.startTime), now)})`,
+                t('Started'),
+                t('{time} (up {uptime})', {
+                  time: formatDateTime(s.startTime),
+                  uptime: formatUptime(new Date(s.startTime), now),
+                }),
               ],
             ]}
           />
         )}
       </Section>
-      <Section legend="More info">
+      <Section legend={t('More info')}>
         <DescriptionList
           items={[
             [
-              'Source',
+              t('Source'),
               <a key="s" href="https://github.com/Pagearr/Pagearr" target="_blank" rel="noreferrer">
-                github.com/Pagearr/Pagearr
+                {'github.com/Pagearr/Pagearr'}
               </a>,
             ],
             [
-              'Support',
+              t('Support'),
               <a key="b" href="https://buymeacoffee.com/revdal" target="_blank" rel="noreferrer">
-                Buy me a coffee
+                {t('Buy me a coffee')}
               </a>,
             ],
           ]}

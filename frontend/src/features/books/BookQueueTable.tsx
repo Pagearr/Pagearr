@@ -12,6 +12,7 @@ import type { BookQueueItem } from './bookTypes'
 import { queueStatus } from './bookUtils'
 import { bookQueueKey } from './useBooks'
 import styles from './Books.module.css'
+import { t, ts, tx } from '../../i18n'
 
 export function QueueStatus({ item }: { item: BookQueueItem }) {
   const [label, kind] = queueStatus[item.status]
@@ -19,7 +20,7 @@ export function QueueStatus({ item }: { item: BookQueueItem }) {
   return (
     <>
       <Label kind={kind}>{label}</Label>
-      {showMessage && <div className={styles.errorText}>{item.message}</div>}
+      {showMessage && <div className={styles.errorText}>{ts(item.message!)}</div>}
     </>
   )
 }
@@ -41,7 +42,7 @@ export function BookQueueActions({ item }: { item: BookQueueItem }) {
     <>
       {item.canPause && (
         <IconButton
-          title={paused ? 'Resume' : 'Pause'}
+          title={paused ? t('Resume') : t('Pause')}
           disabled={action.isPending}
           onClick={() => action.mutate(paused ? 'resume' : 'pause')}
         >
@@ -50,7 +51,7 @@ export function BookQueueActions({ item }: { item: BookQueueItem }) {
       )}
       {blocked && (
         <IconButton
-          title="Retry import"
+          title={t('Retry import')}
           disabled={action.isPending}
           onClick={() => action.mutate('retry')}
         >
@@ -58,22 +59,22 @@ export function BookQueueActions({ item }: { item: BookQueueItem }) {
         </IconButton>
       )}
       {(blocked || item.status === 'completed') && (
-        <IconButton title="Manual import" onClick={() => setImporting(true)}>
+        <IconButton title={t('Manual import')} onClick={() => setImporting(true)}>
           <FolderInput size={16} />
         </IconButton>
       )}
-      <IconButton title="Remove" onClick={() => setRemoving(true)}>
+      <IconButton title={t('Remove')} onClick={() => setRemoving(true)}>
         <X size={16} />
       </IconButton>
       {action.error && (
         <div className={styles.errorText}>
-          {action.error instanceof ApiError ? action.error.message : 'Action failed.'}
+          {action.error instanceof ApiError ? action.error.message : t('Action failed.')}
         </div>
       )}
       {removing && <RemoveModal item={item} onClose={() => setRemoving(false)} />}
       {importing && (
         <ManualImportModal
-          title={`Manual import - ${item.title}`}
+          title={t('Manual import - {name}', { name: item.title })}
           filesUrl={`/queue/book/${item.id}/import`}
           importUrl={`/queue/book/${item.id}/import`}
           mediaType={item.mediaType}
@@ -101,32 +102,30 @@ function RemoveModal({ item, onClose }: { item: BookQueueItem; onClose: () => vo
 
   return (
     <Modal
-      title="Remove from queue"
+      title={t('Remove from queue')}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
-            Remove
+            {t('Remove')}
           </Button>
         </>
       }
     >
       {remove.error && (
         <Alert kind="danger">
-          {remove.error instanceof ApiError ? remove.error.message : 'Could not remove.'}
+          {remove.error instanceof ApiError ? remove.error.message : t('Could not remove.')}
         </Alert>
       )}
-      <p>
-        Remove <strong>{item.title}</strong> from the queue?
-      </p>
+      <p>{tx('Remove {name} from the queue?', { name: <strong>{item.title}</strong> })}</p>
       <CheckInput
-        label="Remove from download client"
+        label={t('Remove from download client')}
         checked={removeFromClient}
         onChange={(e) => setRemoveFromClient(e.target.checked)}
       />
       <CheckInput
-        label="Blocklist release"
+        label={t('Blocklist release')}
         checked={blocklist}
         onChange={(e) => setBlocklist(e.target.checked)}
       />

@@ -11,6 +11,7 @@ import { formatBytes } from '../../utils/format'
 import type { BookMediaType, BookMetadata } from './bookTypes'
 import { mediaLabels } from './bookUtils'
 import { booksKey, useBookProfiles, useBookRootFolders } from './useBooks'
+import { t, tn } from '../../i18n'
 
 type Unmapped = {
   path: string
@@ -64,7 +65,7 @@ export function ImportLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
             existingPath: u.path,
           })
         } catch (e) {
-          failed.push(`${u.relativePath}: ${e instanceof ApiError ? e.message : 'failed'}`)
+          failed.push(`${u.relativePath}: ${e instanceof ApiError ? e.message : t('failed')}`)
         }
       }
       return failed
@@ -81,18 +82,21 @@ export function ImportLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
     setChoices((all) => ({ ...all, [path]: choice }))
 
   return (
-    <Page title={`Library Import: ${plural}`}>
+    <Page title={t('Library Import: {items}', { items: plural })}>
       <p>
-        Folders in the root folder that are not in Pagearr yet. Pick the right match and import; the
-        files stay where they are.
+        {t(
+          'Folders in the root folder that are not in Pagearr yet. Pick the right match and import; the files stay where they are.',
+        )}
       </p>
       {folders.data?.length === 0 && (
         <Alert kind="warning">
-          No root folder for {plural.toLowerCase()} yet.{' '}
-          <Link to="/settings/mediamanagement">Add one under Settings → Media Management</Link>.
+          {t('No root folder for {items} yet.', { items: plural.toLowerCase() })}{' '}
+          <Link to="/settings/mediamanagement">
+            {t('Add one under Settings → Media Management')}
+          </Link>
         </Alert>
       )}
-      <FormGroup label="Root Folder">
+      <FormGroup label={t('Root Folder')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -107,7 +111,7 @@ export function ImportLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
           </SelectInput>
         )}
       </FormGroup>
-      <FormGroup label="Quality Profile">
+      <FormGroup label={t('Quality Profile')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -122,10 +126,10 @@ export function ImportLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
           </SelectInput>
         )}
       </FormGroup>
-      <FormGroup label="Monitor">
+      <FormGroup label={t('Monitor')}>
         {() => (
           <CheckInput
-            label="Search for upgrades and missing files"
+            label={t('Search for upgrades and missing files')}
             checked={monitored}
             onChange={(e) => setMonitored(e.target.checked)}
           />
@@ -139,11 +143,11 @@ export function ImportLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
         </Alert>
       ))}
       {unmapped.data?.length === 0 && (
-        <Alert kind="info">Every folder in this root folder is already in Pagearr.</Alert>
+        <Alert kind="info">{t('Every folder in this root folder is already in Pagearr.')}</Alert>
       )}
       {!!unmapped.data?.length && (
         <>
-          <Table columns={['', 'Folder', 'Files', 'Match']}>
+          <Table columns={['', t('Folder'), t('Files'), t('Match')]}>
             {unmapped.data.map((u) => (
               <ImportRow
                 key={u.path}
@@ -160,7 +164,7 @@ export function ImportLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
             disabled={chosen.length === 0 || !qualityProfileId}
             onClick={() => run.mutate()}
           >
-            Import {chosen.length} {chosen.length === 1 ? 'folder' : 'folders'}
+            {tn('Import {count} folder', 'Import {count} folders', chosen.length)}
           </Button>
         </>
       )}
@@ -199,7 +203,7 @@ function ImportRow({
       <Cell>
         <input
           type="checkbox"
-          aria-label={`Import ${folder.relativePath}`}
+          aria-label={t('Import {name}', { name: folder.relativePath })}
           checked={current.include && !!current.foreignId}
           disabled={!current.foreignId}
           onChange={(e) => onChange({ ...current, include: e.target.checked })}
@@ -210,12 +214,12 @@ function ImportRow({
         {folder.fileCount} · {formatBytes(folder.size)}
       </Cell>
       <Cell>
-        {matches.isLoading && 'Searching…'}
-        {matches.error && 'Lookup failed'}
-        {matches.data?.length === 0 && 'No match found'}
+        {matches.isLoading && t('Searching…')}
+        {matches.error && t('Lookup failed')}
+        {matches.data?.length === 0 && t('No match found')}
         {!!matches.data?.length && (
           <SelectInput
-            aria-label={`Match for ${folder.relativePath}`}
+            aria-label={t('Match for {name}', { name: folder.relativePath })}
             value={current.foreignId ?? ''}
             onChange={(e) => onChange({ include: true, foreignId: e.target.value })}
           >

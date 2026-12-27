@@ -29,13 +29,18 @@ import { UiSettingsPage } from '../features/settings/UiSettingsPage'
 import { StatisticsPage } from '../features/system/StatisticsPage'
 import { StatusPage } from '../features/system/StatusPage'
 import { AppShell } from './AppShell'
+import { t } from '../i18n'
 
 export function App() {
   const auth = useAuthStatus()
 
   if (auth.isPending) return null
   if (auth.error) {
-    return <p style={{ padding: 24 }}>Cannot reach the Pagearr server: {auth.error.message}</p>
+    return (
+      <p style={{ padding: 24 }}>
+        {t('Cannot reach the Pagearr server: {error}', { error: auth.error.message })}
+      </p>
+    )
   }
   if (auth.data.setupRequired) return <AuthPage mode="setup" />
   if (!auth.data.authenticated) return <AuthPage mode="login" status={auth.data} />
@@ -99,7 +104,9 @@ export function App() {
         <Route path="system/updates" element={<UpdatesPage />} />
         <Route
           path="*"
-          element={<NotBuilt title="Page not found" description="This page does not exist." />}
+          element={
+            <NotBuilt title={t('Page not found')} description={t('This page does not exist.')} />
+          }
         />
       </Route>
     </Routes>

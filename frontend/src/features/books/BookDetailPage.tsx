@@ -45,6 +45,7 @@ import {
   useBookQueue,
 } from './useBooks'
 import styles from './Books.module.css'
+import { t, tn, tx } from '../../i18n'
 
 export function BookDetailPage() {
   const id = Number(useParams().id)
@@ -83,7 +84,7 @@ export function BookDetailPage() {
 
   if (book.error)
     return (
-      <Page title="Book">
+      <Page title={t('Book')}>
         <Alert kind="danger">{book.error.message}</Alert>
       </Page>
     )
@@ -108,14 +109,14 @@ export function BookDetailPage() {
           busy={toggle.isPending}
           facts={[b.year, b.series, languageName(b.language), b.isbn && `ISBN ${b.isbn}`]}
         >
-          <HeroChip icon={Folder} title="Path">
+          <HeroChip icon={Folder} title={t('Path')}>
             {b.path}
           </HeroChip>
-          <HeroChip icon={HardDrive} title="Size on disk">
-            {b.fileCount === 1 ? '1 file' : `${b.fileCount} files`}
+          <HeroChip icon={HardDrive} title={t('Size on disk')}>
+            {tn('{count} file', '{count} files', b.fileCount)}
             {b.sizeOnDisk > 0 && `, ${formatBytes(b.sizeOnDisk)}`}
           </HeroChip>
-          <HeroChip icon={SlidersHorizontal} title="Quality profile">
+          <HeroChip icon={SlidersHorizontal} title={t('Quality profile')}>
             {profiles.data?.find((p) => p.id === b.qualityProfileId)?.name ?? '-'}
           </HeroChip>
         </DetailHero>
@@ -124,63 +125,63 @@ export function BookDetailPage() {
         <>
           <ToolbarButton
             icon={<RefreshCw size={20} />}
-            label="Rescan"
+            label={t('Rescan')}
             onClick={() => rescan.run(b.id)}
             disabled={rescan.running}
           />
           <ToolbarButton
             icon={<Search size={20} />}
-            label="Search"
+            label={t('Search')}
             onClick={() => search.run(b.id)}
             disabled={search.running}
           />
           <ToolbarButton
             icon={<UserSearch size={20} />}
-            label="Manual Search"
+            label={t('Manual Search')}
             onClick={() => setManual(true)}
           />
           {b.series && (
             <ToolbarButton
               icon={<BellPlus size={20} />}
-              label="Follow Series"
+              label={t('Follow Series')}
               onClick={() => setFollowing(true)}
             />
           )}
           <ToolbarSeparator />
           <ToolbarButton
             icon={<FolderPen size={20} />}
-            label="Preview Rename"
+            label={t('Preview Rename')}
             onClick={() => setRenaming(true)}
             disabled={b.fileCount === 0}
           />
           <ToolbarButton
             icon={<Files size={20} />}
-            label="Manage Files"
+            label={t('Manage Files')}
             onClick={() => setManaging(true)}
             disabled={b.fileCount === 0}
           />
           <ToolbarSeparator />
           <ToolbarButton
             icon={<Pencil size={20} />}
-            label="Edit"
+            label={t('Edit')}
             onClick={() => setEditing(true)}
           />
           <ToolbarButton
             icon={<Trash2 size={20} />}
-            label="Delete"
+            label={t('Delete')}
             onClick={() => setDeleting(true)}
           />
         </>
       }
     >
       {error && <Alert kind="danger">{error.message}</Alert>}
-      {search.running && <Alert kind="info">Searching...</Alert>}
+      {search.running && <Alert kind="info">{t('Searching...')}</Alert>}
 
       <DetailOverview text={plainText(b.description)} />
 
       {mine.length > 0 && (
-        <Section plain legend="Queue">
-          <Table columns={['Release', 'Client', 'Status']}>
+        <Section plain legend={t('Queue')}>
+          <Table columns={[t('Release'), t('Client'), t('Status')]}>
             {mine.map((q) => (
               <tr key={q.id}>
                 <Cell>{q.title}</Cell>
@@ -194,10 +195,10 @@ export function BookDetailPage() {
         </Section>
       )}
 
-      <Section plain legend="Files">
-        {files.data?.length === 0 && <p className={styles.muted}>No files.</p>}
+      <Section plain legend={t('Files')}>
+        {files.data?.length === 0 && <p className={styles.muted}>{t('No files.')}</p>}
         {!!files.data?.length && (
-          <Table columns={['Path', 'Format', 'Size', 'Added', '']}>
+          <Table columns={[t('Path'), t('Format'), t('Size'), t('Added'), '']}>
             {files.data.map((f) => (
               <tr key={f.id}>
                 <Cell>{f.path}</Cell>
@@ -208,12 +209,12 @@ export function BookDetailPage() {
                 <Cell>{formatDate(f.dateAdded)}</Cell>
                 <Cell className={styles.actions}>
                   <IconButton
-                    title="Delete file"
+                    title={t('Delete file')}
                     onClick={async () => {
                       const ok = await confirmAction({
-                        title: 'Delete File',
-                        message: `Delete this file from disk?\n\n${f.path}`,
-                        confirmLabel: 'Delete',
+                        title: t('Delete File'),
+                        message: `${t('Delete this file from disk?')}\n\n${f.path}`,
+                        confirmLabel: t('Delete'),
                         danger: true,
                       })
                       if (ok) deleteFile.mutate(f.id)
@@ -268,29 +269,29 @@ function EditBookModal({ book, onClose }: { book: Book; onClose: () => void }) {
 
   return (
     <Modal
-      title={`Edit - ${book.title}`}
+      title={t('Edit - {name}', { name: book.title })}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
-            Save
+            {t('Save')}
           </Button>
         </>
       }
     >
       {save.error && <Alert kind="danger">{save.error.message}</Alert>}
-      <FormGroup label="Monitored">
+      <FormGroup label={t('Monitored')}>
         {(id) => (
           <CheckInput
             id={id}
-            label="Download automatically"
+            label={t('Download automatically')}
             checked={monitored}
             onChange={(e) => setMonitored(e.target.checked)}
           />
         )}
       </FormGroup>
-      <FormGroup label="Quality Profile">
+      <FormGroup label={t('Quality Profile')}>
         {(id) => (
           <SelectInput
             id={id}
@@ -308,7 +309,7 @@ function EditBookModal({ book, onClose }: { book: Book; onClose: () => void }) {
       <TagInput
         value={tags}
         onChange={setTags}
-        help="Decides which indexers, clients, profiles and notifications are used."
+        help={t('Decides which indexers, clients, profiles and notifications are used.')}
       />
     </Modal>
   )
@@ -336,32 +337,37 @@ function DeleteBookModal({
 
   return (
     <Modal
-      title={`Delete - ${book.title}`}
+      title={t('Delete - {name}', { name: book.title })}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
-            Delete
+            {t('Delete')}
           </Button>
         </>
       }
     >
       {remove.error && (
         <Alert kind="danger">
-          {remove.error instanceof ApiError ? remove.error.message : 'Could not delete.'}
+          {remove.error instanceof ApiError ? remove.error.message : t('Could not delete.')}
         </Alert>
       )}
-      <p>
-        Remove <strong>{book.title}</strong> from Pagearr?
-      </p>
+      <p>{tx('Remove {name} from Pagearr?', { name: <strong>{book.title}</strong> })}</p>
       <CheckInput
-        label={`Also delete ${book.fileCount} file(s) in ${book.path}`}
+        label={tn(
+          'Also delete {count} file in {path}',
+          'Also delete {count} files in {path}',
+          book.fileCount,
+          { path: book.path },
+        )}
         checked={deleteFiles}
         onChange={(e) => setDeleteFiles(e.target.checked)}
       />
       {deleteFiles && (
-        <Alert kind="warning">The files are deleted permanently. This cannot be undone.</Alert>
+        <Alert kind="warning">
+          {t('The files are deleted permanently. This cannot be undone.')}
+        </Alert>
       )}
     </Modal>
   )

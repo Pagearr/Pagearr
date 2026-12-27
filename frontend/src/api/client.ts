@@ -1,3 +1,5 @@
+import { ts } from '../i18n'
+
 /** Error from the Pagearr API, built from an RFC 7807 problem response when there is one. */
 export class ApiError extends Error {
   readonly status: number
@@ -30,8 +32,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     const problem = await response.json().catch(() => null)
     throw new ApiError(
       response.status,
-      problem?.detail ?? problem?.title ?? `Request failed (${response.status})`,
-      problem?.errors ?? {},
+      ts(problem?.detail ?? problem?.title ?? `Request failed (${response.status})`),
+      Object.fromEntries(
+        Object.entries((problem?.errors ?? {}) as Record<string, string[]>).map(
+          ([field, messages]) => [field, messages.map(ts)],
+        ),
+      ),
     )
   }
 

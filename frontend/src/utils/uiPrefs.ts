@@ -1,10 +1,12 @@
 export type UiPrefs = {
+  /** A language code, or empty to follow the browser. */
+  language: string
   shortDate: 'locale' | 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD'
   timeFormat: 'locale' | '24' | '12'
 }
 
 const key = 'pagearr.ui'
-const defaults: UiPrefs = { shortDate: 'locale', timeFormat: 'locale' }
+const defaults: UiPrefs = { language: '', shortDate: 'locale', timeFormat: 'locale' }
 
 export function loadUiPrefs(): UiPrefs {
   try {

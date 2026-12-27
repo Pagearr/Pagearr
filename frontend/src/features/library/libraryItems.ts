@@ -1,6 +1,7 @@
 import type { Podcast } from '../../api/types'
 import { plainText } from '../../utils/text'
 import type { Book } from '../books/bookTypes'
+import { t } from '../../i18n'
 
 export type LibraryState = 'downloaded' | 'downloading' | 'missing' | 'unmonitored'
 
@@ -34,10 +35,10 @@ export function bookState(book: Book, downloading: boolean): LibraryState {
 }
 
 const stateText: Record<LibraryState, string> = {
-  downloaded: 'Downloaded',
-  downloading: 'Downloading',
-  missing: 'Missing',
-  unmonitored: 'Unmonitored',
+  downloaded: t('Downloaded'),
+  downloading: t('Downloading'),
+  missing: t('Missing'),
+  unmonitored: t('Unmonitored'),
 }
 
 export function bookItem(book: Book, cover: string, downloading: boolean): LibraryItem {
@@ -73,17 +74,20 @@ export function podcastItem(podcast: Podcast, cover: string): LibraryItem {
     title: podcast.title,
     author: podcast.author ?? '',
     year: null,
-    meta: `${podcast.episodeFileCount}/${podcast.episodeCount} episodes`,
+    meta: t('{files}/{count} episodes', {
+      files: podcast.episodeFileCount,
+      count: podcast.episodeCount,
+    }),
     overview: plainText(podcast.description),
     cover,
     monitored: podcast.monitored,
     state,
     badge: podcast.lastRefreshError
-      ? 'Feed error'
+      ? t('Feed error')
       : state === 'missing'
-        ? `${podcast.monitoredMissingCount} missing`
+        ? t('{count} missing', { count: podcast.monitoredMissingCount })
         : state === 'downloaded'
-          ? 'Up to date'
+          ? t('Up to date')
           : stateText[state],
     problem: podcast.lastRefreshError ?? undefined,
     have: podcast.episodeFileCount,
@@ -112,20 +116,20 @@ export type SortKey = 'title' | 'author' | 'year' | 'state' | 'size' | 'added'
 export type FilterKey = 'all' | 'monitored' | 'unmonitored' | 'downloaded' | 'missing'
 
 export const ruleFields = {
-  title: 'Title',
-  author: 'Author',
-  year: 'Year',
-  state: 'Status',
-  format: 'Format',
-  tags: 'Tag',
+  title: t('Title'),
+  author: t('Author'),
+  year: t('Year'),
+  state: t('Status'),
+  format: t('Format'),
+  tags: t('Tag'),
 } as const
 export const ruleTests = {
   contains: 'contains',
-  notContains: 'does not contain',
+  notContains: t('does not contain'),
   is: 'is',
-  isNot: 'is not',
-  min: 'is at least',
-  max: 'is at most',
+  isNot: t('is not'),
+  min: t('is at least'),
+  max: t('is at most'),
 } as const
 export type FilterRule = {
   field: keyof typeof ruleFields

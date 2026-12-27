@@ -11,6 +11,7 @@ import { Page, Section, ToolbarButton } from '../../components/Page'
 import { Cell, IconButton, Label, Table } from '../../components/Table'
 import { formatBytes, formatDateTime, formatInterval } from '../../utils/format'
 import styles from './System.module.css'
+import { t, ts, tx } from '../../i18n'
 
 export function TasksPage() {
   const tasks = useQuery({
@@ -20,10 +21,10 @@ export function TasksPage() {
   })
 
   return (
-    <Page title="Tasks">
-      <Section legend="Scheduled">
+    <Page title={t('Tasks')}>
+      <Section legend={t('Scheduled')}>
         {tasks.error && <Alert kind="danger">{tasks.error.message}</Alert>}
-        <Table columns={['Name', 'Interval', 'Last Execution', 'Next Execution', '']}>
+        <Table columns={[t('Name'), t('Interval'), t('Last Execution'), t('Next Execution'), '']}>
           {tasks.data?.map((t) => (
             <TaskRow key={t.name} task={t} />
           ))}
@@ -39,13 +40,14 @@ function TaskRow({ task }: { task: ScheduledTask }) {
   return (
     <tr>
       <Cell>
-        {task.displayName} {command.error && <Label kind="danger">{command.error.message}</Label>}
+        {ts(task.displayName)}{' '}
+        {command.error && <Label kind="danger">{command.error.message}</Label>}
       </Cell>
       <Cell>{formatInterval(task.intervalMinutes)}</Cell>
       <Cell>{formatDateTime(task.lastExecution)}</Cell>
       <Cell>
         {running ? (
-          <Label kind="primary">Running</Label>
+          <Label kind="primary">{t('Running')}</Label>
         ) : task.intervalMinutes === 0 ? (
           '-'
         ) : (
@@ -54,7 +56,7 @@ function TaskRow({ task }: { task: ScheduledTask }) {
       </Cell>
       <Cell>
         <IconButton
-          title={`Run ${task.displayName} now`}
+          title={t('Run {name} now', { name: ts(task.displayName) })}
           disabled={running}
           onClick={() => command.run(undefined)}
         >
@@ -67,9 +69,12 @@ function TaskRow({ task }: { task: ScheduledTask }) {
 
 const confirmRestore = (name: string) =>
   confirmAction({
-    title: 'Restore Backup',
-    message: `Restore ${name}? The current database is replaced after a restart (a copy is kept).`,
-    confirmLabel: 'Restore',
+    title: t('Restore Backup'),
+    message: t(
+      'Restore {name}? The current database is replaced after a restart (a copy is kept).',
+      { name },
+    ),
+    confirmLabel: t('Restore'),
     danger: true,
   })
 
@@ -103,7 +108,10 @@ export function BackupPage() {
       })
       if (!response.ok) {
         const problem = await response.json().catch(() => null)
-        throw new ApiError(response.status, problem?.detail ?? 'Upload failed')
+        throw new ApiError(
+          response.status,
+          problem?.detail ? ts(problem.detail) : t('Upload failed'),
+        )
       }
     },
     onSuccess: () => setRestored(true),
@@ -113,18 +121,18 @@ export function BackupPage() {
 
   return (
     <Page
-      title="Backup"
+      title={t('Backup')}
       toolbar={
         <>
           <ToolbarButton
             icon={<Download size={20} />}
-            label="Backup Now"
+            label={t('Backup Now')}
             onClick={() => create.mutate()}
             disabled={create.isPending}
           />
           <ToolbarButton
             icon={<Upload size={20} />}
-            label="Restore Backup"
+            label={t('Restore Backup')}
             onClick={() => file.current?.click()}
           />
         </>
@@ -144,24 +152,25 @@ export function BackupPage() {
       {error && <Alert kind="danger">{error.message}</Alert>}
       {restored && (
         <Alert kind="warning">
-          The backup is ready to restore. It is applied when Pagearr restarts.{' '}
+          {t('The backup is ready to restore. It is applied when Pagearr restarts.')}{' '}
           <Button
             icon={<RotateCcw size={14} />}
             busy={restart.isPending}
             onClick={() => restart.mutate()}
           >
-            Restart now
+            {t('Restart now')}
           </Button>
           {restart.isSuccess &&
-            ' Pagearr is stopping. In Docker it starts again by itself (restart policy); otherwise start it again.'}
+            ` ${t('Pagearr is stopping. In Docker it starts again by itself (restart policy); otherwise start it again.')}`}
         </Alert>
       )}
       <p className={styles.intro}>
-        Pagearr backs up its database every 7 days and before every upgrade that changes it, and
-        keeps those backups for 28 days. Backups are stored in the config folder under{' '}
-        <code>Backups</code>.
+        {tx(
+          'Pagearr backs up its database every 7 days and before every upgrade that changes it, and keeps those backups for 28 days. Backups are stored in the config folder under {folder}.',
+          { folder: <code>Backups</code> },
+        )}
       </p>
-      <Table columns={['', 'Name', 'Size', 'Time', '']}>
+      <Table columns={['', t('Name'), t('Size'), t('Time'), '']}>
         {backups.data?.map((b) => (
           <tr key={b.name}>
             <Cell>
@@ -174,7 +183,7 @@ export function BackupPage() {
             <Cell>{formatDateTime(b.time)}</Cell>
             <Cell className={styles.actions}>
               <IconButton
-                title="Restore"
+                title={t('Restore')}
                 onClick={async () => {
                   if (await confirmRestore(b.name)) restore.mutate(b.name)
                 }}
@@ -182,12 +191,12 @@ export function BackupPage() {
                 <RotateCcw size={16} />
               </IconButton>
               <IconButton
-                title="Delete"
+                title={t('Delete')}
                 onClick={async () => {
                   const ok = await confirmAction({
-                    title: 'Delete Backup',
-                    message: `Delete backup ${b.name}?`,
-                    confirmLabel: 'Delete',
+                    title: t('Delete Backup'),
+                    message: t('Delete backup {name}?', { name: b.name }),
+                    confirmLabel: t('Delete'),
                     danger: true,
                   })
                   if (ok) remove.mutate(b.name)

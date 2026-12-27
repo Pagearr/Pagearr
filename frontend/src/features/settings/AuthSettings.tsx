@@ -5,6 +5,7 @@ import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { FormGroup, SelectInput, TextInput } from '../../components/Form'
 import { authKey, useAuthAction, useAuthStatus } from '../auth/useAuth'
+import { t } from '../../i18n'
 
 type AuthSettings = {
   method: 'forms' | 'basic' | 'oidc' | 'external'
@@ -48,13 +49,14 @@ function CreateUserForm() {
   return (
     <>
       <Alert kind="warning">
-        No user exists. Pagearr works without a password on your local network only. Add a user to
-        sign in from other addresses or through a reverse proxy.
+        {t(
+          'No user exists. Pagearr works without a password on your local network only. Add a user to sign in from other addresses or through a reverse proxy.',
+        )}
       </Alert>
       {error && Object.keys(error.fieldErrors).length === 0 && (
         <Alert kind="danger">{error.message}</Alert>
       )}
-      <FormGroup label="Username" error={error?.fieldErrors.username?.[0]}>
+      <FormGroup label={t('Username')} error={error?.fieldErrors.username?.[0]}>
         {(id) => (
           <TextInput
             id={id}
@@ -64,7 +66,7 @@ function CreateUserForm() {
           />
         )}
       </FormGroup>
-      <FormGroup label="Password" error={error?.fieldErrors.password?.[0]}>
+      <FormGroup label={t('Password')} error={error?.fieldErrors.password?.[0]}>
         {(id) => (
           <TextInput
             id={id}
@@ -76,8 +78,8 @@ function CreateUserForm() {
         )}
       </FormGroup>
       <FormGroup
-        label="Confirm Password"
-        error={mismatch ? 'The passwords do not match.' : undefined}
+        label={t('Confirm Password')}
+        error={mismatch ? t('The passwords do not match.') : undefined}
       >
         {(id) => (
           <TextInput
@@ -95,7 +97,7 @@ function CreateUserForm() {
         disabled={!username || !password || password !== confirm}
         onClick={() => action.mutate({ username, password })}
       >
-        Create User
+        {t('Create User')}
       </Button>
     </>
   )
@@ -125,8 +127,10 @@ function AuthForm({ initial }: { initial: AuthSettings }) {
   return (
     <>
       <FormGroup
-        label="Authentication Method"
-        help="Forms shows a login page. Basic uses the browser's login popup. OIDC signs in through your identity provider (Authentik, Keycloak, Authelia …). External leaves login to your reverse proxy."
+        label={t('Authentication Method')}
+        help={t(
+          "Forms shows a login page. Basic uses the browser's login popup. OIDC signs in through your identity provider (Authentik, Keycloak, Authelia …). External leaves login to your reverse proxy.",
+        )}
       >
         {(id) => (
           <SelectInput
@@ -134,22 +138,25 @@ function AuthForm({ initial }: { initial: AuthSettings }) {
             value={form.method}
             onChange={(e) => set('method', e.target.value as AuthSettings['method'])}
           >
-            <option value="forms">Forms (Login Page)</option>
-            <option value="basic">Basic (Browser Popup)</option>
-            <option value="oidc">OIDC (Single Sign-On)</option>
-            <option value="external">External (Reverse Proxy)</option>
+            <option value="forms">{t('Forms (Login Page)')}</option>
+            <option value="basic">{t('Basic (Browser Popup)')}</option>
+            <option value="oidc">{t('OIDC (Single Sign-On)')}</option>
+            <option value="external">{t('External (Reverse Proxy)')}</option>
           </SelectInput>
         )}
       </FormGroup>
       {form.method === 'external' && (
         <Alert kind="warning">
-          Pagearr will not ask for a login. Only use this when a reverse proxy (for example
-          Authentik forward auth) protects every route, and Pagearr is not reachable any other way.
+          {t(
+            'Pagearr will not ask for a login. Only use this when a reverse proxy (for example Authentik forward auth) protects every route, and Pagearr is not reachable any other way.',
+          )}
         </Alert>
       )}
       <FormGroup
-        label="Authentication Required"
-        help="Change which requests authentication is required for. Do not change unless you understand the risks. Requests through a reverse proxy always count as remote."
+        label={t('Authentication Required')}
+        help={t(
+          'Change which requests authentication is required for. Do not change unless you understand the risks. Requests through a reverse proxy always count as remote.',
+        )}
       >
         {(id) => (
           <SelectInput
@@ -157,14 +164,16 @@ function AuthForm({ initial }: { initial: AuthSettings }) {
             value={form.required}
             onChange={(e) => set('required', e.target.value as AuthSettings['required'])}
           >
-            <option value="enabled">Enabled</option>
-            <option value="disabledForLocalAddresses">Disabled for Local Addresses</option>
+            <option value="enabled">{t('Enabled')}</option>
+            <option value="disabledForLocalAddresses">{t('Disabled for Local Addresses')}</option>
           </SelectInput>
         )}
       </FormGroup>
       <FormGroup
-        label="Application URL"
-        help="This instance's external URL, e.g. https://pagearr.example.com. Needed for OIDC behind a reverse proxy."
+        label={t('Application URL')}
+        help={t(
+          "This instance's external URL, e.g. https://pagearr.example.com. Needed for OIDC behind a reverse proxy.",
+        )}
         error={error('applicationUrl')}
       >
         {(id) => (
@@ -179,8 +188,10 @@ function AuthForm({ initial }: { initial: AuthSettings }) {
       {form.method === 'oidc' && (
         <>
           <FormGroup
-            label="Issuer URL"
-            help="The provider's issuer, e.g. https://auth.example.com/application/o/pagearr/ for Authentik."
+            label={t('Issuer URL')}
+            help={t(
+              "The provider's issuer, e.g. https://auth.example.com/application/o/pagearr/ for Authentik.",
+            )}
             error={error('oidcAuthority')}
           >
             {(id) => (
@@ -191,7 +202,7 @@ function AuthForm({ initial }: { initial: AuthSettings }) {
               />
             )}
           </FormGroup>
-          <FormGroup label="Client ID" error={error('oidcClientId')}>
+          <FormGroup label={t('Client ID')} error={error('oidcClientId')}>
             {(id) => (
               <TextInput
                 id={id}
@@ -200,7 +211,7 @@ function AuthForm({ initial }: { initial: AuthSettings }) {
               />
             )}
           </FormGroup>
-          <FormGroup label="Client Secret" error={error('oidcClientSecret')}>
+          <FormGroup label={t('Client Secret')} error={error('oidcClientSecret')}>
             {(id) => (
               <TextInput
                 id={id}
@@ -211,7 +222,10 @@ function AuthForm({ initial }: { initial: AuthSettings }) {
               />
             )}
           </FormGroup>
-          <FormGroup label="Scopes" help="Space-separated. Default: openid profile email.">
+          <FormGroup
+            label={t('Scopes')}
+            help={t('Space-separated. Default: openid profile email.')}
+          >
             {(id) => (
               <TextInput
                 id={id}
@@ -220,19 +234,21 @@ function AuthForm({ initial }: { initial: AuthSettings }) {
               />
             )}
           </FormGroup>
-          <FormGroup label="Button Label" help="Text on the login page button.">
+          <FormGroup label={t('Button Label')} help={t('Text on the login page button.')}>
             {(id) => (
               <TextInput
                 id={id}
                 value={form.oidcButtonLabel ?? ''}
-                placeholder="Sign in with SSO"
+                placeholder={t('Sign in with SSO')}
                 onChange={(e) => set('oidcButtonLabel', e.target.value)}
               />
             )}
           </FormGroup>
           <FormGroup
-            label="Redirect URI"
-            help="Add this as the redirect URI in your identity provider. Password login stays available as a fallback."
+            label={t('Redirect URI')}
+            help={t(
+              'Add this as the redirect URI in your identity provider. Password login stays available as a fallback.',
+            )}
           >
             {(id) => (
               <TextInput id={id} readOnly className="mono" value={`${origin}/signin-oidc`} />
@@ -244,9 +260,9 @@ function AuthForm({ initial }: { initial: AuthSettings }) {
         !(save.error instanceof ApiError && Object.keys(save.error.fieldErrors).length) && (
           <Alert kind="danger">{save.error.message}</Alert>
         )}
-      {saved && <Alert kind="success">Saved. The new settings apply right away.</Alert>}
+      {saved && <Alert kind="success">{t('Saved. The new settings apply right away.')}</Alert>}
       <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
-        Save
+        {t('Save')}
       </Button>
     </>
   )

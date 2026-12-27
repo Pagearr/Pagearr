@@ -17,6 +17,7 @@ import styles from '../activity/Activity.module.css'
 import { summarizeAuthors } from './authorUtils'
 import { FollowModal } from './FollowModal'
 import { followsKey, useFollows } from './useFollows'
+import { t, tn, ts } from '../../i18n'
 
 const useAllBooks = () =>
   useQuery({ queryKey: [...booksKey, 'all'], queryFn: () => api<Book[]>('/book') })
@@ -34,20 +35,20 @@ export function FollowingSection({ lists = false }: { lists?: boolean }) {
   if (!shown?.length) return null
 
   return (
-    <Section plain legend={lists ? 'Lists' : 'Following'}>
+    <Section plain legend={lists ? t('Lists') : t('Following')}>
       {remove.error && <Alert kind="danger">{remove.error.message}</Alert>}
-      <Table columns={['Name', 'Type', 'Adds', 'Last Refresh', '']}>
+      <Table columns={[t('Name'), t('Type'), t('Adds'), t('Last Refresh'), '']}>
         {shown.map((f) => (
           <tr key={f.id}>
             <Cell>
               {f.name}
-              {f.lastError && <div className={styles.muted}>{f.lastError}</div>}
+              {f.lastError && <div className={styles.muted}>{ts(f.lastError)}</div>}
             </Cell>
             <Cell>
               {f.kind === 'author'
-                ? 'Author'
+                ? t('Author')
                 : f.kind === 'series'
-                  ? 'Series'
+                  ? t('Series')
                   : f.foreignId.includes('apple.com')
                     ? 'Apple Books'
                     : f.foreignId.includes('hardcover.app')
@@ -55,11 +56,14 @@ export function FollowingSection({ lists = false }: { lists?: boolean }) {
                       : 'Open Library'}
             </Cell>
             <Cell>
-              {f.newOnly ? 'New' : 'All'} {mediaLabels[f.mediaType].plural.toLowerCase()}
+              {f.newOnly ? t('New') : t('All')} {mediaLabels[f.mediaType].plural.toLowerCase()}
             </Cell>
             <Cell className={styles.nowrap}>{f.lastRefresh ? formatDate(f.lastRefresh) : '-'}</Cell>
             <Cell>
-              <IconButton title={`Stop following ${f.name}`} onClick={() => remove.mutate(f.id)}>
+              <IconButton
+                title={t('Stop following {name}', { name: f.name })}
+                onClick={() => remove.mutate(f.id)}
+              >
                 <X size={16} />
               </IconButton>
             </Cell>
@@ -79,11 +83,11 @@ export function AuthorsPage() {
 
   return (
     <Page
-      title="Authors"
+      title={t('Authors')}
       toolbar={
         <ToolbarButton
           icon={<RefreshCw size={20} />}
-          label={refresh.running ? 'Refreshing…' : 'Refresh Followed'}
+          label={refresh.running ? t('Refreshing…') : t('Refresh Followed')}
           disabled={refresh.running}
           onClick={() => refresh.run()}
         />
@@ -93,8 +97,8 @@ export function AuthorsPage() {
       <FollowingSection />
       {books.error && <Alert kind="danger">{books.error.message}</Alert>}
       {authors?.length === 0 && (
-        <EmptyState icon={<Users size={28} />} title="No authors yet">
-          <p>Authors appear when you add books or audiobooks.</p>
+        <EmptyState icon={<Users size={28} />} title={t('No authors yet')}>
+          <p>{t('Authors appear when you add books or audiobooks.')}</p>
         </EmptyState>
       )}
       {!!authors?.length && (
@@ -102,14 +106,25 @@ export function AuthorsPage() {
           <div className={styles.filters}>
             <TextInput
               type="search"
-              aria-label="Filter authors"
-              placeholder="Filter by name"
+              aria-label={t('Filter authors')}
+              placeholder={t('Filter by name')}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
-            <span className={styles.muted}>{authors.length} authors</span>
+            <span className={styles.muted}>
+              {tn('{count} author', '{count} authors', authors.length)}
+            </span>
           </div>
-          <Table columns={['Author', 'Books', 'Audiobooks', 'On Disk', 'Missing', 'Size']}>
+          <Table
+            columns={[
+              t('Author'),
+              t('Books'),
+              t('Audiobooks'),
+              t('On Disk'),
+              t('Missing'),
+              t('Size'),
+            ]}
+          >
             {authors
               .filter((a) => !term || a.name.toLowerCase().includes(term))
               .map((a) => (
@@ -138,7 +153,7 @@ export function AuthorDetailPage() {
   const books = useAllBooks()
   const own = books.data?.filter((b) => b.authorId === id)
   const first = own?.[0]
-  const name = first?.authorName ?? 'Author'
+  const name = first?.authorName ?? t('Author')
   const [following, setFollowing] = useState(false)
 
   return (
@@ -148,7 +163,7 @@ export function AuthorDetailPage() {
         first?.authorForeignId && (
           <ToolbarButton
             icon={<BellPlus size={20} />}
-            label="Follow"
+            label={t('Follow')}
             onClick={() => setFollowing(true)}
           />
         )
@@ -164,9 +179,11 @@ export function AuthorDetailPage() {
         />
       )}
       {books.error && <Alert kind="danger">{books.error.message}</Alert>}
-      {own?.length === 0 && <Alert kind="warning">This author has no books in the library.</Alert>}
+      {own?.length === 0 && (
+        <Alert kind="warning">{t('This author has no books in the library.')}</Alert>
+      )}
       {!!own?.length && (
-        <Table columns={['Title', 'Type', 'Year', 'Series', 'Status', 'Size']}>
+        <Table columns={[t('Title'), t('Type'), t('Year'), t('Series'), t('Status'), t('Size')]}>
           {own.map((b) => (
             <tr key={b.id}>
               <Cell>
@@ -179,11 +196,11 @@ export function AuthorDetailPage() {
               <Cell>{b.series ?? '-'}</Cell>
               <Cell>
                 {b.fileCount > 0 ? (
-                  <Label kind="success">{(b.format ?? 'On disk').toUpperCase()}</Label>
+                  <Label kind="success">{(b.format ?? t('On disk')).toUpperCase()}</Label>
                 ) : b.monitored ? (
-                  <Label kind="danger">Missing</Label>
+                  <Label kind="danger">{t('Missing')}</Label>
                 ) : (
-                  <Label>Unmonitored</Label>
+                  <Label>{t('Unmonitored')}</Label>
                 )}
               </Cell>
               <Cell className={styles.nowrap}>{formatBytes(b.sizeOnDisk)}</Cell>

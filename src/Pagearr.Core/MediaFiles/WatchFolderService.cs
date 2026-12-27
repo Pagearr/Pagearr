@@ -149,7 +149,7 @@ public sealed class WatchFolderService(DbConnectionFactory db, BookService books
 
         if (book is null || book.MediaType != item.MediaType)
         {
-            return $"Choose {(item.MediaType == MediaType.Book ? "a book" : "an audiobook")} from your library.";
+            return item.MediaType == MediaType.Book ? "Choose a book from your library." : "Choose an audiobook from your library.";
         }
 
         // Only files inside this item, so the API cannot be used to copy arbitrary files into the library.

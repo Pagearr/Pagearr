@@ -12,6 +12,7 @@ import type { Book, ReleaseDecision, ReleaseSearchResult } from './bookTypes'
 import { formatAge } from './bookUtils'
 import { bookQueueKey } from './useBooks'
 import styles from './Books.module.css'
+import { t, ts } from '../../i18n'
 
 export function ReleaseSearchModal({ book, onClose }: { book: Book; onClose: () => void }) {
   const client = useQueryClient()
@@ -33,33 +34,45 @@ export function ReleaseSearchModal({ book, onClose }: { book: Book; onClose: () 
     const ok =
       d.approved ||
       (await confirmAction({
-        title: 'Grab Rejected Release',
-        message: `This release was rejected:\n\n${d.rejections.join('\n')}\n\nGrab it anyway?`,
-        confirmLabel: 'Grab',
+        title: t('Grab Rejected Release'),
+        message: `${t('This release was rejected:')}\n\n${d.rejections.map(ts).join('\n')}\n\n${t('Grab it anyway?')}`,
+        confirmLabel: t('Grab'),
       }))
     if (ok) grab.mutate(d)
   }
 
   return (
     <Modal
-      title={`Manual Search - ${book.title}`}
+      title={t('Manual Search - {name}', { name: book.title })}
       onClose={onClose}
       wide
-      footer={<Button onClick={onClose}>Close</Button>}
+      footer={<Button onClick={onClose}>{t('Close')}</Button>}
     >
-      {releases.isLoading && <p>Searching indexers...</p>}
+      {releases.isLoading && <p>{t('Searching indexers...')}</p>}
       {releases.error && <Alert kind="danger">{releases.error.message}</Alert>}
       {grab.error && <Alert kind="danger">{grab.error.message}</Alert>}
-      {grab.isSuccess && <Alert kind="success">Release sent to the download client.</Alert>}
+      {grab.isSuccess && <Alert kind="success">{t('Release sent to the download client.')}</Alert>}
       {releases.data?.errors.map((e) => (
         <Alert key={e} kind="warning">
-          {e}
+          {ts(e)}
         </Alert>
       ))}
-      {releases.data?.decisions.length === 0 && <Alert kind="info">No releases found.</Alert>}
+      {releases.data?.decisions.length === 0 && (
+        <Alert kind="info">{t('No releases found.')}</Alert>
+      )}
       {!!releases.data?.decisions.length && (
         <Table
-          columns={['Protocol', 'Age', 'Title', 'Indexer', 'Size', 'Peers', 'Format', 'Score', '']}
+          columns={[
+            t('Protocol'),
+            t('Age'),
+            t('Title'),
+            t('Indexer'),
+            t('Size'),
+            t('Peers'),
+            t('Format'),
+            t('Score'),
+            '',
+          ]}
         >
           {releases.data.decisions.map((d) => {
             const r = d.release
@@ -94,13 +107,13 @@ export function ReleaseSearchModal({ book, onClose }: { book: Book; onClose: () 
                   <Cell className={styles.actions}>
                     {!d.approved && (
                       <IconButton
-                        title={d.rejections.join('; ')}
+                        title={d.rejections.map(ts).join('; ')}
                         onClick={() => setOpen(expanded ? null : r.guid)}
                       >
                         <TriangleAlert size={16} className={styles.errorText} />
                       </IconButton>
                     )}
-                    <IconButton title="Download" onClick={() => download(d)}>
+                    <IconButton title={t('Download')} onClick={() => download(d)}>
                       <Download size={16} />
                     </IconButton>
                   </Cell>
@@ -110,7 +123,7 @@ export function ReleaseSearchModal({ book, onClose }: { book: Book; onClose: () 
                     <Cell colSpan={9}>
                       <ul className={styles.rejections}>
                         {d.rejections.map((x) => (
-                          <li key={x}>{x}</li>
+                          <li key={x}>{ts(x)}</li>
                         ))}
                       </ul>
                     </Cell>

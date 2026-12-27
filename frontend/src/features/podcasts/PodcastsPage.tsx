@@ -10,6 +10,7 @@ import { podcastItem } from '../library/libraryItems'
 import { LibraryPage } from '../library/LibraryPage'
 import { coverUrl, podcastsKey, usePodcasts } from './usePodcasts'
 import styles from './Podcasts.module.css'
+import { t } from '../../i18n'
 
 export function PodcastsPage() {
   const podcasts = usePodcasts()
@@ -31,11 +32,11 @@ export function PodcastsPage() {
 
   return (
     <LibraryPage
-      title="Podcasts"
+      title={t('Podcasts')}
       route="/podcasts"
       icon={PodcastIcon}
       square
-      doneLabel="Up to date"
+      doneLabel={t('Up to date')}
       items={podcasts.data?.map((p) => podcastItem(p, coverUrl(p.id, p.added)))}
       error={podcasts.error ?? refresh.error ?? monitor.error}
       onToggleMonitored={(i) => monitor.mutate(i.id)}
@@ -43,26 +44,26 @@ export function PodcastsPage() {
         <>
           <ToolbarButton
             icon={<Plus size={16} />}
-            label="Add New"
+            label={t('Add New')}
             onClick={() => navigate('/podcasts/add')}
           />
           <ToolbarButton
             icon={<RefreshCw size={16} className={refresh.running ? styles.spin : undefined} />}
-            label="Update All"
+            label={t('Update All')}
             onClick={() => refresh.run(undefined)}
             disabled={refresh.running || !podcasts.data?.length}
           />
         </>
       }
       empty={
-        <EmptyState icon={<PodcastIcon size={28} />} title="No podcasts yet">
-          <p>Search for a podcast or paste its RSS feed address.</p>
+        <EmptyState icon={<PodcastIcon size={28} />} title={t('No podcasts yet')}>
+          <p>{t('Search for a podcast or paste its RSS feed address.')}</p>
           <Button
             variant="primary"
             icon={<Plus size={16} />}
             onClick={() => navigate('/podcasts/add')}
           >
-            Add podcast
+            {t('Add podcast')}
           </Button>
         </EmptyState>
       }

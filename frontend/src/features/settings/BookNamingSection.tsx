@@ -6,6 +6,7 @@ import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, TextInput } from '../../components/Form'
 import { Section } from '../../components/Page'
 import styles from './Settings.module.css'
+import { t, tx } from '../../i18n'
 
 type Naming = {
   renameBooks: boolean
@@ -61,7 +62,12 @@ export function BookNamingSection() {
     <FormGroup
       label={label}
       error={errors[field]?.[0]}
-      help={example && !errors[field] && <span className={styles.example}>Example: {example}</span>}
+      help={
+        example &&
+        !errors[field] && (
+          <span className={styles.example}>{t('Example: {example}', { example })}</span>
+        )
+      }
     >
       {(id) => (
         <TextInput
@@ -74,15 +80,15 @@ export function BookNamingSection() {
   )
 
   return (
-    <Section legend="Naming">
+    <Section legend={t('Naming')}>
       {save.error && <Alert kind="danger">{save.error.message}</Alert>}
       <FormGroup
-        label="Rename Books"
-        help="Pagearr will use the existing file name if renaming is disabled."
+        label={t('Rename Books')}
+        help={t('Pagearr will use the existing file name if renaming is disabled.')}
       >
         {() => (
           <CheckInput
-            label="Rename Books"
+            label={t('Rename Books')}
             checked={current.renameBooks}
             onChange={(e) => setDraft({ ...current, renameBooks: e.target.checked })}
           />
@@ -91,22 +97,24 @@ export function BookNamingSection() {
       {current.renameBooks &&
         format(
           'standardBookFormat',
-          'Standard Book Format',
+          t('Standard Book Format'),
           examples.data && `${examples.data.book}, ${examples.data.audiobook}`,
         )}
-      {format('authorFolderFormat', 'Author Folder Format', examples.data?.authorFolder)}
-      {format('bookFolderFormat', 'Book Folder Format', examples.data?.bookFolder)}
+      {format('authorFolderFormat', t('Author Folder Format'), examples.data?.authorFolder)}
+      {format('bookFolderFormat', t('Book Folder Format'), examples.data?.bookFolder)}
       <p className={styles.intro}>
-        Tokens: <code>{'{Author Name}'}</code> <code>{'{Author SortName}'}</code>{' '}
+        {t('Tokens:')} <code>{'{Author Name}'}</code> <code>{'{Author SortName}'}</code>{' '}
         <code>{'{Book Title}'}</code> <code>{'{Book Series}'}</code> <code>{'{Release Year}'}</code>{' '}
-        <code>{'{Quality Title}'}</code> <code>{'{Part}'}</code>. Text inside the braces, as in{' '}
-        <code>{'{(Release Year)}'}</code>, is left out when the value is empty. Folder formats apply
-        to books you add from now on.
+        <code>{'{Quality Title}'}</code> <code>{'{Part}'}</code>.{' '}
+        {tx(
+          'Text inside the braces, as in {example}, is left out when the value is empty. Folder formats apply to books you add from now on.',
+          { example: <code>{'{(Release Year)}'}</code> },
+        )}
       </p>
-      {format('standardEpisodeFormat', 'Podcast Episode Format', examples.data?.episode)}
+      {format('standardEpisodeFormat', t('Podcast Episode Format'), examples.data?.episode)}
       <p className={styles.intro}>
-        Tokens: <code>{'{Podcast Title}'}</code> <code>{'{Episode Title}'}</code>{' '}
-        <code>{'{Release Date}'}</code>. Applies to episodes that are downloaded from now on.
+        {t('Tokens:')} <code>{'{Podcast Title}'}</code> <code>{'{Episode Title}'}</code>{' '}
+        <code>{'{Release Date}'}</code>. {t('Applies to episodes that are downloaded from now on.')}
       </p>
       <div className={styles.buttons}>
         <Button
@@ -115,7 +123,7 @@ export function BookNamingSection() {
           busy={save.isPending}
           onClick={() => save.mutate()}
         >
-          Save Changes
+          {t('Save Changes')}
         </Button>
       </div>
     </Section>

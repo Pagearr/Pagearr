@@ -11,6 +11,7 @@ import { TagInput } from '../../components/TagInput'
 import { tagsKey } from '../../components/useTags'
 import type { MediaKind, ReleaseProfile, ReleaseProfileInput } from './providerTypes'
 import styles from './Providers.module.css'
+import { t } from '../../i18n'
 
 const terms = (s: string) =>
   s
@@ -37,7 +38,7 @@ export function ReleaseProfiles() {
   })
 
   return (
-    <Section plain legend="Release Profiles">
+    <Section plain legend={t('Release Profiles')}>
       {profiles.error && <Alert kind="danger">{profiles.error.message}</Alert>}
       <div className={styles.grid}>
         {profiles.data?.map((p) => (
@@ -54,14 +55,14 @@ export function ReleaseProfiles() {
                   {t}
                 </span>
               ))}
-              {!p.enabled && <span className={styles.tag}>Disabled</span>}
+              {!p.enabled && <span className={styles.tag}>{t('Disabled')}</span>}
             </span>
           </button>
         ))}
         <button
           type="button"
           className={`${styles.card} ${styles.add}`}
-          aria-label="Add release profile"
+          aria-label={t('Add release profile')}
           onClick={() => setEditing(blank)}
         >
           <Plus size={32} />
@@ -126,7 +127,7 @@ function ReleaseProfileModal({
 
   return (
     <Modal
-      title={isNew ? 'Add Release Profile' : 'Edit Release Profile'}
+      title={isNew ? t('Add Release Profile') : t('Edit Release Profile')}
       onClose={onClose}
       footer={
         <>
@@ -135,44 +136,46 @@ function ReleaseProfileModal({
               (confirming ? (
                 <>
                   <Button variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
-                    Confirm delete
+                    {t('Confirm delete')}
                   </Button>
-                  <Button onClick={() => setConfirming(false)}>Keep</Button>
+                  <Button onClick={() => setConfirming(false)}>{t('Keep')}</Button>
                 </>
               ) : (
                 <Button variant="danger" onClick={() => setConfirming(true)}>
-                  Delete
+                  {t('Delete')}
                 </Button>
               ))}
           </div>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             disabled={!name}
             busy={save.isPending}
             onClick={() => save.mutate()}
           >
-            Save
+            {t('Save')}
           </Button>
         </>
       }
     >
       {error && <Alert kind="danger">{error.message}</Alert>}
-      <FormGroup label="Name" error={fieldError('name')}>
+      <FormGroup label={t('Name')} error={fieldError('name')}>
         {(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} />}
       </FormGroup>
       <FormGroup label="">
         {() => (
           <CheckInput
-            label="Enable"
+            label={t('Enable')}
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />
         )}
       </FormGroup>
       <FormGroup
-        label="Must Contain"
-        help="The release must contain at least one of these terms (case-insensitive). Separate with commas, /regex/ allowed."
+        label={t('Must Contain')}
+        help={t(
+          'The release must contain at least one of these terms (case-insensitive). Separate with commas, /regex/ allowed.',
+        )}
         error={fieldError('required')}
       >
         {(id) => (
@@ -180,33 +183,35 @@ function ReleaseProfileModal({
         )}
       </FormGroup>
       <FormGroup
-        label="Must Not Contain"
-        help="The release will be rejected if it contains one or more of these terms (case-insensitive). Separate with commas, /regex/ allowed."
+        label={t('Must Not Contain')}
+        help={t(
+          'The release will be rejected if it contains one or more of these terms (case-insensitive). Separate with commas, /regex/ allowed.',
+        )}
         error={fieldError('ignored')}
       >
         {(id) => <TextInput id={id} value={ignored} onChange={(e) => setIgnored(e.target.value)} />}
       </FormGroup>
-      <FormGroup label="Media" error={fieldError('mediaType')}>
+      <FormGroup label={t('Media')} error={fieldError('mediaType')}>
         {(id) => (
           <SelectInput
             id={id}
             value={mediaType ?? ''}
             onChange={(e) => setMediaType((e.target.value || null) as MediaKind | null)}
           >
-            <option value="">Books and Audiobooks</option>
-            <option value="book">Books</option>
-            <option value="audiobook">Audiobooks</option>
+            <option value="">{t('Books and Audiobooks')}</option>
+            <option value="book">{t('Books')}</option>
+            <option value="audiobook">{t('Audiobooks')}</option>
           </SelectInput>
         )}
       </FormGroup>
-      <FormGroup label="Indexer" help="Specify what indexer the profile applies to">
+      <FormGroup label={t('Indexer')} help={t('Specify what indexer the profile applies to')}>
         {(id) => (
           <SelectInput
             id={id}
             value={indexerId}
             onChange={(e) => setIndexerId(Number(e.target.value))}
           >
-            <option value={0}>All</option>
+            <option value={0}>{t('All')}</option>
             {indexers.data?.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.name}
@@ -218,7 +223,7 @@ function ReleaseProfileModal({
       <TagInput
         value={tags}
         onChange={setTags}
-        help="Applies to books with a matching tag. Leave blank for all books."
+        help={t('Applies to books with a matching tag. Leave blank for all books.')}
       />
     </Modal>
   )

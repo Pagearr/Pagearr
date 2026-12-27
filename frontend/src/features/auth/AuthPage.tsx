@@ -7,6 +7,7 @@ import { LogoMark } from '../../components/Logo'
 import type { AuthStatus } from '../../api/types'
 import { useAuthAction, useSkipSetup } from './useAuth'
 import styles from './AuthPage.module.css'
+import { t, ts } from '../../i18n'
 
 /** Login, or first-run setup of the admin account when no user exists yet. */
 export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: AuthStatus }) {
@@ -18,14 +19,14 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
   const [localError, setLocalError] = useState<string | null>(null)
 
   useEffect(() => {
-    document.title = mode === 'setup' ? 'Setup - Pagearr' : 'Sign in - Pagearr'
+    document.title = mode === 'setup' ? t('Setup - Pagearr') : t('Sign in - Pagearr')
   }, [mode])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     setLocalError(null)
     if (mode === 'setup' && password !== confirm) {
-      setLocalError('The passwords do not match.')
+      setLocalError(t('The passwords do not match.'))
       return
     }
     action.mutate({ username, password })
@@ -44,8 +45,9 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
             <span>Pagearr</span>
           </div>
           <p className={styles.lead}>
-            Pagearr runs without a password on the local network only. Open it by its local address
-            and add a user under Settings &gt; General to use it from here.
+            {t(
+              'Pagearr runs without a password on the local network only. Open it by its local address and add a user under Settings > General to use it from here.',
+            )}
           </p>
         </div>
       </main>
@@ -61,9 +63,9 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
             <LogoMark size={48} />
             <span>Pagearr</span>
           </div>
-          <p className={styles.lead}>Your browser will ask for the username and password.</p>
+          <p className={styles.lead}>{t('Your browser will ask for the username and password.')}</p>
           <a className={styles.sso} href={apiUrl('/auth/basic')}>
-            Sign in
+            {t('Sign in')}
           </a>
         </div>
       </main>
@@ -79,20 +81,22 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
           <span>Pagearr</span>
         </div>
         {mode === 'setup' ? (
-          <p className={styles.lead}>Welcome. Create the account you will use to sign in.</p>
+          <p className={styles.lead}>{t('Welcome. Create the account you will use to sign in.')}</p>
         ) : (
-          <p className={styles.lead}>Sign in to continue.</p>
+          <p className={styles.lead}>{t('Sign in to continue.')}</p>
         )}
 
         {mode === 'login' && oidcError && (
-          <Alert kind="danger">Single sign-on failed: {oidcError}</Alert>
+          <Alert kind="danger">
+            {t('Single sign-on failed: {error}', { error: ts(oidcError) })}
+          </Alert>
         )}
         {mode === 'login' && status?.oidcEnabled && (
           <>
             <a className={styles.sso} href={apiUrl('/auth/oidc/login')}>
-              {status.oidcButtonLabel ?? 'Sign in with SSO'}
+              {status.oidcButtonLabel ?? t('Sign in with SSO')}
             </a>
-            <p className={styles.or}>or sign in with your password</p>
+            <p className={styles.or}>{t('or sign in with your password')}</p>
           </>
         )}
 
@@ -101,7 +105,7 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
         )}
 
         <label className={styles.field}>
-          <span>Username</span>
+          <span>{t('Username')}</span>
           <TextInput
             autoComplete="username"
             value={username}
@@ -114,7 +118,7 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
           )}
         </label>
         <label className={styles.field}>
-          <span>Password</span>
+          <span>{t('Password')}</span>
           <TextInput
             type="password"
             autoComplete={mode === 'setup' ? 'new-password' : 'current-password'}
@@ -128,7 +132,7 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
         </label>
         {mode === 'setup' && (
           <label className={styles.field}>
-            <span>Confirm password</span>
+            <span>{t('Confirm password')}</span>
             <TextInput
               type="password"
               autoComplete="new-password"
@@ -140,22 +144,23 @@ export function AuthPage({ mode, status }: { mode: 'login' | 'setup'; status?: A
         )}
 
         <Button type="submit" variant="primary" busy={action.isPending} className={styles.submit}>
-          {mode === 'setup' ? 'Create account' : 'Sign in'}
+          {mode === 'setup' ? t('Create account') : t('Sign in')}
         </Button>
         {mode === 'setup' && (
           <>
-            <p className={styles.or}>or</p>
+            <p className={styles.or}>{t('or')}</p>
             {skip.error && (
               <Alert kind="danger">
-                {skip.error instanceof ApiError ? skip.error.message : 'Could not continue.'}
+                {skip.error instanceof ApiError ? skip.error.message : t('Could not continue.')}
               </Alert>
             )}
             <Button busy={skip.isPending} className={styles.submit} onClick={() => skip.mutate()}>
-              Continue without a password
+              {t('Continue without a password')}
             </Button>
             <p className={styles.hint}>
-              No login on your local network. Pagearr stays closed to other addresses (and reverse
-              proxies) until you add a user under Settings &gt; General.
+              {t(
+                'No login on your local network. Pagearr stays closed to other addresses (and reverse proxies) until you add a user under Settings > General.',
+              )}
             </p>
           </>
         )}

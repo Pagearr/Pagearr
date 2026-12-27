@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import styles from './Modal.module.css'
+import { t } from '../i18n'
 
 /** Arr-style modal on the native dialog element (focus trap and Escape for free). */
 export function Modal({
@@ -36,7 +37,7 @@ export function Modal({
     >
       <div className={styles.header}>
         <h2>{title}</h2>
-        <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
+        <button type="button" className={styles.close} onClick={onClose} aria-label={t('Close')}>
           <X size={18} />
         </button>
       </div>

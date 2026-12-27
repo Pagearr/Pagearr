@@ -12,9 +12,10 @@ import { BulkActions } from './BulkActions'
 import type { BookMediaType } from './bookTypes'
 import { mediaLabels } from './bookUtils'
 import { bookCoverUrl, booksKey, useBookQueue, useBooks } from './useBooks'
+import { t, tx } from '../../i18n'
 
 export function BooksLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
-  const { plural, singular, route } = mediaLabels[mediaType]
+  const { plural, route } = mediaLabels[mediaType]
   const books = useBooks(mediaType)
   const queue = useBookQueue('whileAny')
   const navigate = useNavigate()
@@ -52,32 +53,41 @@ export function BooksLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
         <>
           <ToolbarButton
             icon={<Plus size={16} />}
-            label="Add New"
+            label={t('Add New')}
             onClick={() => navigate(`${route}/add`)}
           />
           <ToolbarButton
             icon={<FolderInput size={16} />}
-            label="Library Import"
+            label={t('Library Import')}
             onClick={() => navigate(`${route}/import`)}
           />
         </>
       }
       empty={
-        <EmptyState icon={<Icon size={28} />} title={`No ${plural.toLowerCase()} yet`}>
+        <EmptyState
+          icon={<Icon size={28} />}
+          title={t('No {items} yet', { items: plural.toLowerCase() })}
+        >
           <p>
-            Add a root folder under{' '}
-            <Link to="/settings/mediamanagement">Settings → Media Management</Link>, then set up an
-            indexer and a download client, and add your {plural.toLowerCase()}.
+            {tx(
+              'Add a root folder under {page}, then set up an indexer and a download client, and add your {items}.',
+              {
+                page: (
+                  <Link to="/settings/mediamanagement">{t('Settings → Media Management')}</Link>
+                ),
+                items: plural.toLowerCase(),
+              },
+            )}
           </p>
           <Button
             variant="primary"
             icon={<Plus size={16} />}
             onClick={() => navigate(`${route}/add`)}
           >
-            Add {singular}
+            {mediaType === 'book' ? t('Add book') : t('Add audiobook')}
           </Button>{' '}
           <Button icon={<FolderInput size={16} />} onClick={() => navigate(`${route}/import`)}>
-            Import existing {plural.toLowerCase()}
+            {t('Import existing {items}', { items: plural.toLowerCase() })}
           </Button>
         </EmptyState>
       }

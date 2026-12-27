@@ -11,6 +11,7 @@ import { mediaLabels } from '../books/bookUtils'
 import { usePodcasts } from '../podcasts/usePodcasts'
 import styles from './Calendar.module.css'
 import { isoDay, monthGrid } from './calendar'
+import { language, t } from '../../i18n'
 
 export function CalendarPage() {
   const [cursor, setCursor] = useState(() => {
@@ -43,44 +44,49 @@ export function CalendarPage() {
 
   return (
     <Page
-      title="Calendar"
+      title={t('Calendar')}
       hideTitle
       toolbar={
         <>
           <ToolbarButton
             icon={<ChevronLeft size={20} />}
-            label="Previous"
+            label={t('Previous')}
             onClick={() => move(-1)}
           />
           <ToolbarButton
             icon={<CalendarDays size={20} />}
-            label="Today"
+            label={t('Today')}
             onClick={() => {
               const now = new Date()
               setCursor(new Date(now.getFullYear(), now.getMonth(), 1))
             }}
           />
-          <ToolbarButton icon={<ChevronRight size={20} />} label="Next" onClick={() => move(1)} />
+          <ToolbarButton
+            icon={<ChevronRight size={20} />}
+            label={t('Next')}
+            onClick={() => move(1)}
+          />
         </>
       }
     >
       <h1 className={styles.month}>
-        {cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+        {cursor.toLocaleDateString(language, { month: 'long', year: 'numeric' })}
       </h1>
       {(episodes.error ?? books.error) && (
         <Alert kind="danger">{(episodes.error ?? books.error)?.message}</Alert>
       )}
       <p className={styles.legend}>
-        Books and podcast episodes by release date.{' '}
-        <span className={styles.downloaded}>Downloaded</span>{' '}
-        <span className={styles.missing}>Monitored, not downloaded</span>{' '}
-        <span className={styles.unmonitored}>Unmonitored</span>. Books only show when Open Library
-        knows the day, not just the year.
+        {t('Books and podcast episodes by release date.')}{' '}
+        <span className={styles.downloaded}>{t('Downloaded')}</span>{' '}
+        <span className={styles.missing}>{t('Monitored, not downloaded')}</span>{' '}
+        <span className={styles.unmonitored}>{t('Unmonitored')}</span>.{' '}
+        {t('Books only show when the exact release day is known, not just the year.')}
       </p>
       <div className={styles.grid}>
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
-          <div key={d} className={styles.weekday}>
-            {d}
+        {days.slice(0, 7).map((d) => (
+          <div key={d.getDay()} className={styles.weekday}>
+            {' '}
+            {d.toLocaleDateString(language, { weekday: 'short' })}
           </div>
         ))}
         {days.map((d) => (

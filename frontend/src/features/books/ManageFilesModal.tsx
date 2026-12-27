@@ -10,6 +10,7 @@ import { Cell, Table } from '../../components/Table'
 import { formatBytes } from '../../utils/format'
 import type { Book } from './bookTypes'
 import { booksKey, useBookFiles, useBooks } from './useBooks'
+import { t, tn } from '../../i18n'
 
 /** Deletes several files at once, or moves them to the book they really belong to (Sonarr: Manage Episodes). */
 export function ManageFilesModal({ book, onClose }: { book: Book; onClose: () => void }) {
@@ -42,31 +43,31 @@ export function ManageFilesModal({ book, onClose }: { book: Book; onClose: () =>
   })
   const busy = remove.isPending || move.isPending
   const error = files.error ?? books.error ?? remove.error ?? move.error
-  const label = ids.length === 1 ? '1 file' : `${ids.length} files`
+  const label = ids.length === 1 ? '1 file' : tn('{count} file', '{count} files', ids.length)
 
   return (
     <Modal
-      title={`Manage Files - ${book.title}`}
+      title={t('Manage Files - {name}', { name: book.title })}
       wide
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={onClose}>{t('Close')}</Button>
           <Button
             variant="danger"
             disabled={!ids.length || busy}
             busy={remove.isPending}
             onClick={async () => {
               const ok = await confirmAction({
-                title: 'Delete Files',
-                message: `Delete ${label} from disk?`,
-                confirmLabel: 'Delete',
+                title: t('Delete Files'),
+                message: t('Delete {name} from disk?', { name: label }),
+                confirmLabel: t('Delete'),
                 danger: true,
               })
               if (ok) remove.mutate()
             }}
           >
-            Delete Selected
+            {t('Delete Selected')}
           </Button>
           <Button
             variant="primary"
@@ -74,21 +75,21 @@ export function ManageFilesModal({ book, onClose }: { book: Book; onClose: () =>
             busy={move.isPending}
             onClick={() => move.mutate()}
           >
-            Move Selected
+            {t('Move Selected')}
           </Button>
         </>
       }
     >
       {error && <Alert kind="danger">{error.message}</Alert>}
-      {files.data?.length === 0 && <Alert kind="info">This book has no files.</Alert>}
+      {files.data?.length === 0 && <Alert kind="info">{t('This book has no files.')}</Alert>}
       {!!files.data?.length && (
         <>
           <CheckInput
-            label={ids.length ? `${label} selected` : 'Select all'}
+            label={ids.length ? t('{name} selected', { name: label }) : t('Select all')}
             checked={all}
             onChange={() => setSelected(new Set(all ? [] : files.data.map((f) => f.id)))}
           />
-          <Table columns={['', 'File', 'Format', 'Size']}>
+          <Table columns={['', t('File'), t('Format'), t('Size')]}>
             {files.data.map((f) => {
               const name = f.path.startsWith(book.path)
                 ? f.path.slice(book.path.length + 1)
@@ -98,7 +99,7 @@ export function ManageFilesModal({ book, onClose }: { book: Book; onClose: () =>
                   <Cell>
                     <input
                       type="checkbox"
-                      aria-label={`Select ${name}`}
+                      aria-label={t('Select {name}', { name })}
                       checked={selected.has(f.id)}
                       onChange={() => {
                         const next = new Set(selected)
@@ -115,12 +116,12 @@ export function ManageFilesModal({ book, onClose }: { book: Book; onClose: () =>
             })}
           </Table>
           <FormGroup
-            label="Move To"
-            help="The files are moved to the folder of this book and follow its naming."
+            label={t('Move To')}
+            help={t('The files are moved to the folder of this book and follow its naming.')}
           >
             {(id) => (
               <SelectInput id={id} value={target} onChange={(e) => setTarget(e.target.value)}>
-                <option value="">Choose a book</option>
+                <option value="">{t('Choose a book')}</option>
                 {books.data
                   ?.filter((b) => b.id !== book.id)
                   .map((b) => (

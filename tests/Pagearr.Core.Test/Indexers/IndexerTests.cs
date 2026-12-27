@@ -184,10 +184,20 @@ public class IndexerTests
         await new Newznab(newznab).SearchAsync(new NewznabSettings { BaseUrl = "http://i" }, Book with { Query = "" }, default);
         Assert.That(newznab.Requests[0].RequestUri!.Query, Does.StartWith("?t=search&cat=7000"));
 
-        const string indexers = """[{"id":4,"name":"Rss","enable":true,"supportsRss":true},{"id":9,"name":"Search only","enable":true,"supportsRss":false}]""";
-        var prowlarr = new Fake(r => Respond(r.RequestUri!.AbsolutePath.EndsWith("/indexer", StringComparison.Ordinal) ? indexers : "[]"));
+        const string indexers = """[{"id":4,"name":"Rss","enable":true,"supportsRss":true,"appProfileId":1},{"id":9,"name":"No feed","enable":true,"supportsRss":false,"appProfileId":1},{"id":12,"name":"Search only","enable":true,"supportsRss":true,"appProfileId":2}]""";
+        const string profiles = """[{"id":1,"name":"Standard","enableRss":true},{"id":2,"name":"Search only","enableRss":false}]""";
+        var prowlarr = new Fake(r => Respond(r.RequestUri!.AbsolutePath switch
+        {
+            "/api/v1/indexer" => indexers,
+            "/api/v1/appprofile" => profiles,
+            _ => "[]",
+        }));
         await new Prowlarr(prowlarr).SearchAsync(new ProwlarrSettings { BaseUrl = "http://p", ApiKey = "k" }, Book with { Query = "" }, default);
-        Assert.That(prowlarr.Requests.Skip(1).Single().RequestUri!.Query, Does.Contain("indexerIds=4"));
+        Assert.That(prowlarr.Requests.Skip(2).Single().RequestUri!.Query, Does.EndWith("indexerIds=4"));
+
+        prowlarr.Requests.Clear();
+        await new Prowlarr(prowlarr).SearchAsync(new ProwlarrSettings { BaseUrl = "http://p", ApiKey = "k" }, Book, default);
+        Assert.That(prowlarr.Requests.Skip(1).Select(r => r.RequestUri!.Query.Split("indexerIds=")[1]), Is.EquivalentTo(new[] { "4", "9", "12" }), "a search uses all of them");
     }
 
     [Test]

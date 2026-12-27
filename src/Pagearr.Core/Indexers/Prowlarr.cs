@@ -85,15 +85,25 @@ public sealed class Prowlarr(IHttpClientFactory http, ILogger<Prowlarr>? logger 
 
     private async Task<IReadOnlyList<(string Id, string Name)>> EnabledIndexersAsync(ProwlarrSettings s, bool rss, CancellationToken cancellationToken)
     {
-        using var request = Request(s, "/api/v1/indexer");
+        var list = await GetListAsync<IndexerResource>(s, "/api/v1/indexer", cancellationToken);
+
+        // Prowlarr's sync profile decides whether an indexer may be used for RSS; some allow only a few requests a day.
+        HashSet<int> withoutRss = rss
+            ? [.. (await GetListAsync<AppProfileResource>(s, "/api/v1/appprofile", cancellationToken)).Where(p => !p.EnableRss).Select(p => p.Id)]
+            : [];
+        return [.. list.Where(i => i.Enable && (!rss || (i.SupportsRss && !withoutRss.Contains(i.AppProfileId)))).Select(i => (i.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), i.Name ?? $"indexer {i.Id}"))];
+    }
+
+    private async Task<List<T>> GetListAsync<T>(ProwlarrSettings s, string path, CancellationToken cancellationToken)
+    {
+        using var request = Request(s, path);
         using var response = await http.CreateClient(ProviderHttp.ClientName).SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             throw new HttpRequestException($"Prowlarr returned {(int)response.StatusCode} {response.ReasonPhrase}", null, response.StatusCode);
         }
 
-        var list = await response.Content.ReadFromJsonAsync<List<IndexerResource>>(JsonSerializerOptions.Web, cancellationToken) ?? [];
-        return [.. list.Where(i => i.Enable && (!rss || i.SupportsRss)).Select(i => (i.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), i.Name ?? $"indexer {i.Id}"))];
+        return await response.Content.ReadFromJsonAsync<List<T>>(JsonSerializerOptions.Web, cancellationToken) ?? [];
     }
 
     private async Task<(string Name, IReadOnlyList<ReleaseInfo> Releases, string? Error)> SearchOneAsync(ProwlarrSettings s, (string Id, string Name) indexer, string path, CancellationToken cancellationToken)
@@ -169,5 +179,7 @@ public sealed class Prowlarr(IHttpClientFactory http, ILogger<Prowlarr>? logger 
 
     private sealed record Category(int Id);
 
-    private sealed record IndexerResource(int Id, string? Name, bool Enable, bool SupportsRss = true);
+    private sealed record IndexerResource(int Id, string? Name, bool Enable, bool SupportsRss = true, int AppProfileId = 0);
+
+    private sealed record AppProfileResource(int Id, bool EnableRss = true);
 }

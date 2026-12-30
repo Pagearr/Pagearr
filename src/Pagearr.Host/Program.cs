@@ -63,6 +63,7 @@ builder.Services.AddSingleton<LiveUpdates>();
 builder.Services.AddSingleton<HistoryService>();
 builder.Services.AddSingleton<MediaCoverService>();
 builder.Services.AddSingleton<RecycleBin>();
+builder.Services.AddSingleton<MetadataFileService>();
 builder.Services.AddSingleton<PodcastService>();
 builder.Services.AddSingleton<PodcastSearchService>();
 builder.Services.AddSingleton<EpisodeDownloader>();

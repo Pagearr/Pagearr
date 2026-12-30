@@ -166,7 +166,7 @@ export function BackupPage() {
       )}
       <p className={styles.intro}>
         {tx(
-          'Pagearr backs up its database every 7 days and before every upgrade that changes it, and keeps those backups for 28 days. Backups are stored in the config folder under {folder}.',
+          'Pagearr backs up its database on a schedule and before every upgrade that changes it. Choose how often under Settings > General. Backups are stored in the config folder under {folder}.',
           { folder: <code>Backups</code> },
         )}
       </p>

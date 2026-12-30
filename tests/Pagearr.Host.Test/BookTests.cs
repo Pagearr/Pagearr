@@ -83,7 +83,7 @@ public class BookTests
         var watched = Directory.CreateTempSubdirectory("pagearr-watch-").FullName;
         var old = DateTime.UtcNow.AddHours(-1);
         var hobbit = Directory.CreateDirectory(Path.Combine(watched, "Tolkien", "The Hobbit (Unabridged)")).FullName;
-        foreach (var name in new[] { "01.mp3", "02.mp3" })
+        foreach (var name in new[] { "01.mp3", "02.mp3", "map.pdf", "01.cue", "info.nfo" })
         {
             File.WriteAllText(Path.Combine(hobbit, name), name);
             File.SetLastWriteTimeUtc(Path.Combine(hobbit, name), old);
@@ -106,6 +106,11 @@ public class BookTests
         var commands = await client.GetFromJsonAsync<JsonElement>("/api/v1/command");
         Assert.That(commands.EnumerateArray().Any(c => c.GetProperty("name").GetString() == "BookSearch" && c.GetProperty("itemId").GetInt32() == bookId), Is.True);
 
+        var invalid = await client.PutAsJsonAsync("/api/v1/config/mediamanagement", new { minimumFreeSpaceMb = 100, chmodFolder = "075" });
+        Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), "the owner must keep access");
+        var options = await client.PutAsJsonAsync("/api/v1/config/mediamanagement", new { minimumFreeSpaceMb = 100, extraFileExtensions = ".PDF, cue", writeMetadata = true, chmodFolder = "750" });
+        Assert.That((await options.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("extraFileExtensions").GetString(), Is.EqualTo("pdf,cue"));
+
         var overlapping = await client.PostAsJsonAsync("/api/v1/watchfolder", new { path = library, mediaType = 2 });
         Assert.That(await overlapping.Content.ReadAsStringAsync(), Does.Contain("cannot overlap"));
         var watch = await client.PostAsJsonAsync("/api/v1/watchfolder", new { path = watched, mediaType = 2 });
@@ -125,6 +130,26 @@ public class BookTests
             Assert.That(File.Exists(Path.Combine(hobbit, "01.mp3")), Is.True, "source left in place");
             Assert.That(pending.GetArrayLength(), Is.EqualTo(1), "the unmatched file waits; the fresh one is not touched yet");
             Assert.That(pending[0].GetProperty("name").GetString(), Is.EqualTo("Some Other Book.m4b"));
+        });
+
+        var folder = book.GetProperty("path").GetString()!;
+        // The file count is saved before the extras are placed.
+        for (var i = 0; i < 50 && !File.Exists(Path.Combine(folder, "metadata.opf")); i++)
+        {
+            await Task.Delay(100);
+        }
+
+        var names = Directory.EnumerateFiles(folder).Select(Path.GetFileName).ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(names, Has.Some.EqualTo("map.pdf").And.Some.EndsWith("Part 01.cue").And.Some.EqualTo("metadata.opf"));
+            Assert.That(names, Has.None.EndsWith(".nfo").And.None.EndsWith(".partial"));
+            Assert.That(File.ReadAllText(Path.Combine(folder, "metadata.opf")), Does.Contain("<dc:title>The Hobbit</dc:title>"));
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.That(Convert.ToString((int)File.GetUnixFileMode(folder), 8), Is.EqualTo("750"));
+                Assert.That(Convert.ToString((int)File.GetUnixFileMode(Path.Combine(folder, "map.pdf")), 8), Is.EqualTo("640"));
+            }
         });
 
         // A second scan imports nothing twice.

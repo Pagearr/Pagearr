@@ -3,6 +3,7 @@ using Dapper;
 using Pagearr.Common;
 using Pagearr.Core.Configuration;
 using Pagearr.Core.Datastore;
+using Pagearr.Core.Jobs;
 
 namespace Pagearr.Host.Api.V1;
 
@@ -47,6 +48,21 @@ internal static class SystemEndpoints
         });
 
         api.MapGet("/system/update", (Pagearr.Core.Update.UpdateService updates, bool? force, CancellationToken ct) => updates.CheckAsync(force == true, ct));
+
+        api.MapGet("/config/backup", (ConfigRepository config) => config.BackupOptions());
+
+        api.MapPut("/config/backup", (BackupOptions request, ConfigRepository config, TaskManager tasks) =>
+        {
+            if (request.IntervalDays is < 1 or > 30 || request.RetentionDays is < 1 or > 3650)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { [request.IntervalDays is < 1 or > 30 ? "intervalDays" : "retentionDays"] = ["Enter 1 to 30 days between backups, and 1 to 3650 days to keep them."] },
+                    detail: "Enter 1 to 30 days between backups, and 1 to 3650 days to keep them.");
+            }
+
+            config.Save(request);
+            tasks.SetInterval("Backup", request.IntervalDays * 24 * 60);
+            return Results.Ok(config.BackupOptions());
+        });
 
         api.MapGet("/config/host", (ApiKeyService apiKeys) => new HostConfig(apiKeys.Get()));
 

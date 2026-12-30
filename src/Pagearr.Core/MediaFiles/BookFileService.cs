@@ -19,6 +19,7 @@ public sealed class BookFileService(
     HistoryService history,
     ConfigRepository config,
     NotificationService notifications,
+    MetadataFileService metadataFiles,
     DbConnectionFactory db,
     ILogger<BookFileService> logger)
 {
@@ -155,7 +156,7 @@ public sealed class BookFileService(
 
                 try
                 {
-                    Directory.CreateDirectory(target.Path);
+                    FilePermissions.CreateFolder(target.Path, config.MediaManagementOptions().ChmodFolder, logger);
                     foreach (var file in files)
                     {
                         var to = FileNames.Inside(target.Path, Path.GetFileName(file.Path));
@@ -304,6 +305,12 @@ public sealed class BookFileService(
         if (missing.Count + added.Count > 0)
         {
             logger.LogInformation("Rescanned {Book}: {Missing} file(s) gone, {Added} new", label, missing.Count, added.Count);
+        }
+
+        // A folder that also holds other books would be read as one book by media servers.
+        if (nested.Count == 0 && known.Count - missing.Count + added.Count > 0)
+        {
+            metadataFiles.Write(book);
         }
     }
 

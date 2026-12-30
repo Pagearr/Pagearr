@@ -145,7 +145,20 @@ internal static class LibraryEndpoints
                 }
             }
 
-            config.Save(request with { RecycleBin = bin });
+            var extensions = (request.ExtraFileExtensions ?? string.Empty).Split([',', ' '], StringSplitOptions.RemoveEmptyEntries)
+                .Select(e => e.TrimStart('.').ToLowerInvariant()).Distinct().ToList();
+            if (extensions.Any(e => e.Length is 0 or > 10 || !e.All(char.IsAsciiLetterOrDigit)))
+            {
+                return Validation("extraFileExtensions", "Enter file extensions separated by commas, for example cue, pdf, jpg.");
+            }
+
+            var chmod = (request.ChmodFolder ?? string.Empty).Trim();
+            if (!FilePermissions.IsValid(chmod))
+            {
+                return Validation("chmodFolder", "Enter three digits from 0 to 7, starting with 7, for example 775.");
+            }
+
+            config.Save(request with { RecycleBin = bin, ExtraFileExtensions = string.Join(',', extensions), ChmodFolder = chmod });
             return Results.Ok(config.MediaManagementOptions());
         });
 

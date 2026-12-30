@@ -266,7 +266,7 @@ public sealed class DownloadTracker(
         }
 
         var download = Active().First(d => d.Id == id);
-        error = importer.Import(book, [.. chosen!], download.Title, manual: true);
+        error = importer.Import(book, [.. chosen!], source!, download.Title, manual: true);
         if (error is not null)
         {
             SetStatus(download.Id, DownloadStatus.ImportBlocked, error);
@@ -420,7 +420,7 @@ public sealed class DownloadTracker(
         }
 
         SetStatus(download.Id, DownloadStatus.ImportPending, null);
-        error = importer.Import(book, chosen, download.Title, manual: false);
+        error = importer.Import(book, chosen, source, download.Title, manual: false);
         if (error is not null)
         {
             Block(download, book, error);

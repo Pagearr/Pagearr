@@ -21,6 +21,9 @@ type MediaManagement = {
   recycleBin: string
   recycleBinCleanupDays: number
   upgradePropers: boolean
+  extraFileExtensions: string
+  writeMetadata: boolean
+  chmodFolder: string
 }
 type FileSystem = { parent: string | null; directories: { name: string; path: string }[] }
 
@@ -256,6 +259,50 @@ function FileManagementSection() {
             label={t('Upgrade automatically')}
             checked={current.upgradePropers}
             onChange={(e) => setDraft({ ...current, upgradePropers: e.target.checked })}
+          />
+        )}
+      </FormGroup>
+      <FormGroup
+        label={t('Import Extra Files')}
+        help={t(
+          'File types to import together with a book, separated by commas. Leave empty to import none. Extra files stay on disk when the book is deleted.',
+        )}
+      >
+        {(id) => (
+          <TextInput
+            id={id}
+            value={current.extraFileExtensions}
+            placeholder="cue, pdf, jpg"
+            onChange={(e) => setDraft({ ...current, extraFileExtensions: e.target.value })}
+          />
+        )}
+      </FormGroup>
+      <FormGroup
+        label={t('Metadata Files')}
+        help={t(
+          'For Audiobookshelf, Calibre and other readers. Books you already have get theirs at the next disk scan. Files that Pagearr did not write are never changed.',
+        )}
+      >
+        {() => (
+          <CheckInput
+            label={t('Write metadata.opf and cover next to the files')}
+            checked={current.writeMetadata}
+            onChange={(e) => setDraft({ ...current, writeMetadata: e.target.checked })}
+          />
+        )}
+      </FormGroup>
+      <FormGroup
+        label={t('Folder Permissions')}
+        help={t(
+          'Linux only. Set on folders and files Pagearr creates, for example 775. Files get the same without execute (664). Leave empty to use the default. Hardlinked files change in the download folder too.',
+        )}
+      >
+        {(id) => (
+          <TextInput
+            id={id}
+            value={current.chmodFolder}
+            placeholder="775"
+            onChange={(e) => setDraft({ ...current, chmodFolder: e.target.value })}
           />
         )}
       </FormGroup>

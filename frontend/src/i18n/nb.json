@@ -437,7 +437,6 @@
     "Overview": "Oversikt",
     "Page not found": "Siden finnes ikke",
     "Page {page} of {pages} · {count} events": "Side {page} av {pages} · {count} hendelser",
-    "Pagearr backs up its database every 7 days and before every upgrade that changes it, and keeps those backups for 28 days. Backups are stored in the config folder under {folder}.": "Pagearr sikkerhetskopierer databasen hver 7. dag og før hver oppgradering som endrer den, og beholder kopiene i 28 dager. De lagres i konfigurasjonsmappen under {folder}.",
     "Pagearr does not update itself. Pull the new image and recreate the container, for example {command}. On Unraid, use {button} on the Docker tab. Settings and the database in {folder} are kept and migrated on start.": "Pagearr oppdaterer ikke seg selv. Hent det nye imaget og opprett containeren på nytt, for eksempel med {command}. På Unraid bruker du {button} på Docker-fanen. Innstillingene og databasen i {folder} beholdes og oppgraderes ved oppstart.",
     "Pagearr imports books and audiobooks that appear here, for example from a browser download or another tool. Each file or folder is matched against your library by name ({example1} or {example2}); files are hardlinked or copied, never moved. Items it cannot match wait under Activity > Queue. Downloads are only touched once nothing in them changed for a minute.": "Pagearr importerer bøker og lydbøker som dukker opp her, for eksempel fra nettleseren eller et annet program. Hver fil eller mappe sammenlignes med biblioteket etter navn ({example1} eller {example2}). Filene hardlenkes eller kopieres, og flyttes aldri. Det Pagearr ikke kjenner igjen, venter under Aktivitet > Kø. Nedlastinger røres først når ingenting i dem har endret seg på ett minutt.",
     "Pagearr is stopping. In Docker it starts again by itself (restart policy); otherwise start it again.": "Pagearr stopper. I Docker starter det igjen av seg selv (restart policy). Ellers må du starte det selv.",
@@ -777,7 +776,20 @@
     "{name} failed": "{name} mislyktes",
     "{name} selected": "{name} valgt",
     "{time} (up {uptime})": "{time} (oppe i {uptime})",
-    "{y}y": "{y} år"
+    "{y}y": "{y} år",
+    "Pagearr backs up its database on a schedule and before every upgrade that changes it. Choose how often under Settings > General. Backups are stored in the config folder under {folder}.": "Pagearr sikkerhetskopierer databasen jevnlig og før hver oppgradering som endrer den. Velg hvor ofte under Innstillinger > Generelt. Kopiene lagres i konfigurasjonsmappen under {folder}.",
+    "Import Extra Files": "Importer ekstrafiler",
+    "File types to import together with a book, separated by commas. Leave empty to import none. Extra files stay on disk when the book is deleted.": "Filtyper som importeres sammen med en bok, skilt med komma. La feltet stå tomt for å ikke importere noen. Ekstrafiler blir liggende på disken når boken slettes.",
+    "Metadata Files": "Metadatafiler",
+    "For Audiobookshelf, Calibre and other readers. Books you already have get theirs at the next disk scan. Files that Pagearr did not write are never changed.": "For Audiobookshelf, Calibre og andre lesere. Bøker du allerede har, får sine ved neste diskskanning. Filer som Pagearr ikke har skrevet, endres aldri.",
+    "Write metadata.opf and cover next to the files": "Skriv metadata.opf og omslag ved siden av filene",
+    "Folder Permissions": "Mapperettigheter",
+    "Linux only. Set on folders and files Pagearr creates, for example 775. Files get the same without execute (664). Leave empty to use the default. Hardlinked files change in the download folder too.": "Bare Linux. Settes på mapper og filer Pagearr lager, for eksempel 775. Filer får det samme uten kjørerettighet (664). La feltet stå tomt for å bruke standarden. Hardlenkede filer endres også i nedlastingsmappen.",
+    "Backups": "Sikkerhetskopier",
+    "Interval (days)": "Intervall (dager)",
+    "Days between automatic backups.": "Dager mellom automatiske sikkerhetskopier.",
+    "Keep backups (days)": "Behold kopier (dager)",
+    "Automatic backups older than this are deleted. Backups you made yourself are kept.": "Automatiske kopier som er eldre enn dette, slettes. Kopier du har laget selv, beholdes."
   },
   "server": {
     "Port": "Port",
@@ -1292,6 +1304,9 @@
     "The site did not answer with a search result. Check the URL.": "Nettstedet svarte ikke med et søkeresultat. Sjekk adressen.",
     "MyAnonamouse rejected the session ID. It may have expired or belong to another IP address.": "MyAnonamouse godtok ikke økt-ID-en. Den kan være utløpt eller høre til en annen IP-adresse.",
     "Choose direct download links when you make the feed. The address must contain ;download": "Velg direkte nedlastingslenker når du lager feeden. Adressen må inneholde ;download",
-    "The indexer answered with a web page instead of the file. Check the login in its settings.": "Indekseren svarte med en nettside i stedet for filen. Sjekk innloggingen i innstillingene for den."
+    "The indexer answered with a web page instead of the file. Check the login in its settings.": "Indekseren svarte med en nettside i stedet for filen. Sjekk innloggingen i innstillingene for den.",
+    "Enter file extensions separated by commas, for example cue, pdf, jpg.": "Skriv filendelser skilt med komma, for eksempel cue, pdf, jpg.",
+    "Enter three digits from 0 to 7, starting with 7, for example 775.": "Skriv tre sifre fra 0 til 7 som begynner med 7, for eksempel 775.",
+    "Enter 1 to 30 days between backups, and 1 to 3650 days to keep them.": "Skriv 1 til 30 dager mellom sikkerhetskopiene, og 1 til 3650 dager for hvor lenge de beholdes."
   }
 }

@@ -5,7 +5,7 @@ import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { CheckInput, FormGroup, TextInput } from '../../components/Form'
 import { Section } from '../../components/Page'
-import type { DownloadClientOptions, IndexerOptions } from './providerTypes'
+import type { BackupOptions, DownloadClientOptions, IndexerOptions } from './providerTypes'
 import styles from './Providers.module.css'
 import { t } from '../../i18n'
 
@@ -92,6 +92,43 @@ function IndexerOptionsForm({ initial }: { initial: IndexerOptions }) {
         t(
           'How often Pagearr reads new releases from your indexers, 10 to 120 minutes. Set to zero to disable (this will stop all automatic release grabbing from RSS).',
         ),
+      )}
+      <SaveBar save={save} />
+    </Section>
+  )
+}
+
+export function BackupOptionsSection() {
+  const q = useConfig<BackupOptions>('backup')
+  if (q.error) return <Alert kind="danger">{q.error.message}</Alert>
+  return q.data ? <BackupOptionsForm initial={q.data} /> : null
+}
+
+function BackupOptionsForm({ initial }: { initial: BackupOptions }) {
+  const [draft, setDraft] = useState(initial)
+  const save = useSaveConfig('backup', draft)
+  const days = (key: keyof BackupOptions, label: string, help: string, max: number) => (
+    <FormGroup label={label} help={help}>
+      {(id) => (
+        <TextInput
+          id={id}
+          type="number"
+          min={1}
+          max={max}
+          value={draft[key]}
+          onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })}
+        />
+      )}
+    </FormGroup>
+  )
+  return (
+    <Section legend={t('Backups')}>
+      {days('intervalDays', t('Interval (days)'), t('Days between automatic backups.'), 30)}
+      {days(
+        'retentionDays',
+        t('Keep backups (days)'),
+        t('Automatic backups older than this are deleted. Backups you made yourself are kept.'),
+        3650,
       )}
       <SaveBar save={save} />
     </Section>

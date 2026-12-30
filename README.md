@@ -17,6 +17,8 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 
 - Books, audiobooks and podcasts as sections of one app, with one database, API and container
 - Follow an author, a series, an Apple Books chart or a list on Open Library or Hardcover, and new books are added on their own
+- Writes `metadata.opf` and the cover next to your files for Audiobookshelf and Calibre, and can import extra files
+  such as cue sheets and PDFs (both optional)
 - Poster, overview and table views, sorting, filters, and editing many books at once
 - Import of an existing library, disk rescans, naming formats with rename preview, and a recycle bin
 - Podcasts: RSS feeds, automatic episode downloads and retention
@@ -39,7 +41,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 - English and Norwegian interface, and [one file](CONTRIBUTING.md#translations) to add another language
 - Live updates in the browser, saved library filters, HTTPS, and a URL base for use behind a reverse proxy
 - Sign-in with forms, Basic, OIDC single sign-on (Authentik, Keycloak, Authelia …) or a reverse proxy
-- Health checks, scheduled tasks, logs, and database backups before every upgrade that changes the database
+- Health checks, scheduled tasks, logs, scheduled database backups, and one before every upgrade that changes the database
 - REST API with API key and OpenAPI document, an Arr-compatible API so indexer managers and dashboards work as
   they are, webhooks and a calendar feed ([docs](docs/api.md))
 - SQLite by default, PostgreSQL if you want it
@@ -60,8 +62,9 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 
 ## Installation
 
-A multi-arch image (`linux/amd64`, `linux/arm64`) is built from the [Dockerfile](Dockerfile).
-The image is on Docker Hub: [`aceboyden/pagearr`](https://hub.docker.com/r/aceboyden/pagearr) (`:latest`,
+**Unraid:** open the **Apps** tab, search for **Pagearr** and click **Install**.
+
+**Docker:** the image is on Docker Hub: [`aceboyden/pagearr`](https://hub.docker.com/r/aceboyden/pagearr) (`:latest`,
 or a fixed version like `:1.0.0`), for `linux/amd64` and `linux/arm64`.
 
 ```yaml

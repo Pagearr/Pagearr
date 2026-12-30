@@ -99,10 +99,8 @@ public sealed class EpisodeDownloader(
         string? destination = null;
         try
         {
-            if (!Directory.Exists(podcast.Path))
-            {
-                Directory.CreateDirectory(podcast.Path);
-            }
+            var options = config.MediaManagementOptions();
+            FilePermissions.CreateFolder(podcast.Path, options.ChmodFolder, logger);
 
             history.Add(HistoryEventType.DownloadStarted, MediaType.Podcast, label, episode.Id, podcast.Id);
             using var result = await http.GetAsync(new Uri(episode.EnclosureUrl), cancellationToken);
@@ -113,7 +111,7 @@ public sealed class EpisodeDownloader(
             }
 
             var size = result.Response.Content.Headers.ContentLength ?? episode.EnclosureLength;
-            DiskSpace.Ensure(podcast.Path, size ?? 0, config.MediaManagementOptions().MinimumFreeSpaceMb);
+            DiskSpace.Ensure(podcast.Path, size ?? 0, options.MinimumFreeSpaceMb);
 
             var extension = Extension(result.FinalUri, result.Response.Content.Headers.ContentType?.MediaType ?? episode.EnclosureType);
             var name = BookNaming.EpisodeFile(config.NamingOptions(), podcast.Title, episode.Title, episode.PublishDate, $"Episode {episode.Id}");
@@ -148,6 +146,7 @@ public sealed class EpisodeDownloader(
 
             File.Move(partial, destination, overwrite: false);
             partial = null;
+            FilePermissions.Apply([destination], options.ChmodFolder, logger);
             podcasts.MarkDownloaded(episode.Id, destination, written);
             podcasts.ExportCover(podcast);
             history.Add(HistoryEventType.Imported, MediaType.Podcast, label, episode.Id, podcast.Id, destination);

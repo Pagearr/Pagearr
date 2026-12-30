@@ -10,6 +10,7 @@ import { Button } from '../../components/Button'
 import { FormGroup, TextInput } from '../../components/Form'
 import { Page, Section } from '../../components/Page'
 import { AuthSettingsSection } from './AuthSettings'
+import { BackupOptionsSection } from './OptionsSections'
 import styles from './Settings.module.css'
 import { copyText } from '../../utils/clipboard'
 import { settingsSections } from './settingsSections'
@@ -110,6 +111,7 @@ export function GeneralSettingsPage() {
         </FormGroup>
         <AuthSettingsSection />
       </Section>
+      <BackupOptionsSection />
     </Page>
   )
 }

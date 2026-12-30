@@ -109,3 +109,5 @@ export type ReleaseProfile = {
 }
 
 export type ReleaseProfileInput = Omit<ReleaseProfile, 'id'>
+
+export type BackupOptions = { intervalDays: number; retentionDays: number }

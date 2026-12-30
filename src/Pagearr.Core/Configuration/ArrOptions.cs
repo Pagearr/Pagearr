@@ -13,7 +13,20 @@ public sealed record IndexerOptions(int MinimumAgeMinutes, int RetentionDays, in
 /// <param name="RecycleBin">Empty: files are deleted for good.</param>
 /// <param name="RecycleBinCleanupDays">0 keeps files in the bin forever.</param>
 /// <param name="UpgradePropers">Replace a recent download when a proper or repack of it appears.</param>
-public sealed record MediaManagementOptions(int MinimumFreeSpaceMb = 100, string RecycleBin = "", int RecycleBinCleanupDays = 7, bool UpgradePropers = true);
+/// <param name="ExtraFileExtensions">Comma separated, "cue,pdf". Imported along with a book; empty imports none.</param>
+/// <param name="WriteMetadata">Write metadata.opf and the cover next to the book's files.</param>
+/// <param name="ChmodFolder">See <see cref="MediaFiles.FilePermissions"/>.</param>
+public sealed record MediaManagementOptions(
+    int MinimumFreeSpaceMb = 100,
+    string RecycleBin = "",
+    int RecycleBinCleanupDays = 7,
+    bool UpgradePropers = true,
+    string ExtraFileExtensions = "",
+    bool WriteMetadata = false,
+    string ChmodFolder = "");
+
+/// <summary>Settings > General > Backups.</summary>
+public sealed record BackupOptions(int IntervalDays = 7, int RetentionDays = 28);
 
 public static class ArrOptionsExtensions
 {
@@ -38,7 +51,8 @@ public static class ArrOptionsExtensions
     }
 
     public static MediaManagementOptions MediaManagementOptions(this ConfigRepository config) =>
-        new(Int(config, "MinimumFreeSpaceMb", 100), config.Get("RecycleBin") ?? string.Empty, Int(config, "RecycleBinCleanupDays", 7), config.Get("UpgradePropers") != "false");
+        new(Int(config, "MinimumFreeSpaceMb", 100), config.Get("RecycleBin") ?? string.Empty, Int(config, "RecycleBinCleanupDays", 7), config.Get("UpgradePropers") != "false",
+            config.Get("ExtraFileExtensions") ?? string.Empty, config.Get("WriteMetadata") == "true", config.Get("ChmodFolder") ?? string.Empty);
 
     public static void Save(this ConfigRepository config, MediaManagementOptions options)
     {
@@ -46,6 +60,18 @@ public static class ArrOptionsExtensions
         config.Set("RecycleBin", options.RecycleBin);
         config.Set("RecycleBinCleanupDays", options.RecycleBinCleanupDays.ToString(CultureInfo.InvariantCulture));
         config.Set("UpgradePropers", options.UpgradePropers ? "true" : "false");
+        config.Set("ExtraFileExtensions", options.ExtraFileExtensions);
+        config.Set("WriteMetadata", options.WriteMetadata ? "true" : "false");
+        config.Set("ChmodFolder", options.ChmodFolder);
+    }
+
+    public static BackupOptions BackupOptions(this ConfigRepository config) =>
+        new(Int(config, "BackupIntervalDays", 7), Int(config, "BackupRetentionDays", 28));
+
+    public static void Save(this ConfigRepository config, BackupOptions options)
+    {
+        config.Set("BackupIntervalDays", options.IntervalDays.ToString(CultureInfo.InvariantCulture));
+        config.Set("BackupRetentionDays", options.RetentionDays.ToString(CultureInfo.InvariantCulture));
     }
 
     public static NamingOptions NamingOptions(this ConfigRepository config) =>

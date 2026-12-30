@@ -2,6 +2,7 @@ using System.IO.Compression;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using Pagearr.Common;
+using Pagearr.Core.Configuration;
 using Pagearr.Core.Datastore;
 using Pagearr.Core.Jobs;
 
@@ -16,7 +17,6 @@ public sealed record BackupFile(string Name, string Type, long Size, DateTime Ti
 /// </summary>
 public sealed class BackupService(AppFolders folders, DbConnectionFactory db, ILogger<BackupService> logger)
 {
-    public const int RetentionDays = 28;
     private const string DatabaseEntry = "pagearr.db";
 
     public string Folder => Path.Combine(folders.ConfigDir, "Backups");
@@ -73,10 +73,10 @@ public sealed class BackupService(AppFolders folders, DbConnectionFactory db, IL
         return new BackupFile(info.Name, type, info.Length, info.LastWriteTimeUtc);
     }
 
-    public int Cleanup()
+    public int Cleanup(int retentionDays)
     {
         var removed = 0;
-        foreach (var backup in All().Where(b => b.Type != "manual" && b.Time < DateTime.UtcNow.AddDays(-RetentionDays)))
+        foreach (var backup in All().Where(b => b.Type != "manual" && b.Time < DateTime.UtcNow.AddDays(-retentionDays)))
         {
             File.Delete(Path.Combine(Folder, backup.Type, backup.Name));
             removed++;
@@ -189,7 +189,7 @@ public sealed class BackupService(AppFolders folders, DbConnectionFactory db, IL
     }
 }
 
-public sealed class BackupTask(BackupService backups) : IPagearrTask
+public sealed class BackupTask(BackupService backups, ConfigRepository config) : IPagearrTask
 {
     public string Name => "Backup";
 
@@ -202,7 +202,7 @@ public sealed class BackupTask(BackupService backups) : IPagearrTask
         if (backups.Supported)
         {
             backups.Create(itemId is null ? "scheduled" : "manual");
-            backups.Cleanup();
+            backups.Cleanup(config.BackupOptions().RetentionDays);
         }
 
         return Task.CompletedTask;

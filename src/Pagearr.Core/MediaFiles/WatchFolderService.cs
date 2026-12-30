@@ -160,7 +160,7 @@ public sealed class WatchFolderService(DbConnectionFactory db, BookService books
             return "Choose files from this item.";
         }
 
-        var error = importer.Import(book, [.. chosen!], item.Name, manual: true);
+        var error = importer.Import(book, [.. chosen!], item.Path, item.Name, manual: true);
         SetStatus(item.Id, error is null ? WatchedItemStatus.Imported : WatchedItemStatus.Pending, book.Id, error);
         return error;
     }
@@ -272,7 +272,7 @@ public sealed class WatchFolderService(DbConnectionFactory db, BookService books
             return;
         }
 
-        error = importer.Import(book, chosen, entry.Name, manual: false);
+        error = importer.Import(book, chosen, entry.FullName, entry.Name, manual: false);
         Save(folder, entry.FullName, fingerprint, error is null ? WatchedItemStatus.Imported : WatchedItemStatus.Pending, book.Id, error);
     }
 

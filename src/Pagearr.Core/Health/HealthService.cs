@@ -55,7 +55,8 @@ public sealed class HealthService(
     {
         var results = new List<HealthCheckResult>();
         var folders = rootFolders.All();
-        var (minimumMb, recycleBin, _, _) = config.MediaManagementOptions();
+        var options = config.MediaManagementOptions();
+        var (minimumMb, recycleBin) = (options.MinimumFreeSpaceMb, options.RecycleBin);
         if (recycleBin.Length > 0 && RootFolderService.CheckWritable(recycleBin) is { } binError)
         {
             results.Add(new("RecycleBinCheck", HealthLevel.Error, binError, "Files are not deleted or replaced until the recycle bin works again. See Settings > Media Management."));

@@ -61,15 +61,8 @@ docker run -d --name pagearr \
 
 ## Unraid
 
-Easiest: open the Unraid terminal (the `>_` icon top right) and run
-
-```sh
-wget -O /boot/config/plugins/dockerMan/templates-user/my-Pagearr.xml \
-  https://raw.githubusercontent.com/Pagearr/unraid-templates/main/templates/pagearr.xml
-```
-
-Then in the Docker tab click **Add Container**, pick **Pagearr** under **Template** and adjust the
-paths. The template already sets `--user 99:100`.
+Open the **Apps** tab (Community Applications), search for **Pagearr** and click **Install**. Set the
+**Data** path to the same share your download client uses. The template already sets `--user 99:100`.
 
 Or fill in **Add Container** by hand with these values:
 
@@ -81,9 +74,6 @@ Or fill in **Add Container** by hand with these values:
 | Path | `/data` to your data share, e.g. `/mnt/user/data/` (the same `/data` your download client and Radarr/Sonarr use) |
 | Variable | `TZ` = your time zone |
 | Extra parameters | `--user 99:100` (Unraid's `nobody:users`) |
-
-A listing on the Apps page (Community Applications) is planned; until then, use the
-template repository above.
 
 ## Synology and other platforms
 
@@ -221,7 +211,8 @@ restore that copy and use the older image tag. With PostgreSQL, take a backup yo
 
 ## Backup and restore
 
-- Backup: **System > Backup**. A backup runs weekly automatically and is kept for 28 days.
+- Backup: **System > Backup**. A backup runs weekly and is kept for 28 days; change both
+  under **Settings > General**.
   You can also stop the container and copy `/config`.
 - Restore: **System > Backup**, restore the backup, then restart the container.
 

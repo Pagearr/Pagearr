@@ -180,6 +180,7 @@ public sealed partial class BookService(
     NotificationService notifications,
     ConfigRepository config,
     RecycleBin recycleBin,
+    MetadataFileService metadataFiles,
     ILogger<BookService> logger)
 {
     private readonly ConcurrentDictionary<int, Lock> _fileLocks = new();
@@ -460,6 +461,8 @@ public sealed partial class BookService(
                     TryDeleteFile(book, file.Path);
                 }
 
+                DeleteEmptyFolders(book.Path, includeRoot: false);
+                metadataFiles.DeleteIfAlone(book);
                 DeleteEmptyFolders(book.Path, includeRoot: true);
             }
         }

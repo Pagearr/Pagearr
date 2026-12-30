@@ -282,6 +282,12 @@ public sealed partial class BookService(
             return (null, metaError ?? "The book was not found at the metadata provider.");
         }
 
+        // The provider may answer with another id, when the one asked for was merged into another book.
+        if (All(request.MediaType).FirstOrDefault(b => b.ForeignId == meta.ForeignId) is { } merged)
+        {
+            return (null, $"'{merged.Title}' is already in your library.");
+        }
+
         var authorMeta = meta.Authors.FirstOrDefault() ?? new AuthorMetadata(string.Empty, "Unknown Author");
         string folder;
         if (existingFolder is not null)

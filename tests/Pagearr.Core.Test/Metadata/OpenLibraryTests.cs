@@ -140,6 +140,32 @@ public class OpenLibraryTests
     }
 
     [Test]
+    public async Task Get_follows_merged_works_and_authors()
+    {
+        var fake = new Fake
+        {
+            ["/works/OL1W.json"] = """{"key":"/works/OL1W","type":{"key":"/type/redirect"},"location":"/works/OL2W"}""",
+            ["/works/OL2W.json"] = """{"key":"/works/OL2W","type":{"key":"/type/work"},"title":"Dune","authors":[{"author":{"key":"/authors/OL1A"}}]}""",
+            ["/authors/OL1A.json"] = """{"key":"/authors/OL1A","type":{"key":"/type/redirect"},"location":"/authors/OL2A"}""",
+            ["/authors/OL2A.json"] = """{"key":"/authors/OL2A","name":"Frank Herbert"}""",
+            ["/works/OL2W/editions.json"] = """{"entries":[{"isbn_13":["9780441013593"]}]}""",
+            ["/works/OL3W.json"] = """{"key":"/works/OL3W","type":{"key":"/type/delete"}}""",
+            ["/works/OL4W.json"] = """{"key":"/works/OL4W","type":{"key":"/type/redirect"},"location":"/works/OL4W"}""",
+            ["/works/OL5W.json"] = """{"key":"/works/OL5W","type":{"key":"/type/redirect"},"location":"@evil.example/x"}""",
+        };
+        var provider = new OpenLibrary(fake);
+        var book = await provider.GetAsync(Settings, "openlibrary:OL1W", default);
+        Assert.That((book!.ForeignId, book.Title, book.Isbns.Single()), Is.EqualTo(("openlibrary:OL2W", "Dune", "9780441013593")));
+        Assert.That(book.Authors.Single(), Is.EqualTo(new AuthorMetadata("openlibrary:OL2A", "Frank Herbert")));
+        foreach (var id in new[] { "OL3W", "OL4W", "OL5W" })
+        {
+            Assert.That(await provider.GetAsync(Settings, "openlibrary:" + id, default), Is.Null, id);
+        }
+
+        Assert.That(fake.Urls, Has.None.Contains("evil"));
+    }
+
+    [Test]
     public async Task Get_returns_null_on_404_or_foreign_id()
     {
         var provider = new OpenLibrary(new Fake());

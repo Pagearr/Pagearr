@@ -81,11 +81,14 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
 
         var baseUrl = Base((OpenLibrarySettings)settings);
         var id = foreignId[Prefix.Length..];
-        var work = await GetJsonAsync($"{baseUrl}/works/{Uri.EscapeDataString(id)}.json", cancellationToken);
-        if (work is null)
+        var work = await RecordAsync(baseUrl, "/works/" + Uri.EscapeDataString(id), cancellationToken);
+        if (work?["title"] is null)
         {
             return null;
         }
+
+        // A merged work has a new id, and its editions are only listed there.
+        id = work["key"]?.GetValue<string>().Replace("/works/", "") ?? id;
 
         var description = work["description"] is JsonValue v && v.TryGetValue<string>(out var str) ? str : work["description"]?["value"]?.GetValue<string>();
         var authors = new List<AuthorMetadata>();
@@ -97,9 +100,10 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
                 continue;
             }
 
-            var author = await GetJsonAsync($"{baseUrl}/authors/{Uri.EscapeDataString(authorKey)}.json", cancellationToken);
+            var author = await RecordAsync(baseUrl, "/authors/" + Uri.EscapeDataString(authorKey), cancellationToken);
             if (author?["name"]?.GetValue<string>() is { } name)
             {
+                authorKey = author["key"]?.GetValue<string>().Replace("/authors/", "") ?? authorKey;
                 authors.Add(new AuthorMetadata(Prefix + authorKey, name));
             }
         }
@@ -127,7 +131,7 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
         }
         int? firstYear = year.Success ? int.Parse(year.Value, System.Globalization.CultureInfo.InvariantCulture) : null;
         return new BookMetadata(
-            foreignId,
+            Prefix + id,
             title,
             authors,
             firstYear,
@@ -286,6 +290,23 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
 
     private static List<string> Strings(JsonNode? node) =>
         [.. (node as JsonArray ?? []).Select(n => n?.GetValue<string>()).OfType<string>()];
+
+    /// <summary>A work or author. When two are merged, the old one is answered with where to find the other.</summary>
+    private async Task<JsonNode?> RecordAsync(string baseUrl, string path, CancellationToken cancellationToken)
+    {
+        var record = await GetJsonAsync($"{baseUrl}{path}.json", cancellationToken);
+        for (var i = 0; i < 3 && record?["type"]?["key"]?.GetValue<string>() == "/type/redirect"; i++)
+        {
+            record = record["location"]?.GetValue<string>() is { } location && RecordRegex().IsMatch(location)
+                ? await GetJsonAsync($"{baseUrl}{location}.json", cancellationToken)
+                : null;
+        }
+
+        return record;
+    }
+
+    [GeneratedRegex(@"^/(works/OL\d+W|authors/OL\d+A)$")]
+    private static partial Regex RecordRegex();
 
     /// <summary>Null on 404; throws on other failures.</summary>
     private async Task<JsonNode?> GetJsonAsync(string url, CancellationToken cancellationToken)

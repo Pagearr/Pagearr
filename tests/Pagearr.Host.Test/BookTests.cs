@@ -103,6 +103,8 @@ public class BookTests
         var audio = profiles.EnumerateArray().First(p => p.GetProperty("mediaType").GetString() == "audiobook").GetProperty("id").GetInt32();
         var add = await client.PostAsJsonAsync("/api/v1/book", new { foreignId = "openlibrary:OL1W", mediaType = "audiobook", rootFolderId = rootId, qualityProfileId = audio, monitored = true, searchNow = true });
         var bookId = (await add.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        var merged = await client.PostAsJsonAsync("/api/v1/book", new { foreignId = "openlibrary:OL9W", mediaType = "audiobook", rootFolderId = rootId, qualityProfileId = audio, monitored = true, searchNow = false });
+        Assert.That(await merged.Content.ReadAsStringAsync(), Does.Contain("already in your library"), "OL9W was merged into OL1W");
         var commands = await client.GetFromJsonAsync<JsonElement>("/api/v1/command");
         Assert.That(commands.EnumerateArray().Any(c => c.GetProperty("name").GetString() == "BookSearch" && c.GetProperty("itemId").GetInt32() == bookId), Is.True);
 
@@ -802,9 +804,10 @@ public class BookTests
                              {"key":"/works/OL2W","title":"The Silmarillion","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1977,"edition_count":50}{{(Announced ? $$""",{"key":"/works/OL3W","title":"Lost Tale","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":{{DateTime.UtcNow.Year}},"edition_count":3},{"key":"/works/OL4W","title":"Old Letters","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1950,"edition_count":3}""" : "")}}]}
                     """,
                 "/works/OL2W.json" => """{"title":"The Silmarillion","authors":[{"author":{"key":"/authors/OL1A"}}],"first_publish_date":"1977"}""",
+                "/works/OL9W.json" => """{"key":"/works/OL9W","type":{"key":"/type/redirect"},"location":"/works/OL1W"}""",
                 "/works/OL3W.json" => """{"title":"Lost Tale","authors":[{"author":{"key":"/authors/OL1A"}}]}""",
                 "/search.json" => """{"numFound":1,"docs":[{"key":"/works/OL1W","title":"The Hobbit","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1937}]}""",
-                "/works/OL1W.json" => """{"title":"The Hobbit","description":"There and back again.","authors":[{"author":{"key":"/authors/OL1A"}}],"first_publish_date":"1937"}""",
+                "/works/OL1W.json" => """{"key":"/works/OL1W","title":"The Hobbit","description":"There and back again.","authors":[{"author":{"key":"/authors/OL1A"}}],"first_publish_date":"1937"}""",
                 "/authors/OL1A.json" => """{"name":"J. R. R. Tolkien"}""",
                 "/works/OL1W/editions.json" => """{"entries":[{"isbn_13":["9780261103344"],"languages":[{"key":"/languages/eng"}]}]}""",
                 _ => null,

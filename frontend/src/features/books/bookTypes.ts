@@ -24,6 +24,10 @@ export type Book = {
   tags: string
   /** yyyy-MM-dd, null when only the year is known. */
   releaseDate: string | null
+  /** Separated by commas. */
+  narrators: string | null
+  runtimeMinutes: number | null
+  imageUrl: string | null
 }
 
 export type BookMetadata = {
@@ -39,6 +43,7 @@ export type BookMetadata = {
   source: string
   narrators: string[]
   runtimeMinutes: number | null
+  releaseDate: string | null
 }
 
 export type BookFile = {

@@ -55,6 +55,45 @@ public sealed partial class MetadataFileService(MediaCoverService covers, Config
         }
     }
 
+    /// <summary>The cover next to the files, when it is the one Pagearr has and not somebody else's.</summary>
+    public string? OwnCover(Book book)
+    {
+        try
+        {
+            return Directory.Exists(book.Path) && CoverIn(book.Path) is { } cover && covers.Find(book.MediaType, book.Id) is { } cached
+                && File.ReadAllBytes(cover).AsSpan().SequenceEqual(File.ReadAllBytes(cached)) ? cover : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Writes the files again after the book was edited, only where Pagearr wrote them before.</summary>
+    /// <param name="oldCover"><see cref="OwnCover"/> from before the edit.</param>
+    public void Update(Book book, string? oldCover)
+    {
+        try
+        {
+            if (!config.MediaManagementOptions().WriteMetadata || Path.Combine(book.Path, FileName) is var opf && !(File.Exists(opf) && IsOurs(opf)))
+            {
+                return;
+            }
+
+            if (oldCover is not null)
+            {
+                File.Delete(oldCover);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Could not write metadata for {Book}: {Error}", book.Title, e.Message);
+            return;
+        }
+
+        Write(book);
+    }
+
     /// <summary>Removes Pagearr's own files when nothing else is left in the folder, so it can be deleted.</summary>
     public void DeleteIfAlone(Book book)
     {
@@ -65,15 +104,13 @@ public sealed partial class MetadataFileService(MediaCoverService covers, Config
                 return;
             }
 
-            var cover = CoverIn(book.Path);
-            var cached = covers.Find(book.MediaType, book.Id);
             List<string> ours = [];
             if (Path.Combine(book.Path, FileName) is var opf && File.Exists(opf) && IsOurs(opf))
             {
                 ours.Add(opf);
             }
 
-            if (cover is not null && cached is not null && File.ReadAllBytes(cover).AsSpan().SequenceEqual(File.ReadAllBytes(cached)))
+            if (OwnCover(book) is { } cover)
             {
                 ours.Add(cover);
             }
@@ -103,6 +140,11 @@ public sealed partial class MetadataFileService(MediaCoverService covers, Config
             xml.WriteAttributeString("xmlns", "opf", null, Opf);
             Element("title", book.Title);
             Element("creator", book.AuthorName, "role", "aut");
+            foreach (var narrator in (book.Narrators ?? string.Empty).Split(',', StringSplitOptions.TrimEntries))
+            {
+                Element("creator", narrator, "role", "nrt");
+            }
+
             Element("date", book.ReleaseDate ?? book.Year?.ToString("0000", CultureInfo.InvariantCulture));
             Element("language", book.Language);
             Element("description", book.Description);

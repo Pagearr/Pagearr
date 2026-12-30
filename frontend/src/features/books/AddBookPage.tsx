@@ -10,7 +10,7 @@ import { Modal } from '../../components/Modal'
 import { Page } from '../../components/Page'
 import { BookCover } from './BookCover'
 import type { Book, BookMediaType, BookMetadata } from './bookTypes'
-import { mediaLabels } from './bookUtils'
+import { formatRuntime, mediaLabels } from './bookUtils'
 import { booksKey, useBookProfiles, useBookRootFolders, useBooks } from './useBooks'
 import styles from './Books.module.css'
 import { t } from '../../i18n'
@@ -92,11 +92,7 @@ function AddBook({ mediaType, initialTerm }: { mediaType: BookMediaType; initial
                     r.year,
                     r.narrators.length > 0 &&
                       t('Read by {names}', { names: r.narrators.slice(0, 3).join(', ') }),
-                    r.runtimeMinutes &&
-                      t('{hours} h {minutes} min', {
-                        hours: Math.floor(r.runtimeMinutes / 60),
-                        minutes: r.runtimeMinutes % 60,
-                      }),
+                    r.runtimeMinutes && formatRuntime(r.runtimeMinutes),
                     r.isbns[0] && `ISBN ${r.isbns[0]}`,
                     r.source,
                   ]

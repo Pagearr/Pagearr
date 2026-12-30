@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   BellPlus,
   BookOpen,
+  BookOpenCheck,
   Files,
   Folder,
   HardDrive,
@@ -31,7 +32,8 @@ import { languageName, plainText } from '../../utils/text'
 import { FollowModal } from '../authors/FollowModal'
 import { DetailHero, DetailOverview, HeroChip } from '../library/DetailHero'
 import type { Book } from './bookTypes'
-import { mediaLabels } from './bookUtils'
+import { formatRuntime, mediaLabels } from './bookUtils'
+import { BookDetailsModal } from './BookDetailsModal'
 import { QueueStatus } from './BookQueueTable'
 import { ManageFilesModal } from './ManageFilesModal'
 import { RenameModal } from './RenameModal'
@@ -60,6 +62,7 @@ export function BookDetailPage() {
   const [managing, setManaging] = useState(false)
   const [following, setFollowing] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [correcting, setCorrecting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [manual, setManual] = useState(false)
 
@@ -102,12 +105,19 @@ export function BookDetailPage() {
         <DetailHero
           title={b.title}
           subtitle={<Link to={`/authors/${b.authorId}`}>{b.authorName}</Link>}
-          cover={bookCoverUrl(b.mediaType, b.id, b.added)}
+          cover={bookCoverUrl(b)}
           icon={b.mediaType === 'audiobook' ? Headphones : BookOpen}
           monitored={b.monitored}
           onToggleMonitored={() => toggle.mutate(b)}
           busy={toggle.isPending}
-          facts={[b.year, b.series, languageName(b.language), b.isbn && `ISBN ${b.isbn}`]}
+          facts={[
+            b.year,
+            b.series,
+            b.narrators && t('Read by {names}', { names: b.narrators }),
+            b.runtimeMinutes && formatRuntime(b.runtimeMinutes),
+            languageName(b.language),
+            b.isbn && `ISBN ${b.isbn}`,
+          ]}
         >
           <HeroChip icon={Folder} title={t('Path')}>
             {b.path}
@@ -165,6 +175,11 @@ export function BookDetailPage() {
             icon={<Pencil size={20} />}
             label={t('Edit')}
             onClick={() => setEditing(true)}
+          />
+          <ToolbarButton
+            icon={<BookOpenCheck size={20} />}
+            label={t('Correct Details')}
+            onClick={() => setCorrecting(true)}
           />
           <ToolbarButton
             icon={<Trash2 size={20} />}
@@ -242,6 +257,7 @@ export function BookDetailPage() {
       {managing && <ManageFilesModal book={b} onClose={() => setManaging(false)} />}
       {renaming && <RenameModal book={b} onClose={() => setRenaming(false)} />}
       {editing && <EditBookModal book={b} onClose={() => setEditing(false)} />}
+      {correcting && <BookDetailsModal book={b} onClose={() => setCorrecting(false)} />}
       {deleting && (
         <DeleteBookModal
           book={b}

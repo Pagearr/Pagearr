@@ -677,6 +677,73 @@ public class BookTests
     }
 
     [Test]
+    public async Task Corrects_details_by_hand_and_with_another_match()
+    {
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary());
+            services.AddHttpClient(Pagearr.Core.Http.ExternalHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary());
+        }));
+        var client = await PodcastTests.SignedIn(app);
+        var id = await AddHobbit(client, Directory.CreateTempSubdirectory("pagearr-books-").FullName, audiobook: true);
+        var books = app.Services.GetRequiredService<BookService>();
+        var before = books.Get(id)!;
+        Execute(app, "UPDATE \"Books\" SET \"AlternateTitles\" = 'There and Back Again'");
+
+        Task<HttpResponseMessage> Save(object details) => client.PutAsJsonAsync($"/api/v1/book/{id}/details", details);
+        foreach (var (wrong, message) in new (object, string)[]
+        {
+            (new { title = " ", author = "A" }, "Enter a title"),
+            (new { title = "T", author = "" }, "Enter an author"),
+            (new { title = "T", author = "A", year = 0 }, "Enter a year"),
+            (new { title = "T", author = "A", language = "english" }, "language code"),
+            (new { title = "T", author = "A", isbn = "12" }, "ISBN"),
+            (new { title = "T", author = "A", releaseDate = "4 May" }, "release date"),
+            (new { title = "T", author = "A", coverUrl = "http://covers.test/missing.jpg" }, "cover could not be downloaded"),
+        })
+        {
+            var response = await Save(wrong);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), message);
+            Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain(message));
+        }
+
+        Assert.That(books.Get(id), Is.EqualTo(before with { AlternateTitles = "There and Back Again" }), "nothing changed");
+        Assert.That((await client.PutAsJsonAsync("/api/v1/book/999/details", new { title = "T", author = "A" })).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        var saved = await Save(new { title = " Hobbiten ", author = "Tolkien", year = 1997, series = "Middle-earth", language = "NOR", isbn = "978-82-10-04279-9", releaseDate = "1997-05-01", narrators = "Nils Ole Oftebro", runtimeMinutes = 645, coverUrl = "http://covers.test/new.jpg" });
+        Assert.That(saved.StatusCode, Is.EqualTo(HttpStatusCode.OK), await saved.Content.ReadAsStringAsync());
+        var book = books.Get(id)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That((book.Title, book.AuthorName, book.Year, book.Series, book.Language), Is.EqualTo(("Hobbiten", "Tolkien", (int?)1997, "Middle-earth", "nor")));
+            Assert.That((book.Isbn, book.ReleaseDate, book.Narrators, book.RuntimeMinutes, book.Description), Is.EqualTo(("9788210042799", "1997-05-01", "Nils Ole Oftebro", (int?)645, (string?)null)));
+            Assert.That((book.ForeignId, book.Path, book.AlternateTitles), Is.EqualTo((before.ForeignId, before.Path, "There and Back Again")));
+        });
+        using (var connection = app.Services.GetRequiredService<DbConnectionFactory>().Open())
+        {
+            Assert.That(Dapper.SqlMapper.Query<string>(connection, "SELECT \"Name\" FROM \"Authors\""), Is.EqualTo(new[] { "Tolkien" }), "the author without books is gone");
+        }
+
+        Assert.That(await (await client.GetAsync($"/api/v1/mediacover/audiobook/{id}")).Content.ReadAsStringAsync(), Is.EqualTo("new picture"));
+
+        await Create(client, "/api/v1/metadata", "Audible", "Audible");
+        var match = await client.GetFromJsonAsync<JsonElement>("/api/v1/book/lookup/details?foreignId=audible:us:B0099RKRTO");
+        Assert.That((match.GetProperty("narrators")[0].GetString(), match.GetProperty("runtimeMinutes").GetInt32()), Is.EqualTo(("Rob Inglis", 668)));
+        var matched = await Save(new { title = "The Hobbit", author = "J. R. R. Tolkien", narrators = "Rob Inglis", runtimeMinutes = 668, foreignId = "audible:us:B0099RKRTO" });
+        Assert.That(matched.StatusCode, Is.EqualTo(HttpStatusCode.OK), await matched.Content.ReadAsStringAsync());
+        book = books.Get(id)!;
+        Assert.That((book.ForeignId, book.Narrators, book.AlternateTitles, book.ImageUrl), Is.EqualTo(("audible:us:B0099RKRTO", "Rob Inglis", (string?)null, (string?)null)));
+        Assert.That((await client.GetAsync($"/api/v1/mediacover/audiobook/{id}")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "the cover of the wrong book");
+
+        // The old id is free again, and cannot be taken from the new book.
+        var (other, error) = await books.AddAsync(new AddBookRequest("openlibrary:OL1W", MediaType.Audiobook, (await client.GetFromJsonAsync<JsonElement>("/api/v1/rootfolder"))[0].GetProperty("id").GetInt32(), book.QualityProfileId, false, false), default);
+        Assert.That(other, Is.Not.Null, error);
+        var taken = await Save(new { title = "The Hobbit", author = "J. R. R. Tolkien", foreignId = "openlibrary:OL1W" });
+        Assert.That(await taken.Content.ReadAsStringAsync(), Does.Contain("already in your library"));
+    }
+
+    [Test]
     public async Task Moves_authors_and_wanted_books_from_readarr()
     {
         using var factory = new PagearrFactory();
@@ -847,6 +914,11 @@ public class BookTests
                 return Task.FromResult(redirect);
             }
 
+            if (request.RequestUri!.AbsolutePath == "/new.jpg")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("new picture", Encoding.UTF8, "image/jpeg") });
+            }
+
             var json = request.RequestUri!.AbsolutePath switch
             {
                 "/search.json" when request.RequestUri.Query.Contains("author_key=", StringComparison.Ordinal) => $$"""
@@ -861,6 +933,7 @@ public class BookTests
                      {"authorId":1,"title":"Not Wanted","monitored":false}]
                     """,
                 "/api/v1/author" => "unauthorized",
+                "/1.0/catalog/products/B0099RKRTO" => """{"product":{"asin":"B0099RKRTO","title":"The Hobbit","authors":[{"name":"J. R. R. Tolkien"}],"narrators":[{"name":"Rob Inglis"}],"runtime_length_min":668}}""",
                 "/1.0/catalog/products" => """{"products":[{"asin":"B0099RKRTO","title":"The Hobbit","authors":[{"name":"J. R. R. Tolkien"}]}]}""",
                 "/works/OL2W.json" => """{"title":"The Silmarillion","authors":[{"author":{"key":"/authors/OL1A"}}],"first_publish_date":"1977"}""",
                 "/works/OL9W.json" => """{"key":"/works/OL9W","type":{"key":"/type/redirect"},"location":"/works/OL1W"}""",

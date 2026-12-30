@@ -44,6 +44,8 @@ export const useBookProfiles = (mediaType: BookMediaType) =>
     select: (profiles) => profiles.filter((p) => p.mediaType === mediaType),
   })
 
-// "v" changes with the row, so a reused id (new database, restore) never shows a cached cover.
-export const bookCoverUrl = (mediaType: BookMediaType, id: number, version: string) =>
-  apiUrl(`/mediacover/${mediaType}/${id}?v=${encodeURIComponent(version)}`)
+// "v" changes with the row and the cover, so a reused id (new database, restore) or an old cover is never shown.
+export const bookCoverUrl = (book: Pick<Book, 'mediaType' | 'id' | 'added' | 'imageUrl'>) =>
+  apiUrl(
+    `/mediacover/${book.mediaType}/${book.id}?v=${encodeURIComponent(book.added + (book.imageUrl ?? ''))}`,
+  )

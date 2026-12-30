@@ -21,6 +21,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
   such as cue sheets and PDFs (both optional)
 - Poster, overview and table views, sorting, filters, and editing many books at once
 - Moving from Readarr: follows your authors and adds the books you still want
+- Correct a book by hand or match it with another search result, with narrator and length for audiobooks
 - Import of an existing library, disk rescans, naming formats with rename preview, and a recycle bin
 - Podcasts: RSS feeds, automatic episode downloads and retention
 

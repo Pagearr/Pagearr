@@ -42,7 +42,7 @@ export function HeaderSearch() {
     ...(books.data ?? []).map((b) => ({
       title: b.title,
       detail: [b.mediaType === 'book' ? t('Book') : t('Audiobook'), b.authorName].join(' · '),
-      cover: bookCoverUrl(b.mediaType, b.id, b.added),
+      cover: bookCoverUrl(b),
       to: `/${b.mediaType}s/${b.id}`,
     })),
     ...(podcasts.data ?? []).map((p) => ({

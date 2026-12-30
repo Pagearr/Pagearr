@@ -31,3 +31,6 @@ export function formatAge(value: string | null | undefined, now = Date.now()): s
   const days = hours / 24
   return days < 730 ? t('{d}d', { d: Math.floor(days) }) : t('{y}y', { y: (days / 365).toFixed(1) })
 }
+
+export const formatRuntime = (minutes: number) =>
+  t('{hours} h {minutes} min', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })

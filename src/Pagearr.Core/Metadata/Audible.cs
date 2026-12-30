@@ -20,7 +20,7 @@ public sealed partial class Audible(IHttpClientFactory http) : Provider<AudibleS
 {
     private const string Prefix = "audible:";
     private const string Source = "Audible";
-    private const string Fields = "response_groups=contributors,series,product_attrs,product_desc,media&image_sizes=500";
+    private const string Fields = "response_groups=contributors,series,product_attrs,product_desc,product_extended_attrs,media&image_sizes=500";
 
     private static readonly Dictionary<string, string> Domains = new()
     {

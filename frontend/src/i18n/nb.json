@@ -811,7 +811,22 @@
     "Pagearr is free and has no ads or tracking, so new users come from people who tell others. Know someone who listens to audiobooks or misses Readarr?": "Pagearr er gratis og uten reklame og sporing, så nye brukere kommer fra folk som forteller om det. Kjenner du noen som hører på lydbøker eller savner Readarr?",
     "Star it on GitHub": "Gi en stjerne på GitHub",
     "Pagearr finds, downloads and organizes ebooks, audiobooks and podcasts, like Sonarr does for TV.": "Pagearr finner, laster ned og ordner e-bøker, lydbøker og podcaster, slik Sonarr gjør for TV-serier.",
-    "Copy Text and Link": "Kopier tekst og lenke"
+    "Copy Text and Link": "Kopier tekst og lenke",
+    "Correct Details": "Rett opplysninger",
+    "Correct Details - {name}": "Rett opplysninger - {name}",
+    "Find the Right Book": "Finn riktig bok",
+    "Choose a result to fill in the fields below. Nothing is changed until you save.": "Velg et treff for å fylle ut feltene under. Ingenting endres før du lagrer.",
+    "Release Date": "Utgivelsesdato",
+    "Description": "Beskrivelse",
+    "Read By": "Lest av",
+    "Several names are separated by commas.": "Skill flere navn med komma.",
+    "Length in Minutes": "Lengde i minutter",
+    "Two or three letters, such as eng or nor.": "To eller tre bokstaver, for eksempel eng eller nor.",
+    "New Cover": "Nytt omslag",
+    "The address of a picture. Leave blank to keep the current cover.": "Adressen til et bilde. La stå tomt for å beholde omslaget du har.",
+    "The folder and files keep their names. Use Preview Rename to rename the files afterwards.": "Mappa og filene beholder navnene sine. Bruk Forhåndsvis nye navn for å gi filene nytt navn etterpå.",
+    "The book will be matched with {source}.": "Boka blir koblet til {source}.",
+    "This source has no cover, so the current one is removed.": "Denne kilden har ikke omslag, så det du har, blir fjernet."
   },
   "server": {
     "Port": "Port",
@@ -1348,6 +1363,16 @@
     "Readarr did not accept the API key.": "Readarr godtok ikke API-nøkkelen.",
     "Readarr returned {status}": "Readarr svarte {status}",
     "Readarr did not answer in time.": "Readarr svarte ikke i tide.",
-    "This address did not answer like Readarr. Check the URL.": "Denne adressen svarte ikke som Readarr. Sjekk adressen."
+    "This address did not answer like Readarr. Check the URL.": "Denne adressen svarte ikke som Readarr. Sjekk adressen.",
+    "Enter a title of at most 500 characters.": "Skriv en tittel på høyst 500 tegn.",
+    "Enter an author of at most 500 characters.": "Skriv en forfatter på høyst 500 tegn.",
+    "Enter a series of at most 500 characters.": "Skriv en serie på høyst 500 tegn.",
+    "Enter a year from 1 to 9999.": "Skriv et år fra 1 til 9999.",
+    "Enter a two or three letter language code, for example eng.": "Skriv en språkkode på to eller tre bokstaver, for eksempel eng.",
+    "An ISBN has 10 or 13 digits.": "Et ISBN har 10 eller 13 sifre.",
+    "Enter the release date as year-month-day.": "Skriv utgivelsesdatoen som år-måned-dag.",
+    "Enter the length in minutes.": "Skriv lengden i minutter.",
+    "The cover could not be downloaded. Check the address, or leave it blank to keep the current one.": "Omslaget kunne ikke lastes ned. Sjekk adressen, eller la feltet stå tomt for å beholde det du har.",
+    "This book is no longer in the library.": "Denne boka er ikke lenger i biblioteket."
   }
 }

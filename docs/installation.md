@@ -119,6 +119,12 @@ Pagearr only reads from Readarr. Indexers come from Prowlarr, or are added again
 Add **Audible** under **Settings > Metadata**. It is asked first for audiobooks, so searches for them show narrator and length, and new books get the series and cover of the audiobook. It needs no account.
 It is not on by default, as Audible does not document this service and may change it.
 
+## When a book has the wrong details
+
+Open the book and choose **Correct Details**. Search and pick the right book to fill in the fields, or type them
+yourself, and save. Your changes stay: Pagearr does not fetch the details of a book again. The folder and files keep
+their names; use **Preview Rename** to rename the files.
+
 ## Importing downloads
 
 When a download finishes, Pagearr reads it from the path the download client reports. That path

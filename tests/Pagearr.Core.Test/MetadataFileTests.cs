@@ -13,7 +13,7 @@ namespace Pagearr.Core.Test;
 
 public class MetadataFileTests
 {
-    private static readonly Book Dune = new() { Id = 7, MediaType = MediaType.Audiobook, Title = "Dune & Sons", AuthorName = "Frank Herbert", Series = "Dune Chronicles #1", Year = 1965, Language = "eng", Isbn = "9780441013593", Description = "A <b>desert</b>\u0001 planet" };
+    private static readonly Book Dune = new() { Id = 7, MediaType = MediaType.Audiobook, Title = "Dune & Sons", AuthorName = "Frank Herbert", Series = "Dune Chronicles #1", Year = 1965, Language = "eng", Isbn = "9780441013593", Description = "A <b>desert</b>\u0001 planet", Narrators = "Scott Brick, Orlagh Cassidy" };
 
     [Test]
     public void Opf_is_valid_and_has_series_and_author()
@@ -24,6 +24,7 @@ public class MetadataFileTests
         {
             Assert.That(text, Does.StartWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>"));
             Assert.That(text, Does.Contain("<dc:creator opf:role=\"aut\">Frank Herbert</dc:creator>"));
+            Assert.That(text, Does.Contain("<dc:creator opf:role=\"nrt\">Scott Brick</dc:creator>").And.Contain("<dc:creator opf:role=\"nrt\">Orlagh Cassidy</dc:creator>"));
             Assert.That(text, Does.Contain("<dc:description>A &lt;b&gt;desert&lt;/b&gt; planet</dc:description>"));
             Assert.That(values["calibre:series"], Is.EqualTo("Dune Chronicles"));
             Assert.That(values["calibre:series_index"], Is.EqualTo("1"));
@@ -53,6 +54,18 @@ public class MetadataFileTests
         service.Write(book with { Title = "Dune Messiah" });
         Assert.That(File.ReadAllText(opf), Does.Contain("Dune Messiah"), "our own file follows the book");
         Assert.That(File.ReadAllText(cover), Is.EqualTo("picture"));
+
+        var cached = Path.Combine(folders.ConfigDir, "MediaCover", "Audiobook", "7.jpg");
+        var old = service.OwnCover(book);
+        File.WriteAllText(cached, "new picture");
+        service.Update(book with { Title = "Edited" }, old);
+        Assert.That(File.ReadAllText(cover), Is.EqualTo("new picture"));
+        Assert.That(File.ReadAllText(opf), Does.Contain("Edited"));
+        File.WriteAllText(cover, "from somebody else");
+        Assert.That(service.OwnCover(book), Is.Null);
+        service.Update(book, service.OwnCover(book));
+        Assert.That(File.ReadAllText(cover), Is.EqualTo("from somebody else"));
+        File.Copy(cached, cover, overwrite: true);
 
         File.WriteAllText(Path.Combine(book.Path, "notes.txt"), "mine");
         service.DeleteIfAlone(book);

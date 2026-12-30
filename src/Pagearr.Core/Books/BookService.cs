@@ -71,6 +71,14 @@ public sealed record Book
     /// <summary>"yyyy-MM-dd", null when only the year is known.</summary>
     public string? ReleaseDate { get; init; }
 
+    /// <summary>Readers of an audiobook, separated by commas.</summary>
+    public string? Narrators { get; init; }
+
+    public int? RuntimeMinutes { get; init; }
+
+    /// <summary>Where the cover came from.</summary>
+    public string? ImageUrl { get; init; }
+
     /// <summary>Best format on disk (lower-case extension), null when missing.</summary>
     public string? Format { get; init; }
 }
@@ -150,6 +158,13 @@ public sealed record AddBookRequest(string? ForeignId, MediaType MediaType, int 
 
 /// <summary>A folder in a root folder that no book points to (Sonarr: unmapped folder).</summary>
 public sealed record UnmappedFolder(string Path, string RelativePath, string Author, string Title, int FileCount, long Size);
+
+/// <summary>What the user says about a book, instead of the metadata source.</summary>
+/// <param name="ForeignId">Another id when the book was matched with the wrong one; null keeps it.</param>
+/// <param name="AuthorForeignId">The author's id at the source of the new match.</param>
+/// <param name="CoverUrl">A new cover; null keeps the current one, except for a new match without a cover.</param>
+public sealed record BookDetailsRequest(string? Title, string? Author, int? Year, string? Series, string? Language, string? Isbn, string? ReleaseDate, string? Description,
+    string? Narrators, int? RuntimeMinutes, string? CoverUrl = null, string? ForeignId = null, string? AuthorForeignId = null);
 
 /// <param name="Tags">Null keeps the current tags.</param>
 public sealed record UpdateBookRequest(bool Monitored, int QualityProfileId, string? Tags = null);
@@ -315,9 +330,9 @@ public sealed partial class BookService(
             id = connection.ExecuteScalar<int>(
                 """
                 INSERT INTO "Books" ("AuthorId", "MediaType", "Title", "ForeignId", "Isbn", "Year", "Description", "Language", "Series",
-                    "ImageUrl", "Path", "Monitored", "QualityProfileId", "Added", "Tags", "AlternateTitles", "ReleaseDate")
+                    "ImageUrl", "Path", "Monitored", "QualityProfileId", "Added", "Tags", "AlternateTitles", "ReleaseDate", "Narrators", "RuntimeMinutes")
                 VALUES (@authorId, @mediaType, @Title, @ForeignId, @isbn, @Year, @Description, @Language, @Series, @CoverUrl, @folder,
-                    @Monitored, @QualityProfileId, @now, @tags, @alternateTitles, @releaseDate)
+                    @Monitored, @QualityProfileId, @now, @tags, @alternateTitles, @releaseDate, @narrators, @RuntimeMinutes)
                 RETURNING "Id"
                 """,
                 new
@@ -339,6 +354,8 @@ public sealed partial class BookService(
                     tags = Tags.Normalize(request.Tags),
                     alternateTitles = string.Join('\n', meta.AlternateTitles),
                     releaseDate = Day(meta.ReleaseDate),
+                    narrators = meta.Narrators.Count == 0 ? null : string.Join(", ", meta.Narrators),
+                    meta.RuntimeMinutes,
                 },
                 transaction);
             transaction.Commit();
@@ -374,7 +391,7 @@ public sealed partial class BookService(
 
         var titles = string.Join('\n', meta.AlternateTitles);
         using var connection = db.Open();
-        connection.Execute("UPDATE \"Books\" SET \"AlternateTitles\" = @titles, \"ReleaseDate\" = @releaseDate WHERE \"Id\" = @Id", new { titles, releaseDate = Day(meta.ReleaseDate), book.Id });
+        connection.Execute("UPDATE \"Books\" SET \"AlternateTitles\" = @titles, \"ReleaseDate\" = COALESCE(\"ReleaseDate\", @releaseDate) WHERE \"Id\" = @Id", new { titles, releaseDate = Day(meta.ReleaseDate), book.Id });
         return book with { AlternateTitles = titles };
     }
 
@@ -393,6 +410,100 @@ public sealed partial class BookService(
         ApplyAutoTags([id]);
         return Get(id);
     }
+
+    /// <summary>Corrects what the metadata source said. The folder and files keep their names.</summary>
+    /// <returns>The field that is wrong and why, or null when the book was saved.</returns>
+    public async Task<(string Field, string Message)?> UpdateDetailsAsync(int id, BookDetailsRequest request, CancellationToken cancellationToken)
+    {
+        if (Get(id) is not { } book)
+        {
+            return ("book", "This book is no longer in the library.");
+        }
+
+        var (title, author, isbn) = (request.Title?.Trim() ?? string.Empty, request.Author?.Trim() ?? string.Empty, Text(request.Isbn)?.Replace("-", "", StringComparison.Ordinal).Replace(" ", "", StringComparison.Ordinal));
+        var match = request.ForeignId is { Length: > 0 } foreignId && foreignId != book.ForeignId ? foreignId : null;
+        var error = title.Length is 0 or > 500 ? ("title", "Enter a title of at most 500 characters.")
+            : author.Length is 0 or > 500 ? ("author", "Enter an author of at most 500 characters.")
+            : request.Series?.Trim().Length > 500 ? ("series", "Enter a series of at most 500 characters.")
+            : request.Year is < 1 or > 9999 ? ("year", "Enter a year from 1 to 9999.")
+            : Text(request.Language) is { } language && !(language.Length is 2 or 3 && language.All(char.IsAsciiLetter)) ? ("language", "Enter a two or three letter language code, for example eng.")
+            : isbn is not null && !(isbn.Length is 10 or 13 && isbn[..^1].All(char.IsAsciiDigit) && (char.IsAsciiDigit(isbn[^1]) || (isbn.Length == 10 && isbn[^1] is 'X' or 'x'))) ? ("isbn", "An ISBN has 10 or 13 digits.")
+            : Text(request.ReleaseDate) is { } day && !DateOnly.TryParseExact(day, "yyyy-MM-dd", out _) ? ("releaseDate", "Enter the release date as year-month-day.")
+            : request.RuntimeMinutes is < 1 or > 100_000 ? ("runtimeMinutes", "Enter the length in minutes.")
+            : match is not null && All(book.MediaType).FirstOrDefault(b => b.ForeignId == match) is { } other ? ("foreignId", $"'{other.Title}' is already in your library.")
+            : ((string, string)?)null;
+        if (error is not null)
+        {
+            return error;
+        }
+
+        // The cover first: nothing is changed when the address is wrong.
+        var ownCover = metadataFiles.OwnCover(book);
+        var coverUrl = Text(request.CoverUrl);
+        if (coverUrl is not null && !await covers.SaveAsync(book.MediaType, id, coverUrl, cancellationToken))
+        {
+            return ("coverUrl", "The cover could not be downloaded. Check the address, or leave it blank to keep the current one.");
+        }
+
+        if (coverUrl is null && match is not null)
+        {
+            covers.Delete(book.MediaType, id);
+        }
+
+        using (var connection = db.Open())
+        using (var transaction = connection.BeginTransaction())
+        {
+            var authorId = author == book.AuthorName && match is null ? book.AuthorId
+                : !string.IsNullOrEmpty(request.AuthorForeignId) ? FindOrCreateAuthor(connection, transaction, new AuthorMetadata(request.AuthorForeignId, author))
+                : connection.ExecuteScalar<int?>("SELECT \"Id\" FROM \"Authors\" WHERE LOWER(\"Name\") = LOWER(@author) ORDER BY \"Id\"", new { author }, transaction)
+                    ?? FindOrCreateAuthor(connection, transaction, new AuthorMetadata(string.Empty, author));
+
+            // Only upper and lower case differ: the author is the same, spelled better.
+            connection.Execute("UPDATE \"Authors\" SET \"Name\" = @author WHERE \"Id\" = @authorId AND LOWER(\"Name\") = LOWER(@author)", new { author, authorId }, transaction);
+            connection.Execute(
+                """
+                UPDATE "Books" SET "AuthorId" = @authorId, "Title" = @title, "Year" = @Year, "Series" = @series, "Language" = @language, "Isbn" = @isbn, "ReleaseDate" = @releaseDate,
+                    "Description" = @description, "Narrators" = @narrators, "RuntimeMinutes" = @RuntimeMinutes, "ForeignId" = @foreignId, "AlternateTitles" = @alternateTitles, "ImageUrl" = @imageUrl
+                WHERE "Id" = @id
+                """,
+                new
+                {
+                    id,
+                    authorId,
+                    title,
+                    request.Year,
+                    series = Text(request.Series),
+                    language = Text(request.Language)?.ToLowerInvariant(),
+                    isbn,
+                    releaseDate = Text(request.ReleaseDate),
+                    description = Text(request.Description),
+                    narrators = Text(request.Narrators),
+                    request.RuntimeMinutes,
+                    foreignId = match ?? book.ForeignId,
+
+                    // Those of the wrong book would find the wrong releases; null looks them up again.
+                    alternateTitles = match is null ? book.AlternateTitles : null,
+                    imageUrl = coverUrl ?? (match is null ? book.ImageUrl : null),
+                },
+                transaction);
+            DeleteAuthorWithoutBooks(connection, transaction, book.AuthorId);
+            transaction.Commit();
+        }
+
+        ApplyAutoTags([id]);
+        lock (FileLock(id))
+        {
+            metadataFiles.Update(Get(id)!, ownCover);
+        }
+
+        logger.LogInformation("Changed the details of {Author} - {Title}", author, title);
+        return null;
+    }
+
+    private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static void DeleteAuthorWithoutBooks(System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction? transaction, int authorId) =>
+        connection.Execute("DELETE FROM \"Authors\" WHERE \"Id\" = @authorId AND NOT EXISTS (SELECT 1 FROM \"Books\" WHERE \"AuthorId\" = @authorId)", new { authorId }, transaction);
 
     /// <summary>Runs the auto tagging rules on these books, or on the whole library.</summary>
     public void ApplyAutoTags(IReadOnlyCollection<int>? ids = null)
@@ -476,7 +587,7 @@ public sealed partial class BookService(
         using (var connection = db.Open())
         {
             connection.Execute("DELETE FROM \"Books\" WHERE \"Id\" = @id", new { id });
-            connection.Execute("DELETE FROM \"Authors\" WHERE \"Id\" = @AuthorId AND NOT EXISTS (SELECT 1 FROM \"Books\" WHERE \"AuthorId\" = @AuthorId)", new { book.AuthorId });
+            DeleteAuthorWithoutBooks(connection, null, book.AuthorId);
         }
 
         covers.Delete(book.MediaType, id);

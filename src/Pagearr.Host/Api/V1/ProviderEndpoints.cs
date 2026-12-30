@@ -234,6 +234,18 @@ internal static class BookEndpoints
         api.MapPut("/book/{id:int}", (int id, UpdateBookRequest request, BookService books) =>
             books.Update(id, request) is { } b ? Results.Ok(b) : LibraryEndpoints.Validation("qualityProfileId", "Book or profile not found."));
 
+        api.MapPut("/book/{id:int}/details", async (int id, BookDetailsRequest request, BookService books, CancellationToken ct) =>
+            books.Get(id) is null ? Results.NotFound()
+            : await books.UpdateDetailsAsync(id, request, ct) is { } error ? LibraryEndpoints.Validation(error.Field, error.Message)
+            : Results.Ok(books.Get(id)));
+
+        // Everything the source knows about one search result, to fill in the details of a book.
+        api.MapGet("/book/lookup/details", async (string? foreignId, MetadataService metadata, CancellationToken ct) =>
+        {
+            var (book, error) = await metadata.GetAsync(foreignId ?? string.Empty, ct);
+            return book is null ? LibraryEndpoints.Validation("foreignId", error ?? "The book was not found at the metadata provider.") : Results.Ok(book);
+        });
+
         api.MapDelete("/book/{id:int}", (int id, bool? deleteFiles, BookService books) =>
             books.Delete(id, deleteFiles == true) ? Results.Ok() : Results.NotFound());
 

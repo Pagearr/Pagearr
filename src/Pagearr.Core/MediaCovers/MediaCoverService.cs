@@ -36,11 +36,12 @@ public sealed class MediaCoverService(AppFolders folders, ExternalHttp http, ILo
 
     public bool Exists(MediaType type, int id) => Find(type, id) is not null;
 
-    public async Task SaveAsync(MediaType type, int id, string? url, CancellationToken cancellationToken)
+    /// <returns>Whether there is a new cover; the old one is kept when there is not.</returns>
+    public async Task<bool> SaveAsync(MediaType type, int id, string? url, CancellationToken cancellationToken)
     {
         if (ExternalHttp.ValidateUrl(url, out var uri) is not null)
         {
-            return;
+            return false;
         }
 
         try
@@ -52,7 +53,7 @@ public sealed class MediaCoverService(AppFolders folders, ExternalHttp http, ILo
             if (!result.Response.IsSuccessStatusCode || !Extensions.TryGetValue(contentType, out var extension))
             {
                 logger.LogDebug("Skipping cover {Url}: HTTP {Status}, {Type}", url, (int)result.Response.StatusCode, contentType);
-                return;
+                return false;
             }
 
             var bytes = await ExternalHttp.ReadLimitedAsync(result.Response, MaxBytes, timeout.Token);
@@ -61,10 +62,12 @@ public sealed class MediaCoverService(AppFolders folders, ExternalHttp http, ILo
             var temp = Path.Combine(Folder(type), $"{id}{extension}.partial");
             await File.WriteAllBytesAsync(temp, bytes, timeout.Token);
             File.Move(temp, Path.Combine(Folder(type), $"{id}{extension}"), overwrite: true);
+            return true;
         }
         catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             logger.LogWarning("Could not download cover art {Url}: {Error}", url, e.Message);
+            return false;
         }
     }
 

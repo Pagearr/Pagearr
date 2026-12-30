@@ -42,9 +42,7 @@ export function BooksLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
       route={route}
       icon={Icon}
       hasYear
-      items={books.data?.map((b) =>
-        bookItem(b, bookCoverUrl(mediaType, b.id, b.added), downloading.has(b.id)),
-      )}
+      items={books.data?.map((b) => bookItem(b, bookCoverUrl(b), downloading.has(b.id)))}
       error={books.error ?? monitor.error ?? search.error}
       bulk={(ids, clear) => <BulkActions mediaType={mediaType} ids={ids} onDone={clear} />}
       onToggleMonitored={(i) => monitor.mutate(i.id)}

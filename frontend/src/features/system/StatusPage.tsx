@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { api } from '../../api/client'
 import type { HealthCheck, RootFolder, SystemStatus, WatchFolder } from '../../api/types'
 import { Alert } from '../../components/Alert'
+import { Button } from '../../components/Button'
 import { DescriptionList } from '../../components/Form'
 import { Page, Section } from '../../components/Page'
 import { Cell, Label, ProgressBar, Table } from '../../components/Table'
+import { copyText } from '../../utils/clipboard'
 import { formatBytes, formatDateTime } from '../../utils/format'
 import { mediaNames } from '../books/bookUtils'
 import { formatUptime } from './uptime'
@@ -144,6 +146,22 @@ export function StatusPage() {
           />
         )}
       </Section>
+      <Section legend={t('Share Pagearr')}>
+        <p>
+          {t(
+            'Pagearr is free and has no ads or tracking, so new users come from people who tell others. Know someone who listens to audiobooks or misses Readarr?',
+          )}
+        </p>
+        <ShareButton />{' '}
+        <a
+          href="https://github.com/Pagearr/Pagearr"
+          target="_blank"
+          rel="noreferrer"
+          style={{ marginLeft: 12 }}
+        >
+          {t('Star it on GitHub')}
+        </a>
+      </Section>
       <Section legend={t('More info')}>
         <DescriptionList
           items={[
@@ -163,6 +181,16 @@ export function StatusPage() {
         />
       </Section>
     </Page>
+  )
+}
+
+function ShareButton() {
+  const [copied, setCopied] = useState(false)
+  const text = `${t('Pagearr finds, downloads and organizes ebooks, audiobooks and podcasts, like Sonarr does for TV.')} https://github.com/Pagearr/Pagearr`
+  return (
+    <Button onClick={() => void copyText(text).then(setCopied)}>
+      {copied ? t('Copied') : t('Copy Text and Link')}
+    </Button>
   )
 }
 

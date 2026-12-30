@@ -662,6 +662,56 @@ public class BookTests
     }
 
     [Test]
+    public async Task Audible_is_asked_first_and_only_for_audiobooks()
+    {
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary())));
+        var client = await PodcastTests.SignedIn(app);
+        var added = await client.PostAsJsonAsync("/api/v1/metadata", new { name = "Audible", implementation = "Audible", enabled = true, priority = 25, fields = new { store = "us" } });
+        Assert.That(added.StatusCode, Is.EqualTo(HttpStatusCode.Created), await added.Content.ReadAsStringAsync());
+
+        async Task<string?> Source(string type) => (await client.GetFromJsonAsync<JsonElement>($"/api/v1/book/lookup?term=hobbit&mediaType={type}"))[0].GetProperty("source").GetString();
+        Assert.That(await Source("audiobook"), Is.EqualTo("Audible"));
+        Assert.That(await Source("book"), Is.EqualTo("Open Library"));
+    }
+
+    [Test]
+    public async Task Moves_authors_and_wanted_books_from_readarr()
+    {
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeOpenLibrary())));
+        var client = await PodcastTests.SignedIn(app);
+        var root = await client.PostAsJsonAsync("/api/v1/rootfolder", new { path = Directory.CreateTempSubdirectory("pagearr-books-").FullName, mediaType = 1 });
+        var rootFolderId = (await root.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        var qualityProfileId = (await client.GetFromJsonAsync<JsonElement>("/api/v1/qualityprofile")).EnumerateArray().First(p => p.GetProperty("mediaType").GetString() == "book").GetProperty("id").GetInt32();
+
+        async Task<JsonElement> Read() =>
+            await (await client.PostAsJsonAsync("/api/v1/readarr/library", new { url = "http://readarr.test/", apiKey = "readarr-key", mediaType = "book" })).Content.ReadFromJsonAsync<JsonElement>();
+
+        var wrong = await client.PostAsJsonAsync("/api/v1/readarr/library", new { url = "http://readarr.test", apiKey = "wrong", mediaType = "book" });
+        Assert.That(wrong.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await wrong.Content.ReadAsStringAsync(), Does.Contain("did not accept the API key"));
+
+        var library = await Read();
+        Assert.That(library.GetProperty("authors").EnumerateArray().Select(a => a.GetString()), Is.EqualTo(new[] { "J.R.R. Tolkien" }));
+        Assert.That(library.GetProperty("books").EnumerateArray().Select(b => b.GetProperty("title").GetString()), Is.EqualTo(new[] { "The Hobbit", "Unknown Tale" }));
+        Assert.That(library.GetProperty("withFiles").GetInt32(), Is.EqualTo(1));
+
+        var follow = await client.PostAsJsonAsync("/api/v1/follow", new { kind = "author", foreignId = "readarr:J.R.R. Tolkien", name = "J.R.R. Tolkien", mediaType = "book", rootFolderId, qualityProfileId, newOnly = true });
+        Assert.That(follow.StatusCode, Is.EqualTo(HttpStatusCode.Created), await follow.Content.ReadAsStringAsync());
+        var added = await client.PostAsJsonAsync("/api/v1/readarr/book", new { title = "The Hobbit", author = "J.R.R. Tolkien", mediaType = "book", rootFolderId, qualityProfileId });
+        Assert.That(added.StatusCode, Is.EqualTo(HttpStatusCode.Created), await added.Content.ReadAsStringAsync());
+        var unknown = await client.PostAsJsonAsync("/api/v1/readarr/book", new { title = "Unknown Tale", author = "J.R.R. Tolkien", mediaType = "book", rootFolderId, qualityProfileId });
+        Assert.That(await unknown.Content.ReadAsStringAsync(), Does.Contain("No match found"), "not the first best book");
+
+        library = await Read();
+        Assert.That(library.GetProperty("authors").GetArrayLength(), Is.Zero, "already followed");
+        Assert.That(library.GetProperty("books").GetArrayLength(), Is.EqualTo(1), "already in the library");
+    }
+
+    [Test]
     public async Task Following_an_author_adds_new_books_once()
     {
         var library = Directory.CreateTempSubdirectory("pagearr-books-").FullName;
@@ -803,6 +853,15 @@ public class BookTests
                     {"docs":[{"key":"/works/OL1W","title":"The Hobbit","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1937,"edition_count":90},
                              {"key":"/works/OL2W","title":"The Silmarillion","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1977,"edition_count":50}{{(Announced ? $$""",{"key":"/works/OL3W","title":"Lost Tale","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":{{DateTime.UtcNow.Year}},"edition_count":3},{"key":"/works/OL4W","title":"Old Letters","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1950,"edition_count":3}""" : "")}}]}
                     """,
+                "/api/v1/author" when Key(request) => """[{"id":1,"authorName":"J.R.R. Tolkien","monitored":true,"monitorNewItems":"all"},{"id":2,"authorName":"Not Followed","monitored":false}]""",
+                "/api/v1/book" when Key(request) => """
+                    [{"authorId":1,"title":"The Hobbit (The Lord of the Rings, #0)","monitored":true,"statistics":{"bookFileCount":0}},
+                     {"authorId":1,"title":"Unknown Tale","monitored":true,"statistics":{"bookFileCount":0}},
+                     {"authorId":1,"title":"Has File","monitored":true,"statistics":{"bookFileCount":1}},
+                     {"authorId":1,"title":"Not Wanted","monitored":false}]
+                    """,
+                "/api/v1/author" => "unauthorized",
+                "/1.0/catalog/products" => """{"products":[{"asin":"B0099RKRTO","title":"The Hobbit","authors":[{"name":"J. R. R. Tolkien"}]}]}""",
                 "/works/OL2W.json" => """{"title":"The Silmarillion","authors":[{"author":{"key":"/authors/OL1A"}}],"first_publish_date":"1977"}""",
                 "/works/OL9W.json" => """{"key":"/works/OL9W","type":{"key":"/type/redirect"},"location":"/works/OL1W"}""",
                 "/works/OL3W.json" => """{"title":"Lost Tale","authors":[{"author":{"key":"/authors/OL1A"}}]}""",
@@ -812,9 +871,11 @@ public class BookTests
                 "/works/OL1W/editions.json" => """{"entries":[{"isbn_13":["9780261103344"],"languages":[{"key":"/languages/eng"}]}]}""",
                 _ => null,
             };
-            return Task.FromResult(json is null
-                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            return Task.FromResult(json is null or "unauthorized"
+                ? new HttpResponseMessage(json is null ? HttpStatusCode.NotFound : HttpStatusCode.Unauthorized)
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
         }
+
+        private static bool Key(HttpRequestMessage request) => request.Headers.TryGetValues("X-Api-Key", out var key) && key.Single() == "readarr-key";
     }
 }

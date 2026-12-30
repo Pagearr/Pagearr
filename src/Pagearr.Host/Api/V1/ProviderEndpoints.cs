@@ -202,6 +202,18 @@ internal static class BookEndpoints
 
         api.MapDelete("/follow/{id:int}", (int id, FollowService follows) => follows.Delete(id) ? Results.Ok() : Results.NotFound());
 
+        api.MapPost("/readarr/library", async (ReadarrInput input, ReadarrService readarr, CancellationToken ct) =>
+        {
+            var (library, error) = await readarr.ReadAsync(input, ct);
+            return library is null ? LibraryEndpoints.Validation("url", error!) : Results.Ok(library);
+        });
+
+        api.MapPost("/readarr/book", async (ReadarrBookInput input, ReadarrService readarr, CancellationToken ct) =>
+        {
+            var (book, error) = await readarr.AddBookAsync(input, ct);
+            return book is null ? LibraryEndpoints.Validation("book", error!) : Results.Created($"/api/v1/book/{book.Id}", book);
+        });
+
         api.MapPut("/book/editor", (BookEditorRequest request, BookService books) =>
             books.UpdateMany(request) is { } error ? LibraryEndpoints.Validation("bookIds", error) : Results.NoContent());
 

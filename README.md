@@ -20,6 +20,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 - Writes `metadata.opf` and the cover next to your files for Audiobookshelf and Calibre, and can import extra files
   such as cue sheets and PDFs (both optional)
 - Poster, overview and table views, sorting, filters, and editing many books at once
+- Moving from Readarr: follows your authors and adds the books you still want
 - Import of an existing library, disk rescans, naming formats with rename preview, and a recycle bin
 - Podcasts: RSS feeds, automatic episode downloads and retention
 
@@ -53,7 +54,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 ## Good to know
 
 - Book data comes from [Open Library](https://openlibrary.org), with Apple Books when it finds nothing. Hardcover and Google Books
-  can be added with your own free key. Open Library is free and open, but some books
+  can be added with your own free key, and Audible without one for audiobooks with narrator, length and series. Open Library is free and open, but some books
   have a different title, cover or language than you expect.
 - The calendar only shows books whose exact release day is known. For many books Open Library only has the year.
 - rTorrent and aria2 cannot delete files, so finished downloads stay on disk when Pagearr removes them there.

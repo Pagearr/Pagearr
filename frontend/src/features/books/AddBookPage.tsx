@@ -90,6 +90,13 @@ function AddBook({ mediaType, initialTerm }: { mediaType: BookMediaType; initial
                   {[
                     r.authors.map((a) => a.name).join(', '),
                     r.year,
+                    r.narrators.length > 0 &&
+                      t('Read by {names}', { names: r.narrators.slice(0, 3).join(', ') }),
+                    r.runtimeMinutes &&
+                      t('{hours} h {minutes} min', {
+                        hours: Math.floor(r.runtimeMinutes / 60),
+                        minutes: r.runtimeMinutes % 60,
+                      }),
                     r.isbns[0] && `ISBN ${r.isbns[0]}`,
                     r.source,
                   ]

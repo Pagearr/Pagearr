@@ -280,6 +280,10 @@ public sealed record BookMetadata(
 
     /// <summary>Day of the first edition; null when only the year is known.</summary>
     public DateOnly? ReleaseDate { get; init; }
+
+    public IReadOnlyList<string> Narrators { get; init; } = [];
+
+    public int? RuntimeMinutes { get; init; }
 }
 
 public enum WorkSource
@@ -295,6 +299,9 @@ public interface IMetadataProvider : IProvider
 {
     /// <summary>Start of the author ids whose books this provider can list; null when it cannot list them.</summary>
     string? AuthorPrefix => null;
+
+    /// <summary>The only media type it has; it is asked before general sources for that type.</summary>
+    MediaType? OnlyFor => null;
 
     Task<IReadOnlyList<BookMetadata>> SearchAsync(IProviderSettings settings, string term, MediaType mediaType, CancellationToken cancellationToken);
 

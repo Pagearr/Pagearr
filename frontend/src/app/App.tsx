@@ -7,6 +7,7 @@ import { CalendarPage } from '../features/media/MediaPages'
 import { BlocklistPage } from '../features/activity/BookActivity'
 import { AddBookPage } from '../features/books/AddBookPage'
 import { ImportLibraryPage } from '../features/books/ImportLibraryPage'
+import { ReadarrPage } from '../features/books/ReadarrPage'
 import { BookDetailPage } from '../features/books/BookDetailPage'
 import { BooksLibraryPage } from '../features/books/BooksLibraryPage'
 import { CustomFormatsPage } from '../features/settings/CustomFormatsPage'
@@ -77,6 +78,7 @@ export function App() {
         <Route path="settings/profiles" element={<ProfilesPage />} />
         <Route path="settings/customformats" element={<CustomFormatsPage />} />
         <Route path="settings/importlists" element={<ImportListsPage />} />
+        <Route path="settings/importlists/readarr" element={<ReadarrPage />} />
         <Route path="settings/tags" element={<TagsPage />} />
         <Route path="settings/metadata" element={<ProviderSettingsPage kind="metadata" />} />
         <Route path="settings/indexers" element={<ProviderSettingsPage kind="indexer" />} />

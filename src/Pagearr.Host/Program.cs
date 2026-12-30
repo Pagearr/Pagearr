@@ -81,6 +81,7 @@ builder.Services.AddSingleton<NotificationService>();
 builder.Services.AddSingleton<AutoTagService>();
 builder.Services.AddSingleton<BookService>();
 builder.Services.AddSingleton<FollowService>();
+builder.Services.AddSingleton<ReadarrService>();
 builder.Services.AddSingleton<IPagearrTask, RefreshFollowsTask>();
 builder.Services.AddSingleton<CustomFormatService>();
 builder.Services.AddSingleton<DelayProfileService>();

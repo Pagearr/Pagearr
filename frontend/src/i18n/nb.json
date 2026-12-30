@@ -789,7 +789,29 @@
     "Interval (days)": "Intervall (dager)",
     "Days between automatic backups.": "Dager mellom automatiske sikkerhetskopier.",
     "Keep backups (days)": "Behold kopier (dager)",
-    "Automatic backups older than this are deleted. Backups you made yourself are kept.": "Automatiske kopier som er eldre enn dette, slettes. Kopier du har laget selv, beholdes."
+    "Automatic backups older than this are deleted. Backups you made yourself are kept.": "Automatiske kopier som er eldre enn dette, slettes. Kopier du har laget selv, beholdes.",
+    "Move from Readarr": "Flytt fra Readarr",
+    "Follow your Readarr authors and add the books you are still looking for. Pagearr only reads from Readarr, and does not store the address or key.": "Følg forfatterne du har i Readarr, og legg til bøkene du fortsatt leter etter. Pagearr leser bare fra Readarr, og lagrer verken adressen eller nøkkelen.",
+    "Readarr Address": "Adressen til Readarr",
+    "In Readarr under Settings > General > Security.": "I Readarr under Settings > General > Security.",
+    "Read Library": "Les biblioteket",
+    "{count} books in Readarr have files. Add their folder as a root folder and use Library Import; the files stay where they are.": {
+      "one": "{count} bok i Readarr har filer. Legg til mappa som rotmappe og bruk Importer bibliotek. Filene blir liggende der de er.",
+      "other": "{count} bøker i Readarr har filer. Legg til mappa som rotmappe og bruk Importer bibliotek. Filene blir liggende der de er."
+    },
+    "There is nothing more to move over.": "Det er ikke mer å flytte.",
+    "Authors to Follow": "Forfattere å følge",
+    "Wanted Books": "Bøker du leter etter",
+    "{added} moved over, {failed} not.": "{added} flyttet, {failed} ikke.",
+    "{done} of {total}": "{done} av {total}",
+    "Move Over ({count})": "Flytt ({count})",
+    "Read by {names}": "Lest av {names}",
+    "{hours} h {minutes} min": "{hours} t {minutes} min",
+    "Share Pagearr": "Del Pagearr",
+    "Pagearr is free and has no ads or tracking, so new users come from people who tell others. Know someone who listens to audiobooks or misses Readarr?": "Pagearr er gratis og uten reklame og sporing, så nye brukere kommer fra folk som forteller om det. Kjenner du noen som hører på lydbøker eller savner Readarr?",
+    "Star it on GitHub": "Gi en stjerne på GitHub",
+    "Pagearr finds, downloads and organizes ebooks, audiobooks and podcasts, like Sonarr does for TV.": "Pagearr finner, laster ned og ordner e-bøker, lydbøker og podcaster, slik Sonarr gjør for TV-serier.",
+    "Copy Text and Link": "Kopier tekst og lenke"
   },
   "server": {
     "Port": "Port",
@@ -1307,6 +1329,25 @@
     "The indexer answered with a web page instead of the file. Check the login in its settings.": "Indekseren svarte med en nettside i stedet for filen. Sjekk innloggingen i innstillingene for den.",
     "Enter file extensions separated by commas, for example cue, pdf, jpg.": "Skriv filendelser skilt med komma, for eksempel cue, pdf, jpg.",
     "Enter three digits from 0 to 7, starting with 7, for example 775.": "Skriv tre sifre fra 0 til 7 som begynner med 7, for eksempel 775.",
-    "Enter 1 to 30 days between backups, and 1 to 3650 days to keep them.": "Skriv 1 til 30 dager mellom sikkerhetskopiene, og 1 til 3650 dager for hvor lenge de beholdes."
+    "Enter 1 to 30 days between backups, and 1 to 3650 days to keep them.": "Skriv 1 til 30 dager mellom sikkerhetskopiene, og 1 til 3650 dager for hvor lenge de beholdes.",
+    "Store": "Butikk",
+    "United States": "USA",
+    "United Kingdom": "Storbritannia",
+    "Germany": "Tyskland",
+    "France": "Frankrike",
+    "Spain": "Spania",
+    "Italy": "Italia",
+    "Canada": "Canada",
+    "Australia": "Australia",
+    "India": "India",
+    "Japan": "Japan",
+    "Decides which audiobooks and languages are found. Audible is asked before the other sources, and only for audiobooks": "Avgjør hvilke lydbøker og språk som blir funnet. Audible blir spurt før de andre kildene, og bare om lydbøker",
+    "Audible found nothing in this store.": "Audible fant ingenting i denne butikken.",
+    "Audible returned {status}": "Audible svarte {status}",
+    "Enter the API key from Readarr.": "Skriv inn API-nøkkelen fra Readarr.",
+    "Readarr did not accept the API key.": "Readarr godtok ikke API-nøkkelen.",
+    "Readarr returned {status}": "Readarr svarte {status}",
+    "Readarr did not answer in time.": "Readarr svarte ikke i tide.",
+    "This address did not answer like Readarr. Check the URL.": "Denne adressen svarte ikke som Readarr. Sjekk adressen."
   }
 }

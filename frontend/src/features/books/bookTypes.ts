@@ -37,6 +37,8 @@ export type BookMetadata = {
   language: string | null
   series: string | null
   source: string
+  narrators: string[]
+  runtimeMinutes: number | null
 }
 
 export type BookFile = {

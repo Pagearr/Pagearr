@@ -105,6 +105,20 @@ import and upgrades), notifications, login and API key, and system status, tasks
 
 Already have books or audiobooks on disk? Add the folder as a root folder, then open **Books** or **Audiobooks** → **Library Import**. Pagearr lists every folder that is not in the library yet (`Author/Title` or just `Title`), looks up a match for each one, and imports the ones you tick. The files stay where they are; nothing is moved or renamed.
 
+## Moving from Readarr
+
+1. Import the files first: add your Readarr folder as a root folder and use **Library Import**, as above.
+2. Open **Settings > Import Lists > Move from Readarr**, and enter the address of Readarr and its API key.
+3. Choose what to move. Monitored authors are followed for new books, and monitored books without a file are added as
+   wanted. Pagearr finds them again by title and author, and lists the ones it could not find.
+
+Pagearr only reads from Readarr. Indexers come from Prowlarr, or are added again under **Settings > Indexers**.
+
+## Better audiobook data
+
+Add **Audible** under **Settings > Metadata**. It is asked first for audiobooks, so searches for them show narrator and length, and new books get the series and cover of the audiobook. It needs no account.
+It is not on by default, as Audible does not document this service and may change it.
+
 ## Importing downloads
 
 When a download finishes, Pagearr reads it from the path the download client reports. That path

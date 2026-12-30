@@ -10,7 +10,7 @@ public sealed class MetadataService(ProviderService providers, ILogger<MetadataS
     public async Task<(IReadOnlyList<BookMetadata> Results, string? Error)> SearchAsync(string term, MediaType mediaType, CancellationToken cancellationToken)
     {
         string? error = null;
-        foreach (var (definition, provider, settings) in providers.Available<IMetadataProvider, IProviderSettings>(ProviderKind.Metadata))
+        foreach (var (definition, provider, settings) in providers.Available<IMetadataProvider, IProviderSettings>(ProviderKind.Metadata).OrderByDescending(p => p.Item2.OnlyFor == mediaType))
         {
             try
             {

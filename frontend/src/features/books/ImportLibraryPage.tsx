@@ -86,7 +86,8 @@ export function ImportLibraryPage({ mediaType }: { mediaType: BookMediaType }) {
       <p>
         {t(
           'Folders in the root folder that are not in Pagearr yet. Pick the right match and import; the files stay where they are.',
-        )}
+        )}{' '}
+        <Link to="/settings/importlists/readarr">{t('Move from Readarr')}</Link>
       </p>
       {folders.data?.length === 0 && (
         <Alert kind="warning">

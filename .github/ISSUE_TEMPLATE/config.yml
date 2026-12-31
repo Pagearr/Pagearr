@@ -3,3 +3,9 @@ contact_links:
   - name: Security vulnerability
     url: https://github.com/Pagearr/Pagearr/security/advisories/new
     about: Report security issues privately.
+  - name: Questions and ideas
+    url: https://github.com/Pagearr/Pagearr/discussions
+    about: Ask for help, share an idea or show your setup.
+  - name: Unraid support
+    url: https://forums.unraid.net/topic/201786-support-pagearr-books-audiobooks-and-podcasts/
+    about: Help with the Unraid template and container.

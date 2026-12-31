@@ -141,6 +141,10 @@ Found something that looks wrong? Please open an issue.
 
 ## Support
 
+- Questions and ideas: [Discussions](https://github.com/Pagearr/Pagearr/discussions)
+- Unraid: [support thread on the Unraid forum](https://forums.unraid.net/topic/201786-support-pagearr-books-audiobooks-and-podcasts/)
+- Bugs: [Issues](https://github.com/Pagearr/Pagearr/issues)
+
 If you like the project, you can [buy me a coffee](https://buymeacoffee.com/revdal).
 
 ## Acknowledgements

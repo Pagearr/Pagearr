@@ -107,7 +107,9 @@ public class OpenLibraryTests
              {"key":"/works/OL4W","title":"One / Two / Three","author_key":["OL9A"],"author_name":["D"],"edition_count":5,"first_publish_year":2022},
              {"key":"/works/OL5W","title":"Brand New","author_key":["OL9A"],"author_name":["D"],"edition_count":1,"first_publish_year":{{year}},"language":["eng"]},
              {"key":"/works/OL6W","title":"Anthology","author_key":["OL8A","OL9A"],"author_name":["E","D"],"edition_count":9,"first_publish_year":2001},
-             {"key":"/works/OL7W","title":"Book Seven","author_key":["OL9A"],"author_name":["D"],"edition_count":1,"series_name":["Other","Saga"],"series_position":["1","7"]}]}
+             {"key":"/works/OL7W","title":"Book Seven","author_key":["OL9A"],"author_name":["D"],"edition_count":1,"series_name":["Other","Saga"],"series_position":["1","7"]},
+             {"key":"/works/OL8W","title":"Saga Box Set","author_key":["OL8A"],"author_name":["E"],"edition_count":9,"series_name":["Saga"],"series_position":["1-7"]},
+             {"key":"/works/OL10W","title":"Side Story","author_key":["OL8A"],"author_name":["E"],"edition_count":9,"series_name":["Saga"],"series_position":[""]}]}
             """ };
         var provider = new OpenLibrary(fake);
 
@@ -116,7 +118,7 @@ public class OpenLibraryTests
         Assert.That(fake.Urls[^1], Does.Contain("author_key=OL9A"));
 
         var series = await provider.WorksAsync(Settings, WorkSource.Series, "Saga", default);
-        Assert.That(series!.Select(w => (w.Title, w.SeriesPosition)), Is.EqualTo(new[] { ("Book Seven", "7") }));
+        Assert.That(series!.Select(w => (w.Title, w.SeriesPosition)), Is.EqualTo(new[] { ("Book Seven", "7"), ("Side Story", (string?)null) }));
         Assert.That(await provider.WorksAsync(Settings, WorkSource.Series, "Unknown", default), Is.Null, "left to the next provider");
         Assert.That(await provider.WorksAsync(Settings, WorkSource.Author, "other:1", default), Is.Null);
     }

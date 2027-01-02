@@ -199,9 +199,15 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
                 continue;
             }
 
+            var position = authorKey is null ? Position(doc, series, id) : null;
+            if (position is not null && SeveralRegex().IsMatch(position))
+            {
+                continue; // a box set: "1-7"
+            }
+
             works.Add((new BookMetadata(Prefix + key.Replace("/works/", ""), title, [.. keys.Zip(names, (k, n) => new AuthorMetadata(Prefix + k, n))],
                 year, [], null, null, null, series.FirstOrDefault(), Source)
-            { SeriesPosition = authorKey is null ? Position(doc, series, id) : null }, editions));
+            { SeriesPosition = position }, editions));
         }
 
         if (authorKey is null && works.Count == 0)
@@ -214,11 +220,14 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
             .Select(g => g.MaxBy(w => w.Editions).Work).OrderBy(w => w.Year ?? int.MaxValue).ThenBy(w => w.Title, StringComparer.OrdinalIgnoreCase)];
     }
 
+    [GeneratedRegex(@"\d\s*[-–,&]\s*\d")]
+    private static partial Regex SeveralRegex();
+
     /// <summary>A book can be in several series; the positions are in the same order as the names.</summary>
     private static string? Position(JsonNode doc, IReadOnlyList<string> series, string name)
     {
         var positions = Strings(doc["series_position"]);
-        return positions.Count == series.Count ? positions[series.ToList().FindIndex(s => s.Equals(name, StringComparison.OrdinalIgnoreCase))] : null;
+        return positions.Count == series.Count && positions[series.ToList().FindIndex(s => s.Equals(name, StringComparison.OrdinalIgnoreCase))].Trim() is { Length: > 0 } position ? position : null;
     }
 
     /// <summary>The part of an Open Library address that names a public reading list, or null.</summary>

@@ -811,6 +811,29 @@ public class BookTests
         Assert.That((await follows.RefreshAsync(all.Id, default)).Select(i => books.Get(i)!.Title), Is.EqualTo(new[] { "The Silmarillion" }));
     }
 
+    [Test]
+    public async Task Series_lists_every_book_in_order_with_the_ones_in_the_library()
+    {
+        var openLibrary = new FakeOpenLibrary();
+        using var factory = new PagearrFactory();
+        using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddHttpClient(ProviderHttp.ClientName).ConfigurePrimaryHttpMessageHandler(() => openLibrary)));
+        var client = await PodcastTests.SignedIn(app);
+        var hobbit = await AddHobbit(client, Directory.CreateTempSubdirectory("pagearr-books-").FullName);
+        Execute(app, "UPDATE \"Books\" SET \"Series\" = 'Middle-earth'");
+
+        async Task<(string?, string?, int?)[]> Books(string query) =>
+            [.. (await client.GetFromJsonAsync<JsonElement>($"/api/v1/series?{query}")).GetProperty("books").EnumerateArray()
+                .Select(b => (b.GetProperty("title").GetString(), b.GetProperty("position").GetString(), b.GetProperty("bookId").Deserialize<int?>()))];
+
+        Assert.That(await Books("name=Middle-earth"), Is.EqualTo(new (string?, string?, int?)[] { ("the hobbit: or there and back again", "1", hobbit), ("The Two Towers", "2.5", null), ("Return", "10", null) }));
+        Assert.That(await Books("name=Middle-earth&mediaType=audiobook"), Has.All.Matches<(string?, string?, int?)>(b => b.Item3 is null), "the library only has the ebook");
+
+        Execute(app, "UPDATE \"Books\" SET \"Series\" = 'Homemade'");
+        Assert.That(await Books("name=homemade"), Is.EqualTo(new (string?, string?, int?)[] { ("The Hobbit", null, hobbit) }), "a series no provider knows");
+        Assert.That((await client.GetAsync("/api/v1/series?name=")).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
     private static async Task<int> AddHobbit(HttpClient client, string library, bool audiobook = false)
     {
         var type = audiobook ? "audiobook" : "book";
@@ -925,6 +948,12 @@ public class BookTests
                     {"docs":[{"key":"/works/OL1W","title":"The Hobbit","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1937,"edition_count":90},
                              {"key":"/works/OL2W","title":"The Silmarillion","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1977,"edition_count":50}{{(Announced ? $$""",{"key":"/works/OL3W","title":"Lost Tale","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":{{DateTime.UtcNow.Year}},"edition_count":3},{"key":"/works/OL4W","title":"Old Letters","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1950,"edition_count":3}""" : "")}}]}
                     """,
+                "/search.json" when request.RequestUri.Query.Contains("series_name%3A%22Middle-earth", StringComparison.Ordinal) => """
+                    {"docs":[{"key":"/works/OL22W","title":"Return","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1955,"edition_count":9,"series_name":["Middle-earth"],"series_position":["10"]},
+                             {"key":"/works/OL21W","title":"The Two Towers","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1954,"edition_count":9,"series_name":["Middle-earth"],"series_position":["2.5"]},
+                             {"key":"/works/OL20W","title":"the hobbit: or there and back again","author_name":["J. R. R. Tolkien"],"author_key":["OL1A"],"first_publish_year":1937,"edition_count":9,"series_name":["Middle-earth"],"series_position":["1"]}]}
+                    """,
+                "/search.json" when request.RequestUri.Query.Contains("series_name%3A", StringComparison.Ordinal) => """{"docs":[]}""",
                 "/api/v1/author" when Key(request) => """[{"id":1,"authorName":"J.R.R. Tolkien","monitored":true,"monitorNewItems":"all"},{"id":2,"authorName":"Not Followed","monitored":false}]""",
                 "/api/v1/book" when Key(request) => """
                     [{"authorId":1,"title":"The Hobbit (The Lord of the Rings, #0)","monitored":true,"statistics":{"bookFileCount":0}},

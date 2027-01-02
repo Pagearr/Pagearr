@@ -174,7 +174,7 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
 
         var authorKey = source == WorkSource.Author ? id[Prefix.Length..] : null;
         var filter = authorKey is not null ? $"author_key={Uri.EscapeDataString(authorKey)}" : $"q={Uri.EscapeDataString($"series_name:\"{id.Replace("\"", string.Empty)}\"")}";
-        var url = $"{Base(s)}/search.json?{filter}&fields=key,title,author_name,author_key,first_publish_year,language,series_name,edition_count&limit=1000";
+        var url = $"{Base(s)}/search.json?{filter}&fields=key,title,author_name,author_key,first_publish_year,language,series_name,series_position,edition_count&limit=1000";
         var json = await GetJsonAsync(url, cancellationToken) ?? throw new HttpRequestException("Open Library returned 404");
         var language = string.IsNullOrWhiteSpace(s.Language) ? "eng" : s.Language;
         var works = new List<(BookMetadata Work, int Editions)>();
@@ -200,12 +200,25 @@ public sealed partial class OpenLibrary(IHttpClientFactory http) : Provider<Open
             }
 
             works.Add((new BookMetadata(Prefix + key.Replace("/works/", ""), title, [.. keys.Zip(names, (k, n) => new AuthorMetadata(Prefix + k, n))],
-                year, [], null, null, null, series.FirstOrDefault(), Source), editions));
+                year, [], null, null, null, series.FirstOrDefault(), Source)
+            { SeriesPosition = authorKey is null ? Position(doc, series, id) : null }, editions));
+        }
+
+        if (authorKey is null && works.Count == 0)
+        {
+            return null; // another provider may know the series
         }
 
         // The same book is often registered more than once; the record with most editions is the real one.
         return [.. works.GroupBy(w => w.Work.Title.Trim(), StringComparer.OrdinalIgnoreCase)
             .Select(g => g.MaxBy(w => w.Editions).Work).OrderBy(w => w.Year ?? int.MaxValue).ThenBy(w => w.Title, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>A book can be in several series; the positions are in the same order as the names.</summary>
+    private static string? Position(JsonNode doc, IReadOnlyList<string> series, string name)
+    {
+        var positions = Strings(doc["series_position"]);
+        return positions.Count == series.Count ? positions[series.ToList().FindIndex(s => s.Equals(name, StringComparison.OrdinalIgnoreCase))] : null;
     }
 
     /// <summary>The part of an Open Library address that names a public reading list, or null.</summary>

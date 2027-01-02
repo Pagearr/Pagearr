@@ -81,6 +81,11 @@ The answer is `201` with the book, including its `id`.
 
 Podcasts are added by feed address with `POST /api/v1/podcast`; `GET /api/v1/podcast/lookup?term=` finds feeds.
 
+## Books in a series
+
+`GET /api/v1/series?name=Dune&mediaType=book` lists every known book of a series in order. `bookId` is the book in the
+library, and null when you do not have it.
+
 ## Follow authors, series and lists
 
 `POST /api/v1/follow` adds new books on its own. `kind` is `author`, `series` or `list`; for a list, `foreignId` is

@@ -165,9 +165,9 @@ public sealed class FollowService(DbConnectionFactory db, BookService books, Met
         return added;
     }
 
-    private static bool SameTitle(string a, string b) => ReleaseTitle.Words(a.Split(':')[0]).SequenceEqual(ReleaseTitle.Words(b.Split(':')[0]));
+    internal static bool SameTitle(string a, string b) => ReleaseTitle.Words(a.Split(':')[0]).SequenceEqual(ReleaseTitle.Words(b.Split(':')[0]));
 
-    private static bool SameAuthor(string author, BookMetadata work) => work.Authors.Any(a => ReleaseTitle.Words(a.Name).SequenceEqual(ReleaseTitle.Words(author)));
+    internal static bool SameAuthor(string author, BookMetadata work) => work.Authors.Any(a => ReleaseTitle.Words(a.Name).SequenceEqual(ReleaseTitle.Words(author)));
 
     private HashSet<string> Seen(int id)
     {

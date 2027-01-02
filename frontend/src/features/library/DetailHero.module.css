@@ -90,11 +90,13 @@
   font-size: 16px;
 }
 
-.subtitle a {
+.subtitle a,
+.facts a {
   color: inherit;
 }
 
-.subtitle a:hover {
+.subtitle a:hover,
+.facts a:hover {
   color: var(--white);
   text-decoration: underline;
 }

@@ -112,14 +112,17 @@ function AddBook({ mediaType, initialTerm }: { mediaType: BookMediaType; initial
   )
 }
 
-function AddBookModal({
+/** Opens the new book, unless `onAdded` says what to do instead. */
+export function AddBookModal({
   result,
   mediaType,
   onClose,
+  onAdded,
 }: {
-  result: BookMetadata
+  result: Pick<BookMetadata, 'title' | 'foreignId'>
   mediaType: BookMediaType
   onClose: () => void
+  onAdded?: () => void
 }) {
   const { route } = mediaLabels[mediaType]
   const folders = useBookRootFolders(mediaType)
@@ -145,7 +148,8 @@ function AddBookModal({
       }),
     onSuccess: (book) => {
       void client.invalidateQueries({ queryKey: booksKey })
-      navigate(`${route}/${book.id}`)
+      if (onAdded) onAdded()
+      else navigate(`${route}/${book.id}`)
     },
   })
 

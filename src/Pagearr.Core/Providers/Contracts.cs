@@ -284,6 +284,9 @@ public sealed record BookMetadata(
     public IReadOnlyList<string> Narrators { get; init; } = [];
 
     public int? RuntimeMinutes { get; init; }
+
+    /// <summary>Place in the series, such as "2" or "2.5"; only set when the books of a series are listed.</summary>
+    public string? SeriesPosition { get; init; }
 }
 
 public enum WorkSource

@@ -83,6 +83,30 @@ public sealed class MetadataService(ProviderService providers, ILogger<MetadataS
         return null;
     }
 
+    /// <summary>The books of a series from the provider that knows most of them: Open Library often lacks the newest ones.</summary>
+    public async Task<(IReadOnlyList<BookMetadata> Works, string? Error)> SeriesAsync(string name, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<BookMetadata> best = [];
+        string? error = null;
+        foreach (var (definition, provider, settings) in providers.Available<IMetadataProvider, IProviderSettings>(ProviderKind.Metadata))
+        {
+            try
+            {
+                if (await provider.WorksAsync(settings, WorkSource.Series, name, cancellationToken) is { } works && works.Count > best.Count)
+                {
+                    best = works;
+                }
+            }
+            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                logger.LogWarning("{Provider} could not load the series {Name}: {Error}", definition.Name, name, e.Message);
+                error ??= $"{definition.Name}: {e.Message}";
+            }
+        }
+
+        return (best, error);
+    }
+
     public async Task<(IReadOnlyList<BookMetadata> Works, string? Error)> WorksAsync(WorkSource source, string id, CancellationToken cancellationToken)
     {
         foreach (var (definition, provider, settings) in providers.Available<IMetadataProvider, IProviderSettings>(ProviderKind.Metadata))

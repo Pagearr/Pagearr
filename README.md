@@ -20,6 +20,7 @@ and built to sit next to them and [Prowlarr](https://github.com/Prowlarr/Prowlar
 - Writes `metadata.opf` and the cover next to your files for Audiobookshelf and Calibre, and can import extra files
   such as cue sheets and PDFs (both optional)
 - Poster, overview and table views, sorting, filters, and editing many books at once
+- Series pages with every book in order, so you see which ones you lack and which is next
 - Moving from Readarr: follows your authors and adds the books you still want
 - Correct a book by hand or match it with another search result, with narrator and length for audiobooks
 - Import of an existing library, disk rescans, naming formats with rename preview, and a recycle bin

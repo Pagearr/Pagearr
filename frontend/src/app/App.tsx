@@ -23,6 +23,7 @@ import { BackupPage, TasksPage } from '../features/system/SystemPages'
 import { LogsPage } from '../features/system/LogsPage'
 import { UpdatesPage } from '../features/system/UpdatesPage'
 import { AuthorDetailPage, AuthorsPage } from '../features/authors/AuthorsPages'
+import { SeriesDetailPage, SeriesPage } from '../features/series/SeriesPages'
 import { CutoffUnmetPage, MissingPage } from '../features/wanted/WantedPages'
 import { GeneralSettingsPage, SettingsIndexPage } from '../features/settings/SettingsPages'
 import { settingsSections } from '../features/settings/settingsSections'
@@ -60,6 +61,8 @@ export function App() {
         <Route path="audiobooks/:id" element={<BookDetailPage />} />
         <Route path="authors" element={<AuthorsPage />} />
         <Route path="authors/:id" element={<AuthorDetailPage />} />
+        <Route path="series" element={<SeriesPage />} />
+        <Route path="series/:mediaType/:name" element={<SeriesDetailPage />} />
         <Route path="podcasts" element={<PodcastsPage />} />
         <Route path="podcasts/add" element={<AddPodcastPage />} />
         <Route path="podcasts/:id" element={<PodcastDetailPage />} />

@@ -97,7 +97,8 @@ public sealed partial class Hardcover(IHttpClientFactory http) : Provider<Hardco
                 }
 
                 // Several books at one position are translations; the one most people read comes first.
-                return OneLanguage(Items(series["book_series"]).DistinctBy(b => b["position"]?.ToString() ?? "book" + b["book"]?["id"]).Select(b => Book(b["book"])));
+                return OneLanguage(Items(series["book_series"]).DistinctBy(b => b["position"]?.ToString() ?? "book" + b["book"]?["id"])
+                    .Select(b => Book(b["book"]) is { } book ? book with { SeriesPosition = b["position"]?.ToString() } : null));
 
             case WorkSource.List when ListRegex().Match(id) is { Success: true } list:
                 var found = Items((await QueryAsync(s, ListQuery, new { user = list.Groups["user"].Value, slug = list.Groups["slug"].Value }, cancellationToken))["lists"]).FirstOrDefault()

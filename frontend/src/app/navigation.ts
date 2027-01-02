@@ -7,6 +7,7 @@ import {
   Download,
   Headphones,
   History,
+  Library,
   Monitor,
   Podcast,
   TriangleAlert,
@@ -55,6 +56,7 @@ export const navigation: { label?: string; items: NavItem[] }[] = [
         children: [{ label: t('Add New'), to: '/podcasts/add' }],
       },
       { label: t('Authors'), to: '/authors', icon: Users },
+      { label: t('Series'), to: '/series', icon: Library },
       { label: t('Calendar'), to: '/calendar', icon: CalendarDays },
       {
         label: t('Wanted'),

@@ -12,6 +12,7 @@ import { Cell, IconButton, Label, Table } from '../../components/Table'
 import type { Book } from '../books/bookTypes'
 import { mediaLabels } from '../books/bookUtils'
 import { booksKey } from '../books/useBooks'
+import { seriesPath } from '../series/seriesUtils'
 import { formatBytes, formatDate } from '../../utils/format'
 import styles from '../activity/Activity.module.css'
 import { summarizeAuthors } from './authorUtils'
@@ -193,7 +194,7 @@ export function AuthorDetailPage() {
               </Cell>
               <Cell>{mediaLabels[b.mediaType].singular}</Cell>
               <Cell>{b.year ?? '-'}</Cell>
-              <Cell>{b.series ?? '-'}</Cell>
+              <Cell>{b.series ? <Link to={seriesPath(b, b.series)}>{b.series}</Link> : '-'}</Cell>
               <Cell>
                 {b.fileCount > 0 ? (
                   <Label kind="success">{(b.format ?? t('On disk')).toUpperCase()}</Label>

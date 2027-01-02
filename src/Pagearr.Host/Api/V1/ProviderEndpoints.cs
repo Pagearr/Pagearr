@@ -186,6 +186,11 @@ internal static class BookEndpoints
             return Results.Created($"/api/v1/book/{book.Id}", book);
         });
 
+        api.MapGet("/series", async (string? name, string? mediaType, SeriesService series, CancellationToken ct) =>
+            string.IsNullOrWhiteSpace(name)
+                ? LibraryEndpoints.Validation("name", "Enter the name of a series.")
+                : Results.Ok(await series.GetAsync(name.Trim(), ParseMediaType(mediaType) ?? MediaType.Book, ct)));
+
         api.MapGet("/follow", (FollowService follows) => follows.All());
 
         api.MapPost("/follow", async (FollowInput input, FollowService follows, TaskManager tasks, CancellationToken ct) =>

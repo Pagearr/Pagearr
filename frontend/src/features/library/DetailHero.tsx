@@ -25,7 +25,7 @@ export function DetailHero({
   monitored: boolean
   onToggleMonitored: () => void
   busy?: boolean
-  facts: (string | number | null | undefined | false)[]
+  facts: ReactNode[]
   /** HeroChip elements. */
   children: ReactNode
 }) {
@@ -56,8 +56,8 @@ export function DetailHero({
           </div>
           {subtitle && <div className={styles.subtitle}>{subtitle}</div>}
           <div className={styles.facts}>
-            {facts.filter(Boolean).map((f) => (
-              <span key={String(f)}>{f}</span>
+            {facts.filter(Boolean).map((f, i) => (
+              <span key={i}>{f}</span>
             ))}
           </div>
           <div className={styles.chips}>{children}</div>

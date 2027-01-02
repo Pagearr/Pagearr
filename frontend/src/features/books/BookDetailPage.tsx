@@ -30,6 +30,7 @@ import { useCommand } from '../../app/useCommand'
 import { formatBytes, formatDate } from '../../utils/format'
 import { languageName, plainText } from '../../utils/text'
 import { FollowModal } from '../authors/FollowModal'
+import { seriesPath } from '../series/seriesUtils'
 import { DetailHero, DetailOverview, HeroChip } from '../library/DetailHero'
 import type { Book } from './bookTypes'
 import { formatRuntime, mediaLabels } from './bookUtils'
@@ -112,7 +113,7 @@ export function BookDetailPage() {
           busy={toggle.isPending}
           facts={[
             b.year,
-            b.series,
+            b.series && <Link to={seriesPath(b, b.series)}>{b.series}</Link>,
             b.narrators && t('Read by {names}', { names: b.narrators }),
             b.runtimeMinutes && formatRuntime(b.runtimeMinutes),
             languageName(b.language),
